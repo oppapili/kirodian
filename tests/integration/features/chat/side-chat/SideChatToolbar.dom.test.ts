@@ -81,7 +81,7 @@ it('refreshes destination settings when the side panel collapses, expands, and i
   try {
     const started = side.handleCommandSubmission('Explore settings', []);
     await waitFor(() => expect(harness.backend.sessions).toHaveLength(1));
-    expect(harness.backend.latest.requests[0].configuration).toMatchObject({ model: 'kiro/sonnet', reasoning: 'medium' });
+    expect(harness.backend.latest.requests[0].configuration).toMatchObject({ model: 'kiro/sonnet', reasoning: 'high' });
     harness.backend.latest.establishChild('child-session');
     harness.backend.latest.complete();
     await started;
@@ -95,7 +95,7 @@ it('refreshes destination settings when the side panel collapses, expands, and i
 
     fireEvent.click(ui.getByRole('button', { name: 'Collapse' }));
     expect(ui.queryByRole('button', { name: 'Permission mode: Safe' })).not.toBeNull();
-    expect(ui.getByText('Medium', { selector: '.claudian-thinking-current' })).toBeDefined();
+    expect(ui.getByText('High', { selector: '.claudian-thinking-current' })).toBeDefined();
     expect(ui.queryByRole('button', { name: 'Permission mode: YOLO' })).toBeNull();
 
     fireEvent.click(ui.getByRole('button', { name: 'Side chat' }));
@@ -115,7 +115,7 @@ it('refreshes destination settings when the side panel collapses, expands, and i
     try {
       expect(side.destination).toBe('main');
       expect(ui.queryByRole('button', { name: 'Permission mode: Safe' })).not.toBeNull();
-    expect(ui.getByText('Medium', { selector: '.claudian-thinking-current' })).toBeDefined();
+    expect(ui.getByText('High', { selector: '.claudian-thinking-current' })).toBeDefined();
       expect(ui.queryByRole('button', { name: 'Permission mode: YOLO' })).toBeNull();
     } finally {
       finishDisposal();

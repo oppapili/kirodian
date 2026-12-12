@@ -49,38 +49,38 @@ const effortId = encodeKiroModelId('effort-model');
 const plainId = encodeKiroModelId('plain-model');
 
 describe('Kiro Effort selection (#85)', () => {
-  it('offer Effort options for a model that supports Effort', () => {
+  it('it should offer Effort options for a model that supports Effort', () => {
     const settings = settingsWith([EFFORT_MODEL, PLAIN_MODEL]);
 
     expect(kiroChatUIConfig.getReasoningOptions(effortId, settings).map(o => o.value))
       .toEqual(['low', 'medium', 'high', 'xhigh']);
   });
 
-  it('report Effort as supported for a model that supports Effort', () => {
+  it('it should report Effort as supported for a model that supports Effort', () => {
     const settings = settingsWith([EFFORT_MODEL, PLAIN_MODEL]);
 
     expect(kiroChatUIConfig.supportsReasoningEffort(effortId, settings)).toBe(true);
   });
 
-  it('hide Effort for a model that does not support Effort', () => {
+  it('it should hide Effort for a model that does not support Effort', () => {
     const settings = settingsWith([EFFORT_MODEL, PLAIN_MODEL]);
 
     expect(kiroChatUIConfig.supportsReasoningEffort(plainId, settings)).toBe(false);
   });
 
-  it('start at medium when the user has chosen nothing', () => {
+  it('it should start at medium when the user has chosen nothing', () => {
     const settings = settingsWith([EFFORT_MODEL]);
 
     expect(kiroChatUIConfig.getDefaultReasoningValue(effortId, settings)).toBe('medium');
   });
 
-  it('start at medium even when the model declares a different default', () => {
+  it('it should start at medium even when the model declares a different default', () => {
     const settings = settingsWith([{ ...EFFORT_MODEL, defaultReasoningEffort: 'high' }]);
 
     expect(kiroChatUIConfig.getDefaultReasoningValue(effortId, settings)).toBe('medium');
   });
 
-  it('fall back to the declared default when medium is not offered', () => {
+  it('it should fall back to the declared default when medium is not offered', () => {
     const settings = settingsWith([model('effort-model', {
       defaultReasoningEffort: 'high',
       reasoningEfforts: efforts('high', 'max'),
@@ -90,36 +90,36 @@ describe('Kiro Effort selection (#85)', () => {
     expect(kiroChatUIConfig.getDefaultReasoningValue(effortId, settings)).toBe('high');
   });
 
-  it('return an empty Effort value for a model that does not support Effort', () => {
+  it('it should return an empty Effort value for a model that does not support Effort', () => {
     const settings = settingsWith([EFFORT_MODEL, PLAIN_MODEL]);
     settings.effortLevel = 'high';
 
-    kiroChatUIConfig.applyModelDefaults?.(plainId, settings);
+    kiroChatUIConfig.applyModelDefaults(plainId, settings);
 
     expect(settings.effortLevel).toBe('');
   });
 
-  it('start at medium when switching from an unsupported model to a supported one', () => {
+  it('it should start at medium when switching from an unsupported model to a supported one', () => {
     const settings = settingsWith([EFFORT_MODEL, PLAIN_MODEL]);
-    kiroChatUIConfig.applyModelDefaults?.(plainId, settings);
+    kiroChatUIConfig.applyModelDefaults(plainId, settings);
 
-    kiroChatUIConfig.applyModelDefaults?.(effortId, settings);
+    kiroChatUIConfig.applyModelDefaults(effortId, settings);
 
     expect(settings.effortLevel).toBe('medium');
   });
 
-  it('keep the Effort the user picked for that model', () => {
+  it('it should keep the Effort the user picked for that model', () => {
     const settings = settingsWith([EFFORT_MODEL]);
 
-    kiroChatUIConfig.applyReasoningSelection?.(effortId, 'xhigh', settings);
+    kiroChatUIConfig.applyReasoningSelection(effortId, 'xhigh', settings);
 
     expect(kiroChatUIConfig.getDefaultReasoningValue(effortId, settings)).toBe('xhigh');
   });
 
-  it('ignore a chosen Effort the model does not offer', () => {
+  it('it should ignore a chosen Effort the model does not offer', () => {
     const settings = settingsWith([EFFORT_MODEL]);
 
-    kiroChatUIConfig.applyReasoningSelection?.(effortId, 'max', settings);
+    kiroChatUIConfig.applyReasoningSelection(effortId, 'max', settings);
 
     expect(getKiroProviderSettings(settings).preferredReasoningByModel['effort-model'])
       .toBeUndefined();
@@ -142,13 +142,13 @@ describe('KiroExecutionSession reasoning effort request', () => {
     return resolver.call({ host }, rawModelId, requested);
   }
 
-  it('send the selected Effort for a model that supports it', () => {
+  it('it should send the selected Effort for a model that supports it', () => {
     const settings = settingsWith([EFFORT_MODEL]);
 
     expect(resolve(settings, 'effort-model', 'xhigh')).toBe('xhigh');
   });
 
-  it('send no Effort for a model that does not support it', () => {
+  it('it should send no Effort for a model that does not support it', () => {
     const settings = settingsWith([PLAIN_MODEL]);
 
     expect(resolve(settings, 'plain-model', 'medium')).toBeNull();

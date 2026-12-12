@@ -23,7 +23,6 @@ export interface KiroDiscoveredModel {
 }
 
 export const KIRO_MODEL_PREFIX = 'kiro/';
-const KIRO_DEFAULT_REASONING_VALUE = 'medium';
 const KIRO_REASONING_EFFORT_ORDER = ['minimal', 'low', 'medium', 'high', 'xhigh'] as const;
 const KIRO_FALLBACK_REASONING_EFFORTS: readonly KiroReasoningEffort[] = Object.freeze(
   STANDARD_REASONING_VALUES.map(value => Object.freeze({
@@ -140,12 +139,6 @@ export function resolveKiroDefaultReasoningEffort(
     return normalizedPreferred;
   }
 
-  // Issue #85: Medium is the product default; the model-declared default only applies when
-  // Medium is not offered. Kept here (not in the shared DEFAULT_REASONING_VALUE) to stay Kiro-only.
-  if (availableValues.includes(KIRO_DEFAULT_REASONING_VALUE)) {
-    return KIRO_DEFAULT_REASONING_VALUE;
-  }
-
   const declaredDefault = model?.defaultReasoningEffort?.trim();
   if (declaredDefault && availableValues.includes(declaredDefault)) {
     return declaredDefault;
@@ -154,7 +147,7 @@ export function resolveKiroDefaultReasoningEffort(
   if (availableValues.includes(DEFAULT_REASONING_VALUE)) {
     return DEFAULT_REASONING_VALUE;
   }
-  return availableValues[0] ?? KIRO_DEFAULT_REASONING_VALUE;
+  return availableValues[0] ?? DEFAULT_REASONING_VALUE;
 }
 
 export function normalizeKiroReasoningMetadata(value: unknown): Pick<
