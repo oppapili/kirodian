@@ -87,6 +87,24 @@ npm run dev
 npm run build
 ```
 
+## Data location
+
+Kirodian stores its data in the plugin folder, `.obsidian/plugins/kirodian/` (the config folder name follows your vault setting). Removing the plugin removes this data with it.
+
+| Path | Contents |
+|---|---|
+| `kirodian-settings.json` | Settings |
+| `projects/` | Project records and the default project memory files |
+| `sessions/` | Session history, including per-device sessions |
+
+To keep session history out of Git, add one line to your vault's `.gitignore`:
+
+```gitignore
+.obsidian/plugins/kirodian/sessions/
+```
+
+If your vault has a `.claudian` folder from an earlier version, Kirodian copies its settings, sessions and projects into the plugin folder on first launch. It never deletes or edits `.claudian`, and never overwrites a file that already exists in the plugin folder. You can delete `.claudian` yourself once you have confirmed everything arrived.
+
 ## Privacy
 
 Kirodian does not intentionally collect telemetry. When you use Kiro CLI, requests and data handling are governed by Kiro CLI and its associated services.
