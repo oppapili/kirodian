@@ -11,10 +11,10 @@
         "@codemirror/view": "6.38.6",
         "@lezer/markdown": "1.7.2",
         "@modelcontextprotocol/sdk": "^1.32.1",
-        "cross-spawn": "7.0.6",
+        "cross-spawn": "7.1.2",
         "jsonc-parser": "3.3.1",
         "tslib": "^2.8.1",
-        "ws": "8.21.2",
+        "ws": "8.23.2",
         "yaml": "2.9.0",
       },
       "devDependencies": {
@@ -55,7 +55,7 @@
     "hono": "4.13.16",
     "ip-address": "10.7.5",
     "js-yaml": "4.3.2",
-    "minimatch": "11.0.3",
+    "minimatch": "11.0.12",
     "moment": "2.31.0",
     "qs": "6.17.1",
     "zod": "4.6.7",
@@ -207,7 +207,7 @@
 
     "@humanwhocodes/retry": ["@humanwhocodes/retry@0.4.3", "", {}, ""],
 
-    "@isaacs/nonrecursive-glob-match": ["@isaacs/nonrecursive-glob-match@1.0.3", "", {}, ""],
+    "@isaacs/nonrecursive-glob-match": ["@isaacs/nonrecursive-glob-match@1.1.0", "", {}, ""],
 
     "@jridgewell/resolve-uri": ["@jridgewell/resolve-uri@3.1.2", "", {}, ""],
 
@@ -411,7 +411,7 @@
 
     "crelt": ["crelt@1.0.7", "", {}, ""],
 
-    "cross-spawn": ["cross-spawn@7.0.6", "", { "dependencies": { "path-key": "^3.1.0", "shebang-command": "^2.0.0", "which": "^2.0.1" } }, ""],
+    "cross-spawn": ["cross-spawn@7.1.2", "", { "dependencies": { "path-key": "^3.1.0", "shebang-command": "^2.0.0", "which": "^2.0.1" } }, ""],
 
     "cssstyle": ["cssstyle@4.6.0", "", { "dependencies": { "@asamuzakjp/css-color": "^3.2.0", "rrweb-cssom": "^0.8.0" } }, ""],
 
@@ -769,7 +769,7 @@
 
     "mime-types": ["mime-types@3.0.2", "", { "dependencies": { "mime-db": "^1.54.0" } }, ""],
 
-    "minimatch": ["minimatch@11.0.3", "", { "dependencies": { "@isaacs/nonrecursive-glob-match": "^1.0.3", "brace-expansion": "^5.0.12" } }, ""],
+    "minimatch": ["minimatch@11.0.12", "", { "dependencies": { "@isaacs/nonrecursive-glob-match": "^1.1.0", "brace-expansion": "^5.0.12" } }, ""],
 
     "minimist": ["minimist@1.2.8", "", {}, ""],
 
@@ -1045,7 +1045,7 @@
 
     "wrappy": ["wrappy@1.0.2", "", {}, ""],
 
-    "ws": ["ws@8.21.2", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": ">=5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, ""],
+    "ws": ["ws@8.23.2", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": ">=5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, ""],
 
     "xml-name-validator": ["xml-name-validator@5.0.0", "", {}, ""],
 
