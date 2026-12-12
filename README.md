@@ -154,6 +154,11 @@ src/
 └── style/                       # Modular CSS
 ```
 
+Design documents live in `docs/architecture/`:
+
+- `upstream-fork-policy.md`: how Kirodian follows upstream Claudian (the single source of truth for the sync policy).
+- `upstream-compatibility.md`: per-sync record of upstream design changes and their impact on Kirodian.
+
 ## Contributing
 
 Issues and focused pull requests are welcome. Issues are the preferred starting point: describe the problem, reproduction steps, and environment clearly so it can be investigated.
@@ -162,7 +167,7 @@ Before opening a pull request, please read the [contribution guide](CONTRIBUTING
 
 ### Upstream sync skills
 
-The procedure for syncing with upstream Claudian is kept as project skills in `.kiro/skills/` (four `SKILL.md` files, written in Japanese). Start from `.kiro/skills/sync-upstream/SKILL.md`; see `.kiro/skills/README.md` for the list and how KiroCrew loads them.
+The policy for syncing with upstream Claudian is in `docs/architecture/upstream-fork-policy.md`. The procedure is kept as project skills in `.kiro/skills/` (four `SKILL.md` files, written in Japanese). Start from `.kiro/skills/sync-upstream/SKILL.md`; see `.kiro/skills/README.md` for the list and how KiroCrew loads them.
 
 ### AI code review (@kiro)
 
