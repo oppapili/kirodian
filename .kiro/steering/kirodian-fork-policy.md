@@ -65,6 +65,14 @@ git merge upstream/main
 
 Claudian の更新を取り込むことを前提とした開発構造を維持する。
 
+追従の方針の詳細（変更の分類と採用基準、ブランチ運用、追従頻度、週次チェック cron との
+役割分担、追従 PR の受け入れ基準）は
+[`docs/architecture/upstream-fork-policy.md`](../../docs/architecture/upstream-fork-policy.md)
+を正（Single Source of Truth）とする。追従ごとの設計差分と判断の記録は
+[`docs/architecture/upstream-compatibility.md`](../../docs/architecture/upstream-compatibility.md)
+に残す。手順は `.kiro/skills/sync-upstream/SKILL.md` に従う。この節と食い違う場合は、
+docs 側を確認して、この節を直す。
+
 ### 追従の基本姿勢: commit ではなく「変更の意図」を追う
 
 upstream のマージは **commit をそのまま取り込む作業ではない**。各変更の**意図**を読み、
