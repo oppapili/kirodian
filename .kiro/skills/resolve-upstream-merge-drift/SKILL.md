@@ -62,8 +62,8 @@ Claudian → Kirodian のブランド名の取り分けは、衝突のたびに�
   置換しない。main でも upstream 名のまま残っている。置換すると次回以降の衝突が増える。
 - 根拠の実績: PR #106（2.3.38 追従）で、新キー `chat.reloadingHistory` を10ロケールに
   ブランド名 Kirodian で追加した。
-- 確認: main の `src/i18n/locales/*.json` には、今も `Claudian` を含む文字列が各ロケールに2か所ずつある。
-  置換漏れか意図した残しかを、追従のたびに `grep -rn "Claudian" src/i18n/locales/` で見て人が判断する。
+- 確認: 追従のたびに `grep -rn "Claudian" src/i18n/locales/` を実行する。
+  ヒットした文字列はすべて置換漏れとして Kirodian に直す（意図した残しは無い）。
 
 ### 新プロバイダのスルー
 
