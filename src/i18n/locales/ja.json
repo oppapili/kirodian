@@ -14,6 +14,9 @@
     "none": "なし"
   },
   "chat": {
+    "errorDetails": {
+      "summary": "エラーの詳細"
+    },
     "promptSuggestionHint": "Tab で採用",
     "selectAvailableModel": "送信する前に利用可能なモデルを選択してください。",
     "reloadingHistory": "このチャットは Kirodian の外で変更されたため再読み込み中です。完了したら再送信してください。",
