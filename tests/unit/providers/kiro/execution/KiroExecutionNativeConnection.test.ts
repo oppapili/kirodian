@@ -184,7 +184,7 @@ describe('KiroExecutionNativeConnection launch', () => {
 });
 
 describe('KiroExecutionNativeConnection context usage', () => {
-  it('it should forward a V2 _kiro.dev/metadata percentage as a context_usage notification', async () => {
+  it('should forward a V2 _kiro.dev/metadata percentage as a context_usage notification', async () => {
     const proc = createNativeProcess();
     const transport = new ACPJSONRPCTransport({ input: proc.stdin, output: proc.stdout });
     transport.onRequest('initialize', () => ({ protocolVersion: 1 }));

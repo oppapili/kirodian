@@ -102,7 +102,7 @@ const V3_CONTEXT_USAGE = {
 };
 
 describe('kiro context usage notifications', () => {
-  it('it should read the V3 context_usage frame as a percentage-only usage', () => {
+  it('should read the V3 context_usage frame as a percentage-only usage', () => {
     expect(parseKiroContextUsage(V3_CONTEXT_USAGE)).toEqual({
       contextTokens: 0,
       contextWindow: 0,
@@ -111,21 +111,21 @@ describe('kiro context usage notifications', () => {
     });
   });
 
-  it('it should read a V2 metadata frame through the same parser', () => {
+  it('should read a V2 metadata frame through the same parser', () => {
     const notification = kiroMetadataToContextUsageNotification(V2_METADATA);
 
     expect(parseKiroContextUsage(notification?.update)?.percentage).toBe(12);
   });
 
-  it('it should ignore a V2 metadata frame without a percentage', () => {
+  it('should ignore a V2 metadata frame without a percentage', () => {
     expect(kiroMetadataToContextUsageNotification({ sessionId: 's1', meteringUsage: [] })).toBeNull();
   });
 
-  it('it should ignore session_info_update frames of other kinds', () => {
+  it('should ignore session_info_update frames of other kinds', () => {
     expect(parseKiroContextUsage({ sessionUpdate: 'session_info_update', _meta: { kiro: { kind: 'other' } } })).toBeNull();
   });
 
-  it('it should clamp the percentage to 0-100', () => {
+  it('should clamp the percentage to 0-100', () => {
     const update = { sessionUpdate: 'session_info_update', _meta: { kiro: { kind: 'context_usage', usagePercentage: 140 } } };
 
     expect(parseKiroContextUsage(update)?.percentage).toBe(100);
