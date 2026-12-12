@@ -713,6 +713,13 @@
     "grok": {
       "environment": {}
     },
+    "kiro": {
+      "cliName": "Kiro CLI",
+      "environment": {
+        "name": "Kiro-Umgebungsvariablen",
+        "desc": "Umgebungsvariablen, die nur an Kiro übergeben werden. Geheimnisse benutzerdefinierter Modelle bleiben in diesem Anbieter-Bereich und werden in der nativen Konfiguration über env_key referenziert."
+      }
+    },
     "deepseek": {
       "installation": {},
       "codeMode": {},

@@ -713,6 +713,13 @@
     "grok": {
       "environment": {}
     },
+    "kiro": {
+      "cliName": "Kiro CLI",
+      "environment": {
+        "name": "Kiro environment variables",
+        "desc": "Environment variables passed only to Kiro. Custom-model secrets stay in this provider scope and are referenced from native config by env_key."
+      }
+    },
     "deepseek": {
       "installation": {},
       "codeMode": {},

@@ -84,7 +84,7 @@ export const kiroSettingsTabRenderer: ProviderSettingsTabRenderer = {
     });
 
     renderCLIInstallationSetting({
-      cliName: 'Kiro CLI',
+      cliName: t('settings.kiro.cliName'),
       icon: KIRO_PROVIDER_ICON,
       inspect: async () => {
         const settings = context.plugin.settings as unknown as Record<string, unknown>;
@@ -102,7 +102,7 @@ export const kiroSettingsTabRenderer: ProviderSettingsTabRenderer = {
         const current = getKiroProviderSettings(settingsBag);
         return current.cliPathsByHost[hostnameKey] ?? current.cliPath ?? '';
       },
-      name: 'CLI path',
+      name: t('settings.cliPath.genericName'),
       onChange: async (value) => {
         const cliPathsByHost = {
           ...getKiroProviderSettings(settingsBag).cliPathsByHost,
@@ -132,7 +132,7 @@ export const kiroSettingsTabRenderer: ProviderSettingsTabRenderer = {
       validate: validateCLIPath,
     });
 
-    new Setting(container).setName('Models').setHeading();
+    new Setting(container).setName(t('settings.models')).setHeading();
     const modelPicker = renderProviderModelsSection(
       container,
       KIRO_PROVIDER_ID,
@@ -151,9 +151,9 @@ export const kiroSettingsTabRenderer: ProviderSettingsTabRenderer = {
 
     renderEnvironmentSettingsSection({
       container,
-      desc: 'Environment variables passed only to Kiro. Custom-model secrets stay in this provider scope and are referenced from native config by env_key.',
-      heading: 'Environment',
-      name: 'Kiro environment variables',
+      desc: t('settings.kiro.environment.desc'),
+      heading: t('settings.environment'),
+      name: t('settings.kiro.environment.name'),
       placeholder: 'KIRO_HOME=/path/to/kiro-home\nKIRO_DEFAULT_MODEL=kiro-code-fast-1',
       plugin: context.plugin,
       renderCustomContextLimits: target => context.renderCustomContextLimits(target, KIRO_PROVIDER_ID),
@@ -170,22 +170,22 @@ function validateCLIPath(value: string): string | null {
   }
   const expandedPath = normalizeConfiguredCLIPath(trimmed);
   if (!path.posix.isAbsolute(expandedPath) && !path.win32.isAbsolute(expandedPath)) {
-    return 'Path must be absolute';
+    return t('settings.cliPath.validation.mustBeAbsolute');
   }
   try {
     if (!fs.existsSync(expandedPath)) {
-      return 'Path does not exist';
+      return t('settings.cliPath.validation.notExist');
     }
     if (!fs.statSync(expandedPath).isFile()) {
-      return 'Path must point to a file';
+      return t('settings.cliPath.validation.notFile');
     }
     if (process.platform !== 'win32') {
       fs.accessSync(expandedPath, fs.constants.X_OK);
     }
   } catch {
     return process.platform === 'win32'
-      ? 'Path is not accessible'
-      : 'Path must be executable';
+      ? t('settings.cliPath.validation.notAccessible')
+      : t('settings.cliPath.validation.notExecutable');
   }
   return null;
 }
