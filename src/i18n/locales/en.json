@@ -84,7 +84,7 @@
       "busySide": "The side chat is still responding. Wait for it to finish."
     },
     "zen": {
-      "regionLabel": "Claudian chat",
+      "regionLabel": "Kirodian chat",
       "showHistory": "Show conversation",
       "move": "Move chat panel",
       "working": "Working…",
@@ -766,7 +766,7 @@
     "executionTarget": {
       "installationMethod": {
         "name": "Installation method",
-        "desc": "How Claudian should launch {provider} on Windows. Native Windows uses a Windows executable path. WSL launches the Linux CLI inside a selected distro.",
+        "desc": "How Kirodian should launch {provider} on Windows. Native Windows uses a Windows executable path. WSL launches the Linux CLI inside a selected distro.",
         "nativeWindows": "Native Windows",
         "wsl": "WSL"
       },

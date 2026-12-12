@@ -84,7 +84,7 @@
       "busySide": "El chat lateral aún está respondiendo. Espera a que termine."
     },
     "zen": {
-      "regionLabel": "Chat de Claudian",
+      "regionLabel": "Chat de Kirodian",
       "showHistory": "Mostrar conversación",
       "move": "Mover el panel de chat",
       "working": "Trabajando…",
@@ -766,7 +766,7 @@
     "executionTarget": {
       "installationMethod": {
         "name": "Método de instalación",
-        "desc": "Cómo debe iniciar Claudian {provider} en Windows. Windows nativo usa una ruta de ejecutable de Windows. WSL inicia la CLI de Linux dentro de una distribución seleccionada.",
+        "desc": "Cómo debe iniciar Kirodian {provider} en Windows. Windows nativo usa una ruta de ejecutable de Windows. WSL inicia la CLI de Linux dentro de una distribución seleccionada.",
         "nativeWindows": "Windows nativo",
         "wsl": "WSL"
       },

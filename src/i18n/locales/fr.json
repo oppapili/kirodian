@@ -84,7 +84,7 @@
       "busySide": "La conversation annexe répond encore. Attends la fin."
     },
     "zen": {
-      "regionLabel": "Chat Claudian",
+      "regionLabel": "Chat Kirodian",
       "showHistory": "Afficher la conversation",
       "move": "Déplacer le panneau de discussion",
       "working": "En cours…",
@@ -766,7 +766,7 @@
     "executionTarget": {
       "installationMethod": {
         "name": "Méthode d’installation",
-        "desc": "Comment Claudian doit lancer {provider} sous Windows. Windows natif utilise un chemin d’exécutable Windows. WSL lance la CLI Linux dans une distribution choisie.",
+        "desc": "Comment Kirodian doit lancer {provider} sous Windows. Windows natif utilise un chemin d’exécutable Windows. WSL lance la CLI Linux dans une distribution choisie.",
         "nativeWindows": "Windows natif",
         "wsl": "WSL"
       },
