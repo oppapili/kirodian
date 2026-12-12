@@ -1,3 +1,4 @@
+import { DEFAULT_REASONING_VALUE } from '@/core/providers/reasoning';
 import { KiroExecutionSession } from '@/providers/kiro/execution/KiroExecutionSession';
 import {
   encodeKiroModelId,
@@ -68,26 +69,17 @@ describe('Kiro Effort selection (#85)', () => {
     expect(kiroChatUIConfig.supportsReasoningEffort(plainId, settings)).toBe(false);
   });
 
-  it('it should start at medium when the user has chosen nothing', () => {
+  it('it should start at the model-declared default when the user has chosen nothing', () => {
+    const settings = settingsWith([{ ...EFFORT_MODEL, defaultReasoningEffort: 'low' }]);
+
+    expect(kiroChatUIConfig.getDefaultReasoningValue(effortId, settings)).toBe('low');
+  });
+
+  it('it should start at the shared default when the model declares none', () => {
     const settings = settingsWith([EFFORT_MODEL]);
 
-    expect(kiroChatUIConfig.getDefaultReasoningValue(effortId, settings)).toBe('medium');
-  });
-
-  it('it should start at medium even when the model declares a different default', () => {
-    const settings = settingsWith([{ ...EFFORT_MODEL, defaultReasoningEffort: 'high' }]);
-
-    expect(kiroChatUIConfig.getDefaultReasoningValue(effortId, settings)).toBe('medium');
-  });
-
-  it('it should fall back to the declared default when medium is not offered', () => {
-    const settings = settingsWith([model('effort-model', {
-      defaultReasoningEffort: 'high',
-      reasoningEfforts: efforts('high', 'max'),
-      supportsReasoning: true,
-    })]);
-
-    expect(kiroChatUIConfig.getDefaultReasoningValue(effortId, settings)).toBe('high');
+    expect(kiroChatUIConfig.getDefaultReasoningValue(effortId, settings))
+      .toBe(DEFAULT_REASONING_VALUE);
   });
 
   it('it should return an empty Effort value for a model that does not support Effort', () => {
@@ -99,13 +91,16 @@ describe('Kiro Effort selection (#85)', () => {
     expect(settings.effortLevel).toBe('');
   });
 
-  it('it should start at medium when switching from an unsupported model to a supported one', () => {
-    const settings = settingsWith([EFFORT_MODEL, PLAIN_MODEL]);
-    kiroChatUIConfig.applyModelDefaults(plainId, settings);
+  it('it should start at the declared default when switching from an unsupported model to a supported one', () => {
+    const settings = settingsWith([
+      { ...EFFORT_MODEL, defaultReasoningEffort: 'low' },
+      PLAIN_MODEL,
+    ]);
+    kiroChatUIConfig.applyModelDefaults?.(plainId, settings);
 
-    kiroChatUIConfig.applyModelDefaults(effortId, settings);
+    kiroChatUIConfig.applyModelDefaults?.(effortId, settings);
 
-    expect(settings.effortLevel).toBe('medium');
+    expect(settings.effortLevel).toBe('low');
   });
 
   it('it should keep the Effort the user picked for that model', () => {
