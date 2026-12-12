@@ -25,3 +25,16 @@
 - [ ] I added or updated tests for behavior changes, or explained why tests are not applicable.
 - [ ] I ran the relevant typecheck, lint, test, and build commands.
 - [ ] I updated user-facing documentation when needed.
+
+## Upstream sync
+
+<!-- Fill in only for pull requests that sync with upstream Claudian (branch `chore/sync-upstream-<X.Y.Z>`). Delete this section otherwise. Policy: docs/architecture/upstream-fork-policy.md -->
+
+- [ ] I recorded the adopted Claudian version and commits (`claudianVersion` in `package.json`, this description, and `docs/architecture/upstream-compatibility.md`).
+- [ ] I reviewed the major design changes and their dependencies.
+- [ ] I verified Kiro CLI startup, authentication, settings, and the execution flow.
+- [ ] No removed provider (every provider except Kiro) or unwanted feature came back.
+- [ ] Typecheck, lint, tests, and the production build pass.
+- [ ] I checked the main UI operations and session restore, manually or with automated tests.
+- [ ] I recorded the notable upstream changes I did not adopt, and why.
+- [ ] I updated `docs/architecture/upstream-compatibility.md`.
