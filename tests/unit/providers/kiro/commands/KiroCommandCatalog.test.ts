@@ -63,4 +63,17 @@ describe('KiroCommandCatalog', () => {
       commandPrefix: '/',
     });
   });
+
+  it('lists a skills-only snapshot without built-in commands', async () => {
+    const catalog = new KiroCommandCatalog();
+
+    const entries = await catalog.listDropdownEntries({
+      includeBuiltIns: true,
+      commandSnapshot: [
+        { id: 'acp-skill:s', name: 's', content: '', kind: 'skill', source: 'sdk' },
+      ],
+    });
+
+    expect(entries.map(entry => entry.kind)).toEqual(['skill']);
+  });
 });

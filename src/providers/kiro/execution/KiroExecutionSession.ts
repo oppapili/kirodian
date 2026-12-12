@@ -64,6 +64,7 @@ import { waitForKiroCancelDelivery } from '../runtime/KiroCancelDelivery';
 import type { KiroModelCatalogCoordinator } from '../runtime/KiroModelCatalogCoordinator';
 import { buildKiroRuntimeEnv, computeKiroRuntimeInputHash } from '../runtime/KiroRuntimeEnvironment';
 import { KiroSessionNotificationMirrorDeduplicator } from '../runtime/KiroSessionNotificationMirrorDeduplicator';
+import { parseKiroAvailableCommandsUpdate } from '../runtime/KiroSessionNotifications';
 import { parseKiroProviderState } from '../types';
 import type {
   KiroExecutionNativeConnection,
@@ -808,7 +809,12 @@ RewindableExecutionSession {
     if (isTurnCompleted(notification.update)) return;
     const result = active.normalizer.normalize(notification.update);
     if (result.metadata?.type === 'commands') {
-      this.#commandSnapshot = [...result.metadata.commands];
+      // V3 frames list sub-agents next to skills; keep only the skills there.
+      const update = notification.update;
+      const v3Skills = update.sessionUpdate === 'available_commands_update'
+        ? parseKiroAvailableCommandsUpdate(update.availableCommands)
+        : null;
+      this.#commandSnapshot = v3Skills ?? [...result.metadata.commands];
       return;
     }
     if (result.metadata?.type === 'config_options') {
