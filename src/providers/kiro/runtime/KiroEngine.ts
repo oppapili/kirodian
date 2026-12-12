@@ -1,0 +1,28 @@
+import type { KiroEngine } from '../types';
+
+/**
+ * Reads the engine a `kiro-cli acp` launch selects from its arguments. Without
+ * `--agent-engine` the CLI runs V2, the only engine older CLIs have.
+ */
+export function resolveKiroLaunchEngine(args: readonly string[]): KiroEngine {
+  const flagIndex = args.indexOf('--agent-engine');
+  return flagIndex >= 0 && args[flagIndex + 1] === 'v3' ? 'v3' : 'v2';
+}
+
+/**
+ * Refuses to open a session with an engine that cannot read it. V2 cannot open a
+ * V3 session (kiro.dev V3 ACP migration guide), so the caller must stop before
+ * `session/load` instead of falling back to `session/new`. A session with no
+ * stored engine predates the field and counts as V2.
+ */
+export function assertKiroSessionOpenable(
+  sessionEngine: KiroEngine | undefined,
+  launchEngine: KiroEngine,
+  sessionId: string,
+): void {
+  if ((sessionEngine ?? 'v2') === 'v3' && launchEngine === 'v2') {
+    throw new Error(
+      `Kiro session ${sessionId} was created by the V3 engine and cannot be opened by the V2 engine this client launches.`,
+    );
+  }
+}

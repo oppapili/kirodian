@@ -124,7 +124,7 @@ src/
 │   ├── auxiliary/               # Shared provider auxiliary services
 │   └── ...                      # bootstrap, commands, rpc, security, storage, tools, types
 ├── providers/
-│   ├── kiro/                    # Kiro CLI ACP adaptor, native history, models, and tools
+│   ├── kiro/                    # Kiro CLI ACP adaptor, native history (V2 files, V3 `session/load` replay), models, and tools
 │   └── acp/                     # Agent Client Protocol shared transport
 ├── features/
 │   ├── chat/                    # Sidebar chat: tabs, workspace lifecycle, controllers, renderers

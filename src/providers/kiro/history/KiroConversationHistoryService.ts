@@ -12,16 +12,32 @@ import {
   parseKiroProviderState,
 } from '../types';
 import { resolveKiroSessionDirectory } from './KiroHistoryPathResolver';
-import { loadKiroHistory, readKiroHistoryRevision } from './KiroHistoryStore';
+import {
+  loadKiroHistory,
+  type ParsedKiroHistory,
+  readKiroHistoryRevision,
+} from './KiroHistoryStore';
 
 const KIRO_PROVIDER_STATE_KEYS = [
+  'engine',
   'forkSource',
   'forkSourceSessionDirectory',
   'nativeConversationContextEstablished',
   'sessionDirectory',
 ] as const;
 
+/**
+ * Loads a V3 session's conversation by replaying `session/load`. A V3 session keeps no
+ * history layout this client may read, so there is no file to hydrate from.
+ */
+export type KiroReplayHistoryLoader = (
+  sessionId: string,
+  vaultPath: string | null,
+) => Promise<ParsedKiroHistory>;
+
 export class KiroConversationHistoryService implements ProviderConversationHistoryService {
+  constructor(private readonly replayLoader?: KiroReplayHistoryLoader) {}
+
   // Keyed by the resolved session id (application `id` is no longer part of the native
   // history input under upstream's immutable propose-changes contract). The value is the
   // `sessionId::sessionDirectory` hydration key, so a repeat hydrate of the same resolved
@@ -80,6 +96,9 @@ export class KiroConversationHistoryService implements ProviderConversationHisto
     }
 
     const sessionId = conversation.sessionId;
+    if (state.engine === 'v3') {
+      return this.hydrateReplayedConversation(conversation, sessionId, vaultPath);
+    }
     if (!sessionId || !pathContext) {
       if (sessionId) this.hydratedKeys.delete(sessionId);
       return conversation;
@@ -133,6 +152,21 @@ export class KiroConversationHistoryService implements ProviderConversationHisto
     return conversation;
   }
 
+  // V3 sessions are restored from the `session/load` replay only; the V2/V1 file readers
+  // must not look at a V3 session.
+  private async hydrateReplayedConversation(
+    conversation: ReturnType<typeof copyProviderHistoryState>,
+    sessionId: string | null | undefined,
+    vaultPath: string | null,
+  ): Promise<ProviderHistoryUpdate> {
+    if (!sessionId || !this.replayLoader || conversation.messages.length > 0) {
+      return conversation;
+    }
+    const parsed = await this.replayLoader(sessionId, vaultPath);
+    if (parsed.messages.length > 0) conversation.messages = parsed.messages;
+    return conversation;
+  }
+
   async readNativeHistoryRevision(
     conversation: ProviderHistoryInput,
     vaultPath: string | null,
@@ -140,6 +174,8 @@ export class KiroConversationHistoryService implements ProviderConversationHisto
   ): Promise<string | null> {
     // Only the live session is observed; retired locators and pending forks have frozen history.
     if (!conversation.sessionId || !pathContext) return null;
+    // A V3 session has no history file to observe.
+    if (parseKiroProviderState(conversation.providerState).engine === 'v3') return null;
     try {
       const sessionDirectory = resolveKiroSessionDirectory(
         parseKiroProviderState(conversation.providerState).sessionDirectory,
