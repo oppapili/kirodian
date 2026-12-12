@@ -50,39 +50,39 @@ const effortId = encodeKiroModelId('effort-model');
 const plainId = encodeKiroModelId('plain-model');
 
 describe('Kiro Effort selection (#85)', () => {
-  it('it should offer Effort options for a model that supports Effort', () => {
+  it('offer Effort options for a model that supports Effort', () => {
     const settings = settingsWith([EFFORT_MODEL, PLAIN_MODEL]);
 
     expect(kiroChatUIConfig.getReasoningOptions(effortId, settings).map(o => o.value))
       .toEqual(['low', 'medium', 'high', 'xhigh']);
   });
 
-  it('it should report Effort as supported for a model that supports Effort', () => {
+  it('report Effort as supported for a model that supports Effort', () => {
     const settings = settingsWith([EFFORT_MODEL, PLAIN_MODEL]);
 
     expect(kiroChatUIConfig.supportsReasoningEffort(effortId, settings)).toBe(true);
   });
 
-  it('it should hide Effort for a model that does not support Effort', () => {
+  it('hide Effort for a model that does not support Effort', () => {
     const settings = settingsWith([EFFORT_MODEL, PLAIN_MODEL]);
 
     expect(kiroChatUIConfig.supportsReasoningEffort(plainId, settings)).toBe(false);
   });
 
-  it('it should start at the model-declared default when the user has chosen nothing', () => {
+  it('start at the model-declared default when the user has chosen nothing', () => {
     const settings = settingsWith([{ ...EFFORT_MODEL, defaultReasoningEffort: 'low' }]);
 
     expect(kiroChatUIConfig.getDefaultReasoningValue(effortId, settings)).toBe('low');
   });
 
-  it('it should start at the shared default when the model declares none', () => {
+  it('start at the shared default when the model declares none', () => {
     const settings = settingsWith([EFFORT_MODEL]);
 
     expect(kiroChatUIConfig.getDefaultReasoningValue(effortId, settings))
       .toBe(DEFAULT_REASONING_VALUE);
   });
 
-  it('it should return an empty Effort value for a model that does not support Effort', () => {
+  it('return an empty Effort value for a model that does not support Effort', () => {
     const settings = settingsWith([EFFORT_MODEL, PLAIN_MODEL]);
     settings.effortLevel = 'high';
 
@@ -91,7 +91,7 @@ describe('Kiro Effort selection (#85)', () => {
     expect(settings.effortLevel).toBe('');
   });
 
-  it('it should start at the declared default when switching from an unsupported model to a supported one', () => {
+  it('start at the declared default when switching from an unsupported model to a supported one', () => {
     const settings = settingsWith([
       { ...EFFORT_MODEL, defaultReasoningEffort: 'low' },
       PLAIN_MODEL,
@@ -103,7 +103,7 @@ describe('Kiro Effort selection (#85)', () => {
     expect(settings.effortLevel).toBe('low');
   });
 
-  it('it should keep the Effort the user picked for that model', () => {
+  it('keep the Effort the user picked for that model', () => {
     const settings = settingsWith([EFFORT_MODEL]);
 
     kiroChatUIConfig.applyReasoningSelection(effortId, 'xhigh', settings);
@@ -111,7 +111,7 @@ describe('Kiro Effort selection (#85)', () => {
     expect(kiroChatUIConfig.getDefaultReasoningValue(effortId, settings)).toBe('xhigh');
   });
 
-  it('it should ignore a chosen Effort the model does not offer', () => {
+  it('ignore a chosen Effort the model does not offer', () => {
     const settings = settingsWith([EFFORT_MODEL]);
 
     kiroChatUIConfig.applyReasoningSelection(effortId, 'max', settings);
@@ -137,13 +137,13 @@ describe('KiroExecutionSession reasoning effort request', () => {
     return resolver.call({ host }, rawModelId, requested);
   }
 
-  it('it should send the selected Effort for a model that supports it', () => {
+  it('send the selected Effort for a model that supports it', () => {
     const settings = settingsWith([EFFORT_MODEL]);
 
     expect(resolve(settings, 'effort-model', 'xhigh')).toBe('xhigh');
   });
 
-  it('it should send no Effort for a model that does not support it', () => {
+  it('send no Effort for a model that does not support it', () => {
     const settings = settingsWith([PLAIN_MODEL]);
 
     expect(resolve(settings, 'plain-model', 'medium')).toBeNull();
