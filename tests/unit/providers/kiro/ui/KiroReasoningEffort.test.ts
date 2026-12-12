@@ -86,7 +86,7 @@ describe('Kiro Effort selection (#85)', () => {
     const settings = settingsWith([EFFORT_MODEL, PLAIN_MODEL]);
     settings.effortLevel = 'high';
 
-    kiroChatUIConfig.applyModelDefaults(plainId, settings);
+    kiroChatUIConfig.applyModelDefaults?.(plainId, settings);
 
     expect(settings.effortLevel).toBe('');
   });
@@ -106,7 +106,7 @@ describe('Kiro Effort selection (#85)', () => {
   it('keep the Effort the user picked for that model', () => {
     const settings = settingsWith([EFFORT_MODEL]);
 
-    kiroChatUIConfig.applyReasoningSelection(effortId, 'xhigh', settings);
+    kiroChatUIConfig.applyReasoningSelection?.(effortId, 'xhigh', settings);
 
     expect(kiroChatUIConfig.getDefaultReasoningValue(effortId, settings)).toBe('xhigh');
   });
@@ -114,7 +114,7 @@ describe('Kiro Effort selection (#85)', () => {
   it('ignore a chosen Effort the model does not offer', () => {
     const settings = settingsWith([EFFORT_MODEL]);
 
-    kiroChatUIConfig.applyReasoningSelection(effortId, 'max', settings);
+    kiroChatUIConfig.applyReasoningSelection?.(effortId, 'max', settings);
 
     expect(getKiroProviderSettings(settings).preferredReasoningByModel['effort-model'])
       .toBeUndefined();
