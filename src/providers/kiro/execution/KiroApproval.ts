@@ -50,6 +50,7 @@ export async function ensureKiroSupervisedApproval(
     throw new Error(
       `Kiro approval prompts could not be enabled (session/set_config_option autopilot=off failed: ${reason}). `
       + 'The turn was not started because tools could run without confirmation.',
+      { cause: error },
     );
   }
 
