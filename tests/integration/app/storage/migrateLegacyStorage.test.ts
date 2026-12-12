@@ -8,17 +8,17 @@ import { migrateLegacyStorage } from '@/app/storage/migrateLegacyStorage';
 import {
   CLAUDIAN_SETTINGS_PATH,
   configureStoragePaths,
-  DEFAULT_PLUGIN_STORAGE_PATH,
   PLUGIN_STORAGE_PATH,
   PROJECTS_PATH,
   SESSIONS_PATH,
 } from '@/core/bootstrap/storagePaths';
 import { VaultFileAdapter } from '@/core/storage/VaultFileAdapter';
 
+const STANDARD_PLUGIN_FOLDER = '.obsidian/plugins/kirodian';
 const DEVICE_SESSION = '.claudian/sessions/devices/device-a/s1.meta.json';
 const LEGACY_PROJECT = '.claudian/projects/p1.json';
 const LEGACY_MEMORY = '.claudian/projects/p1-slug/MEMORY.md';
-const MARKER = `${DEFAULT_PLUGIN_STORAGE_PATH}/.migrated-from-claudian`;
+const MARKER = `${STANDARD_PLUGIN_FOLDER}/.migrated-from-claudian`;
 
 let root: string;
 let adapter: VaultFileAdapter;
@@ -39,7 +39,7 @@ async function seedLegacy(): Promise<void> {
 }
 
 beforeEach(async () => {
-  configureStoragePaths(DEFAULT_PLUGIN_STORAGE_PATH);
+  configureStoragePaths(STANDARD_PLUGIN_FOLDER);
   root = await fs.mkdtemp(path.join(os.tmpdir(), 'claudian-legacy-migration-'));
   const app = new App();
   app.vault.adapter = {
@@ -59,7 +59,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  configureStoragePaths(DEFAULT_PLUGIN_STORAGE_PATH);
+  configureStoragePaths(STANDARD_PLUGIN_FOLDER);
   await fs.rm(root, { recursive: true, force: true });
 });
 

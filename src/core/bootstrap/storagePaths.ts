@@ -4,13 +4,12 @@ import { type InstallationKey, isInstallationKey } from '@/core/device/Installat
 export const LEGACY_CLAUDIAN_STORAGE_PATH = '.claudian';
 export const LEGACY_SESSIONS_PATH = '.claude/sessions';
 
-export const DEFAULT_PLUGIN_STORAGE_PATH = '.obsidian/plugins/kirodian';
 export const SETTINGS_FILE_NAME = 'kirodian-settings.json';
 
-// Derived paths are live bindings: `configureStoragePaths` re-points them once at startup,
-// because the plugin folder depends on the vault's config folder, which is only known at runtime.
+// Derived paths are live bindings that `configureStoragePaths` sets once at startup, because the plugin
+// folder depends on the vault's config folder, which is only known at runtime. They are empty until then.
 /** Vault-relative plugin data folder. Settings sit directly in it; growing data goes under `sessions/`. */
-export let PLUGIN_STORAGE_PATH = DEFAULT_PLUGIN_STORAGE_PATH;
+export let PLUGIN_STORAGE_PATH = '';
 export let CLAUDIAN_SETTINGS_PATH = `${PLUGIN_STORAGE_PATH}/${SETTINGS_FILE_NAME}`;
 /** Session history. One folder, so a single gitignore line excludes it. */
 export let SESSIONS_PATH = `${PLUGIN_STORAGE_PATH}/sessions`;

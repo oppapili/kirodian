@@ -25,7 +25,7 @@ export class SharedStorageService implements SharedAppStorage {
 
   constructor(plugin: Plugin, defaultSettings: Readonly<ClaudianSettings>) {
     // The config folder is user-configurable, so the plugin folder is built from it rather than hard-coded.
-    configureStoragePaths(`${plugin.app.vault.configDir ?? '.obsidian'}/plugins/${plugin.manifest?.id ?? 'kirodian'}`);
+    configureStoragePaths(`${plugin.app.vault.configDir}/plugins/${plugin.manifest?.id ?? 'kirodian'}`);
     this.adapter = new VaultFileAdapter(plugin.app);
     const deviceKey = this.installationKey = getInstallationKey();
     this.claudianSettings = new ClaudianSettingsStorage(this.adapter, defaultSettings);
