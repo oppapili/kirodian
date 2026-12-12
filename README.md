@@ -43,6 +43,7 @@ Open the chat sidebar from the ribbon icon or command palette. Select text and u
 ## Requirements
 
 - [Kiro CLI](https://kiro.dev/) v2.6.0+, installed and authenticated
+- Kirodian drives `kiro-cli` on the V2 engine. If a session ever advertises the V3 `autopilot` option, Kirodian switches it to `off` so Safe mode and read-only approvals keep working; V3 itself cannot be selected yet.
 - An active Kiro subscription
 - Obsidian v1.13.0+
 - Obsidian desktop app (macOS, Linux, or Windows)

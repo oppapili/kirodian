@@ -65,6 +65,7 @@ import type { KiroModelCatalogCoordinator } from '../runtime/KiroModelCatalogCoo
 import { buildKiroRuntimeEnv, computeKiroRuntimeInputHash } from '../runtime/KiroRuntimeEnvironment';
 import { KiroSessionNotificationMirrorDeduplicator } from '../runtime/KiroSessionNotificationMirrorDeduplicator';
 import { parseKiroProviderState } from '../types';
+import { ensureKiroSupervisedApproval, resolveKiroPermission } from './KiroApproval';
 import type {
   KiroExecutionNativeConnection,
   KiroExecutionNativeFactory,
@@ -495,31 +496,18 @@ RewindableExecutionSession {
       cwd: this.config.workingDirectory,
       env,
       requestPermission: (request, signal) => {
-        const policy = this.active?.request.toolPolicy.kind;
-        if (policy === 'passive' || policy === 'read-only') {
-          return Promise.resolve({ outcome: { outcome: 'cancelled' } });
-        }
         // YOLO / unrestricted: auto-approve every tool request without prompting.
         // Kiro has no persistent trust mode over ACP, so we approve client-side
         // (equivalent to `kiro-cli acp --trust-all-tools`) rather than restarting
         // the native process. This lets the YOLO toggle take effect immediately,
         // mid-session, without a reconnect.
+        const policy = this.active?.request.toolPolicy.kind;
         const autoApprove = policy === 'unrestricted'
           || this.active?.request.configuration.permissionMode === 'yolo';
-        if (autoApprove) {
-          const allowOption = request.options.find(
-            option => option.optionId === 'allow_once',
-          ) ?? request.options.find(
-            option => option.kind === 'allow_once' || option.kind === 'allow_always',
-          ) ?? request.options[0];
-          if (allowOption) {
-            return Promise.resolve({
-              outcome: { optionId: allowOption.optionId, outcome: 'selected' },
-            });
-          }
-        }
+        const resolution = resolveKiroPermission(request, policy, autoApprove);
+        if (resolution.kind === 'respond') return Promise.resolve(resolution.response);
         return this.interactionController.requestPermission(
-          request,
+          resolution.request,
           signal ?? this.active?.abortController.signal,
         );
       },
@@ -660,6 +648,8 @@ RewindableExecutionSession {
       mcpServers: [],
     });
     this.throwIfCancellationRequested(active);
+    await ensureKiroSupervisedApproval(native, response.sessionId, response.configOptions);
+    this.throwIfCancellationRequested(active);
     this.captureProviderSession(response.sessionId, null);
     this.setNativeConversationContextEstablished(false);
     owner.loadedSessionId = response.sessionId;
@@ -688,6 +678,8 @@ RewindableExecutionSession {
     });
     this.throwIfCancellationRequested(active);
     const loadedSessionId = response.sessionId ?? targetSessionId;
+    await ensureKiroSupervisedApproval(native, loadedSessionId, response.configOptions);
+    this.throwIfCancellationRequested(active);
     this.captureProviderSession(
       loadedSessionId,
       typeof this.providerState.sessionDirectory === 'string'

@@ -256,6 +256,17 @@ describe('ACPClientConnection', () => {
     } finally { harness.connection.dispose(); harness.transport.dispose(); harness.close(); }
   });
 
+  it('sets a session config option through session/set_config_option', async () => {
+    const harness = createConnectionHarness(transport => new ACPClientConnection({ transport }));
+    try {
+      const pending = harness.connection.setConfigOption({ configId: 'autopilot', sessionId: 'session-1', value: 'off' });
+      const outbound = await harness.nextOutbound();
+      expect(outbound).toMatchObject({ method: 'session/set_config_option', params: { configId: 'autopilot', sessionId: 'session-1', value: 'off' } });
+      harness.sendInbound({ jsonrpc: '2.0', id: outbound.id, result: { configOptions: [] } });
+      await expect(pending).resolves.toEqual({ configOptions: [] });
+    } finally { harness.connection.dispose(); harness.transport.dispose(); harness.close(); }
+  });
+
   it('disables request timeout for prompt turns', async () => {
     const promptRequest = {
       prompt: [{ text: 'hi', type: 'text' as const }],
