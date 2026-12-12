@@ -1,5 +1,9 @@
-import type { SlashCommand } from '../../../core/types';
-import { type ACPAvailableCommand, normalizeACPAvailableCommands } from '../../acp';
+import type { SlashCommand, UsageInfo } from '../../../core/types';
+import {
+  type ACPAvailableCommand,
+  type ACPSessionNotification,
+  normalizeACPAvailableCommands,
+} from '../../acp';
 
 // Kiro streams its session updates over standard ACP `session/update`, so there
 // is no `x.ai/*` wrapped-notification envelope to unwrap here. The only
@@ -18,6 +22,12 @@ import { type ACPAvailableCommand, normalizeACPAvailableCommands } from '../../a
 export const KIRO_COMMANDS_AVAILABLE_NOTIFICATION_METHODS = [
   '_kiro.dev/commands/available',
   'kiro.dev/commands/available',
+] as const;
+
+/** kiro-cli V2 reports context usage here (`contextUsagePercentage`, 0-100); there is no standard `usage_update`. */
+export const KIRO_METADATA_NOTIFICATION_METHODS = [
+  '_kiro.dev/metadata',
+  'kiro.dev/metadata',
 ] as const;
 
 /** `serverName` that marks a prompt as a user-authored agent skill (vs. an MCP prompt). */
@@ -83,4 +93,47 @@ function mapKiroSkillPromptToSlashCommand(prompt: KiroAvailablePrompt): SlashCom
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Re-expresses a V2 `_kiro.dev/metadata` payload in the V3 wire shape
+ * (`session_info_update` with `_meta.kiro.kind: "context_usage"`), so one parser
+ * reads both. Returns null when the payload has no usable percentage (metadata
+ * frames also carry only reasoning or metering data).
+ */
+export function kiroMetadataToContextUsageNotification(
+  params: unknown,
+): ACPSessionNotification | null {
+  if (!isRecord(params) || typeof params.sessionId !== 'string') return null;
+  const percentage = params.contextUsagePercentage;
+  if (typeof percentage !== 'number' || !Number.isFinite(percentage)) return null;
+  return {
+    sessionId: params.sessionId,
+    update: {
+      _meta: { kiro: { kind: 'context_usage', usagePercentage: percentage } },
+      sessionUpdate: 'session_info_update',
+    },
+  };
+}
+
+/**
+ * Reads the context-usage percentage from a `session_info_update`
+ * (`_meta.kiro.kind: "context_usage"`; V3, or a V2 frame converted above) as a
+ * percentage-only `UsageInfo`: kiro-cli sends no token counts or window size.
+ * Returns null for any other update.
+ */
+export function parseKiroContextUsage(update: unknown): UsageInfo | null {
+  if (!isRecord(update) || update.sessionUpdate !== 'session_info_update') return null;
+  const meta = isRecord(update._meta) ? update._meta : null;
+  const kiro = meta && isRecord(meta.kiro) ? meta.kiro : null;
+  const percentage = kiro?.usagePercentage;
+  if (kiro?.kind !== 'context_usage' || typeof percentage !== 'number' || !Number.isFinite(percentage)) {
+    return null;
+  }
+  return {
+    contextTokens: 0,
+    contextWindow: 0,
+    inputTokens: 0,
+    percentage: Math.min(100, Math.max(0, Math.round(percentage))),
+  };
 }

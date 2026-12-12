@@ -64,6 +64,7 @@ import { waitForKiroCancelDelivery } from '../runtime/KiroCancelDelivery';
 import type { KiroModelCatalogCoordinator } from '../runtime/KiroModelCatalogCoordinator';
 import { buildKiroRuntimeEnv, computeKiroRuntimeInputHash } from '../runtime/KiroRuntimeEnvironment';
 import { KiroSessionNotificationMirrorDeduplicator } from '../runtime/KiroSessionNotificationMirrorDeduplicator';
+import { parseKiroContextUsage } from '../runtime/KiroSessionNotifications';
 import { parseKiroProviderState } from '../types';
 import type {
   KiroExecutionNativeConnection,
@@ -806,6 +807,18 @@ RewindableExecutionSession {
       || !this.mirrorDeduplicator.shouldProcess(notification, source)
     ) return;
     if (isTurnCompleted(notification.update)) return;
+    const contextUsage = parseKiroContextUsage(notification.update);
+    if (contextUsage) {
+      if (!active.acceptingLiveOutput) return;
+      this.accept(active);
+      active.run.emit({
+        providerPayload: notification.update,
+        scope: this.nextScope(active),
+        type: 'usage_updated',
+        usage: contextUsage,
+      });
+      return;
+    }
     const result = active.normalizer.normalize(notification.update);
     if (result.metadata?.type === 'commands') {
       this.#commandSnapshot = [...result.metadata.commands];

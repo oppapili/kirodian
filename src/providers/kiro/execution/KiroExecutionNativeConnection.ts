@@ -7,6 +7,8 @@ import {
 } from '../../acp';
 import {
   KIRO_COMMANDS_AVAILABLE_NOTIFICATION_METHODS,
+  KIRO_METADATA_NOTIFICATION_METHODS,
+  kiroMetadataToContextUsageNotification,
   parseKiroAvailableCommandsNotification,
 } from '../runtime/KiroSessionNotifications';
 import type {
@@ -72,6 +74,12 @@ implements KiroExecutionNativeConnection {
         if (commands) this.latestCommands = commands;
         this.commandsAvailableReceived = true;
         for (const resolve of [...this.commandsAvailableWaiters]) resolve();
+      }));
+    }
+    for (const method of KIRO_METADATA_NOTIFICATION_METHODS) {
+      this.unsubscribers.push(this.transport.onNotification(method, params => {
+        const notification = kiroMetadataToContextUsageNotification(params);
+        if (notification) this.notify(notification, 'extension');
       }));
     }
   }
