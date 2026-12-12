@@ -1,4 +1,5 @@
 import {
+  DEFAULT_REASONING_VALUE,
   formatReasoningValueLabel,
   STANDARD_REASONING_VALUES,
 } from '../../core/providers/reasoning';
@@ -150,6 +151,9 @@ export function resolveKiroDefaultReasoningEffort(
     return declaredDefault;
   }
 
+  if (availableValues.includes(DEFAULT_REASONING_VALUE)) {
+    return DEFAULT_REASONING_VALUE;
+  }
   return availableValues[0] ?? KIRO_DEFAULT_REASONING_VALUE;
 }
 

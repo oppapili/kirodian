@@ -214,12 +214,12 @@ it.each(modelCatalogCases.flatMap(entry => [true, false].map(advertisesHigh => (
     const { createTab, sessions, tabs } = createChatHarness(settings, id, selected);
     try {
       const tab = await createTab();
-      expect(getChatSettingsSnapshot(settings, id, selected).reasoning).toBe('high');
+      expect(getChatSettingsSnapshot(settings, id, selected).reasoning).toBe('medium');
       expect(settings).not.toHaveProperty('reasoning');
       const permissionButton = within(tab.dom.inputComposerEl).queryByRole('button', { name: /^Permission mode:/ });
       expect(permissionButton).not.toBeNull();
-      for (const reasoning of ['high', 'low']) {
-        if (reasoning !== 'high') await selectReasoning(tab, reasoning);
+      for (const reasoning of ['medium', 'low']) {
+        if (reasoning !== 'medium') await selectReasoning(tab, reasoning);
         await expectSubmission(tab, sessions, getChatSettingsSnapshot(settings, id, selected).model, reasoning);
         expect(settings).not.toHaveProperty('reasoning');
       }
