@@ -6,6 +6,7 @@ import {
   getKiroProviderSettings,
   reconcileKiroSessionAgentModes,
   updateCurrentKiroAgentModes,
+  updateCurrentKiroCatalog,
   updateKiroProviderSettings,
 } from '@/providers/kiro/settings';
 import { kiroChatUIConfig } from '@/providers/kiro/ui/KiroChatUIConfig';
@@ -274,5 +275,40 @@ describe('kiroChatUIConfig.getCompactAdvice', () => {
     const settings: Record<string, unknown> = {};
     updateKiroProviderSettings(settings, { acpEngine: 'v3' });
     expect(kiroChatUIConfig.getCompactAdvice?.(settings)).not.toContain('/compact');
+  });
+});
+
+describe('kiroChatUIConfig.getModelOptions rate display', () => {
+  function settingsWithCatalog(
+    models: Array<Record<string, unknown>>,
+  ): Record<string, unknown> {
+    const settings: Record<string, unknown> = {};
+    updateCurrentKiroCatalog(settings, {
+      defaultModelId: null,
+      fingerprint: 'test',
+      models: models.map(model => ({
+        reasoningEfforts: [],
+        supportsReasoning: false,
+        ...model,
+      })) as never,
+      refreshedAt: 1,
+    });
+    return settings;
+  }
+
+  it('append the rate with its unit to the description', () => {
+    const settings = settingsWithCatalog([
+      { description: 'Sonnet', displayName: 'Sonnet', rateMultiplier: 1.3, rateUnit: 'Credit', rawId: 'sonnet' },
+    ]);
+
+    expect(kiroChatUIConfig.getModelOptions(settings)[0].description).toBe('Sonnet · 1.3 Credit');
+  });
+
+  it('leave the description unchanged when no rate is known', () => {
+    const settings = settingsWithCatalog([
+      { description: 'Sonnet', displayName: 'Sonnet', rawId: 'sonnet' },
+    ]);
+
+    expect(kiroChatUIConfig.getModelOptions(settings)[0].description).toBe('Sonnet');
   });
 });
