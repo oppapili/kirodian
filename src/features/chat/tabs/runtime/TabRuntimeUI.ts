@@ -18,6 +18,7 @@ import { getChatSettingsSnapshot } from '@/features/chat/ChatSettings';
 import { ComposerContextTray } from '@/features/chat/composer/ComposerContextTray';
 import { ComposerInfoRow } from '@/features/chat/composer/ComposerInfoRow';
 import { ComposerPromptSuggestion } from '@/features/chat/composer/ComposerPromptSuggestion';
+import { appendDroppedFileMentions } from '@/features/chat/composer/droppedFileMentions';
 import { FileContextManager } from '@/features/chat/composer/FileContextManager';
 import { ImageContextManager } from '@/features/chat/composer/ImageContextManager';
 import { MainChatComposerDropdown } from '@/features/chat/composer/MainChatComposerDropdown';
@@ -42,6 +43,7 @@ import type {
 } from '@/features/chat/tabs/types';
 import { BRAND_NAME } from '@/i18n/constants';
 import { getProviderPickerModelOptions } from '@/shared/toolbar/providerPickerModelOptions';
+import { getVaultPath } from '@/utils/path';
 
 function buildContextManagers(
   options: TabRuntimeConstructionContext,
@@ -72,7 +74,13 @@ function buildContextManagers(
     plugin.app.keymap,
     dom.inputContainerEl,
     dom.inputEl,
-    { onUserImagesChanged: onUserModified },
+    {
+      onUserImagesChanged: onUserModified,
+      onFilesDropped: (filePaths) => {
+        appendDroppedFileMentions(dom.inputEl, filePaths, getVaultPath(plugin.app));
+        onUserModified();
+      },
+    },
     dom.contextRowEl,
     contextTray,
   );
