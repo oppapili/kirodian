@@ -282,7 +282,7 @@ describe('kiroChatUIConfig.getModelOptions rate display', () => {
     return settings;
   }
 
-  it('it should append the rate with its unit to the description', () => {
+  it('append the rate with its unit to the description', () => {
     const settings = settingsWithCatalog([
       { description: 'Sonnet', displayName: 'Sonnet', rateMultiplier: 1.3, rateUnit: 'Credit', rawId: 'sonnet' },
     ]);
@@ -290,7 +290,7 @@ describe('kiroChatUIConfig.getModelOptions rate display', () => {
     expect(kiroChatUIConfig.getModelOptions(settings)[0].description).toBe('Sonnet · 1.3 Credit');
   });
 
-  it('it should leave the description unchanged when no rate is known', () => {
+  it('leave the description unchanged when no rate is known', () => {
     const settings = settingsWithCatalog([
       { description: 'Sonnet', displayName: 'Sonnet', rawId: 'sonnet' },
     ]);

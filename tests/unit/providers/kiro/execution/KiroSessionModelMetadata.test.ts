@@ -23,13 +23,13 @@ const V3_RESPONSE = {
 };
 
 describe('normalizeKiroSessionModelMetadata rate', () => {
-  it('it should read rateMultiplier and rateUnit from V3 configOptions _meta.kiro', () => {
+  it('read rateMultiplier and rateUnit from V3 configOptions _meta.kiro', () => {
     const { models } = normalizeKiroSessionModelMetadata(V3_RESPONSE as never);
 
     expect(models[0]).toMatchObject({ rateMultiplier: 1.3, rateUnit: 'Credit' });
   });
 
-  it('it should omit rate fields when the option has no _meta.kiro', () => {
+  it('omit rate fields when the option has no _meta.kiro', () => {
     const { models } = normalizeKiroSessionModelMetadata(V3_RESPONSE as never);
 
     expect(models[1]).not.toHaveProperty('rateMultiplier');
