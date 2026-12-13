@@ -2,6 +2,7 @@ import {
   KIRO_COMMANDS_AVAILABLE_NOTIFICATION_METHODS,
   KIRO_SKILL_PROMPT_SERVER_NAME,
   parseKiroAvailableCommandsNotification,
+  parseKiroAvailableCommandsUpdate,
 } from '@/providers/kiro/runtime/KiroSessionNotifications';
 
 describe('parseKiroAvailableCommandsNotification', () => {
@@ -89,5 +90,40 @@ describe('parseKiroAvailableCommandsNotification', () => {
     expect(result).toHaveLength(1);
     expect(result?.[0]).toMatchObject({ name: 'agent' });
     expect(result?.some((entry) => entry.kind === 'skill')).toBe(false);
+  });
+});
+
+describe('parseKiroAvailableCommandsUpdate', () => {
+  const skill = {
+    name: 'a-skill',
+    description: 'does a thing',
+    input: { hint: 'optional context' },
+    _meta: { kiro: { type: 'skill' } },
+  };
+  const agent = { name: 'an-agent', _meta: { kiro: { type: 'custom-agent' } } };
+
+  it('should return only skills as kind:skill entries', () => {
+    const result = parseKiroAvailableCommandsUpdate([agent, skill]);
+
+    expect(result).toEqual([
+      expect.objectContaining({
+        id: 'acp-skill:a-skill',
+        kind: 'skill',
+        name: 'a-skill',
+        argumentHint: 'optional context',
+      }),
+    ]);
+  });
+
+  it('should return an empty list when only custom-agent entries are present', () => {
+    expect(parseKiroAvailableCommandsUpdate([agent])).toEqual([]);
+  });
+
+  it('should return null when no entry carries _meta.kiro.type', () => {
+    expect(parseKiroAvailableCommandsUpdate([{ name: 'plain' }])).toBeNull();
+  });
+
+  it('should return null when the payload is not an array', () => {
+    expect(parseKiroAvailableCommandsUpdate(undefined)).toBeNull();
   });
 });
