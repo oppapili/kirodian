@@ -131,7 +131,7 @@ If your vault has a `.claudian` folder from an earlier version, Kirodian copies 
 - **Child process.** Kirodian starts `kiro-cli` as a child process (`kiro-cli acp`) and talks to it over standard input and output. This is how every chat turn runs.
 - **Files outside your vault.** Kirodian reads and writes outside the vault in these places:
   - The `kiro-cli` executable, found on your `PATH` or at the path you set in settings. It is needed to start Kiro CLI.
-  - `~/.kiro/`, where Kiro CLI keeps its settings and native session history. Kirodian reads it to list and resume sessions, and Kiro CLI uses it for your sign-in.
+  - `~/.kiro/`, where Kiro CLI keeps its native session history (`~/.kiro/sessions`). Kirodian reads it to list and resume sessions.
   - Anything your Kiro CLI permissions allow. Kiro works as an agent and can read and write files outside the vault. Safe mode asks before actions that your Kiro permission settings do not allow.
   - Kirodian's own data stays inside the vault, in `.obsidian/plugins/kirodian/` (see [Data location](#data-location)).
 - **Account.** Kirodian requires an active Kiro subscription and a signed-in Kiro CLI.
