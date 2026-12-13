@@ -16,6 +16,8 @@ import type {
   ACPRequestPermissionResponse,
   ACPSessionModelState,
   ACPSessionNotification,
+  ACPSetSessionConfigOptionRequest,
+  ACPSetSessionConfigOptionResponse,
   ACPSetSessionModelRequest,
   ACPSetSessionModelResponse,
   ACPSetSessionModeRequest,
@@ -71,6 +73,9 @@ export interface KiroExecutionNativeConnection {
     revertedFiles: string[];
     success: boolean;
   }>;
+  setConfigOption(
+    request: ACPSetSessionConfigOptionRequest,
+  ): Promise<ACPSetSessionConfigOptionResponse>;
   setMode(request: ACPSetSessionModeRequest): Promise<unknown>;
   setModel(request: ACPSetSessionModelRequest): Promise<ACPSetSessionModelResponse>;
   shutdown(): Promise<void>;

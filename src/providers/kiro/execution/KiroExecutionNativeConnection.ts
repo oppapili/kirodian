@@ -138,6 +138,10 @@ implements KiroExecutionNativeConnection {
     this.connection.prompt(request)
   );
 
+  setConfigOption: KiroExecutionNativeConnection['setConfigOption'] = request => (
+    this.connection.setConfigOption(request)
+  );
+
   setMode: KiroExecutionNativeConnection['setMode'] = request => (
     this.connection.setMode(request)
   );

@@ -4,6 +4,7 @@ export type ACPLogicalMethod =
   | 'loadSession'
   | 'prompt'
   | 'cancel'
+  | 'setConfigOption'
   | 'setModel'
   | 'setMode';
 
@@ -14,6 +15,7 @@ export const ACP_METHOD_NAMES = {
   loadSession: 'session/load',
   newSession: 'session/new',
   prompt: 'session/prompt',
+  setConfigOption: 'session/set_config_option',
   setModel: 'session/set_model',
   setMode: 'session/set_mode',
 } as const satisfies Record<ACPLogicalMethod, string>;

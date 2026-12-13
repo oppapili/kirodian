@@ -38,6 +38,13 @@ transport in `src/providers/acp/` and keeps Kiro-specific policy here.
   cannot move Kirodian to the V3 engine, which this adapter does not support
   yet (#103). The flag exists from kiro-cli 2.36; `resolveKiroACPArgs` omits it
   for older CLIs and adds it when the version cannot be read.
+- When a session response advertises a `configOptions` entry `autopilot` (V3,
+  default `on`, which suppresses `session/request_permission`), send
+  `session/set_config_option autopilot=off` before any turn and fail the turn if
+  that fails (`KiroApproval.ts`). Detect by the advertised option, never by engine
+  version; V2 has none and sends nothing. YOLO auto-approves client-side by
+  choosing the `allow_once` kind only. V3 requests (`_meta.kiro`) hide persistent
+  options in the approval UI (#114).
 - Recognize subagent spawns by `_meta.kiro` (V2 `toolName: "subagent"`, V3
   `kind: "agent-subtask"`), never by `title`, which varies per call.
 - Kiro streams session updates over standard ACP `session/update` (no `x.ai/*`
