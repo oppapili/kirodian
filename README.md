@@ -66,12 +66,15 @@ See how many Kiro credits the chat has used, right in the chat toolbar.
 
 ### ACP engine (V2 / V3)
 
-Choose which `kiro-cli` engine Kirodian launches: **Settings -> Kirodian -> Kiro -> ACP engine**. The default is **V2**, so nothing changes for existing users. **V3 is experimental.** Kirodian always passes `--agent-engine` itself, so the `acp.agentEngine` setting of kiro-cli does not decide the engine. If the engine that actually starts differs from your choice (for example kiro-cli older than 2.36), the chat fails with an error that names both engines.
+Choose which `kiro-cli` engine Kirodian launches: **Settings -> Kirodian -> Kiro -> ACP engine**. The default is **V2**, so nothing changes for existing users. **V3 is experimental.** Kirodian always passes `--agent-engine` itself, so the `acp.agentEngine` setting of kiro-cli does not decide the engine. If the engine that actually starts differs from your choice (for example kiro-cli older than 2.36), the chat fails with an error that names both engines (not when kiro-cli is not logged in; see below).
 
 - **One way only:** a conversation created with V3 cannot be opened with V2. Switching back to V2 keeps the V3 conversations in the list, but opening one shows an error.
 - **Safe mode follows your Kiro settings:** actions you have allowed in Kiro (for example a shell command or an MCP tool in your allow list) run without asking, and everything else asks first. Kirodian switches the V3 `autopilot` option to `off` so approvals are requested. A shell command with output redirection (`>`) is not asked about by V3 itself; keep write protection in your Kiro permission settings. Kirodian does not create a Safe-only agent.
 - **Works on V3:** chat and streaming, approvals, YOLO, model / reasoning effort / mode selection (mode ids are V3's own: `vibe`, `plan`, ...), slash commands and skills, context usage, credit usage, and restoring a conversation after a restart (Kirodian replays it through `kiro-cli`, so it needs `kiro-cli` to start).
-- **Not supported on V3 yet:** the Agent selector lists V3 modes only (custom agents from `kiro-cli agent list` are not offered), fork and rewind, initial model / mode values for a new session, and the history files V2 conversations are read from. The Obsidian-specific system prompt and `yoloMode` handoff are being verified on V3 (#118).
+- **Not supported on V3 yet:** the Agent selector lists V3 modes only (custom agents from `kiro-cli agent list` are not offered), fork and rewind, initial model / mode values for a new session, and the history files V2 conversations are read from.
+- **Not applied on V2 or V3 (checked on kiro-cli 3.10.2):** the Obsidian-specific system prompt that Kirodian sends as `_meta.systemPromptOverride`, and `_meta.yoloMode` / `_meta.modelId`. kiro-cli ignores them on both engines. YOLO still works because Kirodian answers approval requests itself; model and mode are set with separate calls.
+- **Slash skills run on V3 only:** on V2, `/<skill>` is treated as plain text.
+- **Not logged in:** run `kiro-cli login` first. A not-logged-in kiro-cli starts the same way on both engines, so Kirodian cannot tell which one started and shows the login message instead of an engine error.
 
 ## Requirements
 
