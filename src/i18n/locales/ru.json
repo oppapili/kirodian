@@ -84,7 +84,7 @@
       "busySide": "Побочный чат ещё отвечает. Дождитесь завершения."
     },
     "zen": {
-      "regionLabel": "Чат Claudian",
+      "regionLabel": "Чат Kirodian",
       "showHistory": "Показать разговор",
       "move": "Переместить панель чата",
       "working": "Выполняется…",
@@ -766,7 +766,7 @@
     "executionTarget": {
       "installationMethod": {
         "name": "Способ установки",
-        "desc": "Как Claudian должен запускать {provider} в Windows. Нативный Windows использует путь к Windows-исполняемому файлу. WSL запускает Linux CLI внутри выбранного дистрибутива.",
+        "desc": "Как Kirodian должен запускать {provider} в Windows. Нативный Windows использует путь к Windows-исполняемому файлу. WSL запускает Linux CLI внутри выбранного дистрибутива.",
         "nativeWindows": "Нативный Windows",
         "wsl": "WSL"
       },

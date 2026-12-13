@@ -84,7 +84,7 @@
       "busySide": "側邊對話仍在回覆，請稍候。"
     },
     "zen": {
-      "regionLabel": "Claudian 聊天",
+      "regionLabel": "Kirodian 聊天",
       "showHistory": "顯示對話",
       "move": "移動聊天面板",
       "working": "處理中…",
@@ -766,7 +766,7 @@
     "executionTarget": {
       "installationMethod": {
         "name": "安裝方式",
-        "desc": "Claudian 在 Windows 上啟動 {provider} 的方式。原生 Windows 使用 Windows 可執行檔路徑；WSL 會在所選發行版內啟動 Linux CLI。",
+        "desc": "Kirodian 在 Windows 上啟動 {provider} 的方式。原生 Windows 使用 Windows 可執行檔路徑；WSL 會在所選發行版內啟動 Linux CLI。",
         "nativeWindows": "原生 Windows",
         "wsl": "WSL"
       },
