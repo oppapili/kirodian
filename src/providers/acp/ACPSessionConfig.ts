@@ -34,7 +34,7 @@ export interface ACPResolvedSessionThoughtLevelState {
   currentLevel: string | null;
 }
 
-type SelectItem = { description?: string; id: string; name: string };
+type SelectItem = { _meta?: ACPMetadata | null; description?: string; id: string; name: string };
 
 function flattenACPSessionConfigSelectOptions(
   options: ACPSessionConfigSelectOptions,
@@ -104,6 +104,8 @@ function resolveSelectItems(
   }
 
   const items = flattenACPSessionConfigSelectOptions(selectOption.options).map((option) => ({
+    // Only model options carry provider metadata onward; mode and thought-level items stay unchanged.
+    ...(category === 'model' && option._meta ? { _meta: option._meta } : {}),
     ...(option.description ? { description: option.description } : {}),
     id: option.value,
     name: option.name,

@@ -735,11 +735,11 @@
       "autonomousModeWarning": "可能在不请求批准的情况下运行工具。",
       "acpEngine": {
         "name": "ACP 引擎",
-        "desc": "Kirodian 启动的 kiro-cli 引擎。V3 为实验性：用 V3 创建的对话无法用 V2 打开，部分功能尚未支持（见 README）。Safe 模式遵循你的 Kiro 权限设置。",
-        "v2": "V2（默认）",
-        "v3": "V3（实验性）",
-        "mismatch": "Kirodian 选择了 {selected} 引擎，但 kiro-cli 启动的是 {actual} 引擎。请检查 ACP 引擎设置。V3 需要 kiro-cli 2.36 或更高版本。",
-        "olderCli": "ACP 引擎设为 V3，但此 kiro-cli 低于 2.36，无法选择引擎。请更新 kiro-cli，或将设置改回 V2。"
+        "desc": "Kirodian 启动的 kiro-cli 引擎。默认为 V3。用 V3 创建的对话无法用 V2 打开，V3 上部分功能尚未支持（见 README）。要使用自定义代理、fork 和 rewind，请切换到 V2。Safe 模式遵循你的 Kiro 权限设置。",
+        "v2": "V2",
+        "v3": "V3（默认）",
+        "mismatch": "Kirodian 选择了 {selected} 引擎，但 kiro-cli 启动的是 {actual} 引擎。请检查 ACP 引擎设置。V3 需要 kiro-cli 2.36 或更高版本。要使用 V2，请选择 设置 -> Kirodian -> Kiro -> ACP 引擎 -> V2。",
+        "olderCli": "ACP 引擎设为 V3，但此 kiro-cli 低于 2.36，无法选择引擎。请更新 kiro-cli，或选择 设置 -> Kirodian -> Kiro -> ACP 引擎 -> V2。"
       },
       "environment": {
         "name": "Kiro 环境变量",

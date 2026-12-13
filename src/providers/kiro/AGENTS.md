@@ -34,7 +34,7 @@ transport in `src/providers/acp/` and keeps Kiro-specific policy here.
 
 ## Protocol and Session Rules
 
-- Launch `kiro-cli acp --agent-engine <v2|v3>` from the `acpEngine` setting (default `v2`, #118), so a
+- Launch `kiro-cli acp --agent-engine <v2|v3>` from the `acpEngine` setting (default `v3`, #153; a stored `v2` is kept, #118), so a
   user-level `acp.agentEngine` never decides the engine. V3 rejects `--agent`, `--model`, `--effort` and
   the trust flags: add none. The flag exists from kiro-cli 2.36; `resolveKiroACPLaunch` omits it for older
   CLIs (a V3 request then warns) and adds it when the version cannot be read. After `initialize`, the

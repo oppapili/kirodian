@@ -93,4 +93,16 @@ describe('parseKiroModelsOutput', () => {
       rawId: 'glm-5',
     });
   });
+
+  it('reads rate_multiplier and rate_unit without rounding the multiplier', () => {
+    const { models } = parseKiroModelsOutput(REAL_OUTPUT);
+
+    expect(models[2]).toMatchObject({ rateMultiplier: 0.25, rateUnit: 'Credit' });
+  });
+
+  it('omits rate fields when the CLI output has no rate_multiplier', () => {
+    const output = JSON.stringify({ models: [{ model_id: 'old', model_name: 'old' }] });
+
+    expect(parseKiroModelsOutput(output).models[0]).not.toHaveProperty('rateMultiplier');
+  });
 });

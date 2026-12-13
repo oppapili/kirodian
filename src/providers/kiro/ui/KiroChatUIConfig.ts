@@ -13,8 +13,10 @@ import {
   decodeKiroModelId,
   encodeKiroModelId,
   findKiroModel,
+  formatKiroRateLabel,
   getKiroAvailableReasoningEfforts,
   isKiroModelSelectionId,
+  type KiroDiscoveredModel,
   resolveKiroDefaultReasoningEffort,
 } from '../models';
 import { readKiroAgentModelLock } from '../runtime/KiroAgentModelLock';
@@ -273,7 +275,7 @@ function pushModelOption(
   options: ProviderUIOption[],
   seen: Set<string>,
   rawId: string,
-  catalogById: ReadonlyMap<string, { description?: string; displayName: string }>,
+  catalogById: ReadonlyMap<string, KiroDiscoveredModel>,
   aliases: Record<string, string>,
 ): void {
   const value = encodeKiroModelId(rawId);
@@ -282,10 +284,12 @@ function pushModelOption(
   }
   seen.add(value);
   const model = catalogById.get(rawId);
+  const rate = model ? formatKiroRateLabel(model) : null;
+  const baseDescription = model?.description ?? 'Selected in an existing session';
   options.push({
     value,
     label: aliases[rawId] ?? model?.displayName ?? rawId,
-    description: model?.description ?? 'Selected in an existing session',
+    description: rate ? `${baseDescription} · ${rate}` : baseDescription,
   });
 }
 
