@@ -17,6 +17,7 @@
     "errorDetails": {
       "summary": "Détails de l'erreur"
     },
+    "loginRequired": "Kiro CLI n'est pas connecté. Exécutez `kiro-cli login` dans un terminal, puis renvoyez votre message.",
     "promptSuggestionHint": "Tab pour accepter",
     "selectAvailableModel": "Sélectionnez un modèle disponible avant d’envoyer.",
     "reloadingHistory": "Cette conversation a changé en dehors de Kirodian et se recharge. Renvoyez une fois le rechargement terminé.",

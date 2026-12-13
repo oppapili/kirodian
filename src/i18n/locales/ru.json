@@ -17,6 +17,7 @@
     "errorDetails": {
       "summary": "Сведения об ошибке"
     },
+    "loginRequired": "Kiro CLI не выполнил вход. Выполните `kiro-cli login` в терминале и отправьте сообщение снова.",
     "promptSuggestionHint": "Tab для принятия",
     "selectAvailableModel": "Перед отправкой выберите доступную модель.",
     "reloadingHistory": "Этот чат изменился вне Kirodian и перезагружается. Отправьте снова, когда загрузка завершится.",

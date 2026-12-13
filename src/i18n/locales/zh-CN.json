@@ -17,6 +17,7 @@
     "errorDetails": {
       "summary": "错误详情"
     },
+    "loginRequired": "Kiro CLI 尚未登录。请在终端中运行 `kiro-cli login`，然后重新发送消息。",
     "promptSuggestionHint": "按 Tab 接受",
     "selectAvailableModel": "请先选择可用的模型再发送。",
     "reloadingHistory": "此对话在 Kirodian 之外发生了变化，正在重新加载。加载完成后请重新发送。",
