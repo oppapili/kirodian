@@ -15,12 +15,7 @@ Kirodian is developed and released independently of Claudian, with its own relea
 
 ## Versioning
 
-Kirodian uses its own Semantic Versioning ([SemVer](https://semver.org/)) scheme. Each release identifies the Claudian version it was originally based on:
-
-```text
-Kirodian v0.4.0
-Based on Claudian v2.3.16
-```
+Kirodian uses its own Semantic Versioning ([SemVer](https://semver.org/)) scheme. The Claudian version that Kirodian has adopted is recorded in the `claudianVersion` field of `package.json` and in each release's notes. This README does not repeat the number, so it cannot go stale when Kirodian follows a new Claudian release.
 
 ## Features & Usage
 
@@ -129,6 +124,18 @@ To keep session history out of Git, add one line to your vault's `.gitignore`:
 ```
 
 If your vault has a `.claudian` folder from an earlier version, Kirodian copies its settings, sessions and projects into the plugin folder on first launch. It never deletes or edits `.claudian`, and never overwrites a file that already exists in the plugin folder. You can delete `.claudian` yourself once you have confirmed everything arrived.
+
+## Network use and external access
+
+- **Network.** Kirodian itself makes no calls to remote servers. It has no update check, no analytics and no web requests of its own. All traffic to Kiro's services comes from the `kiro-cli` process that Kirodian starts. The only socket Kirodian opens is a local HTTP endpoint bound to `127.0.0.1` on a random port, which `kiro-cli` uses to call Kirodian's session tools. It is not reachable from other machines.
+- **Child process.** Kirodian starts `kiro-cli` as a child process (`kiro-cli acp`) and talks to it over standard input and output. This is how every chat turn runs.
+- **Files outside your vault.** Kirodian reads and writes outside the vault in these places:
+  - The `kiro-cli` executable, found on your `PATH` or at the path you set in settings. It is needed to start Kiro CLI.
+  - `~/.kiro/`, where Kiro CLI keeps its settings and native session history. Kirodian reads it to list and resume sessions, and Kiro CLI uses it for your sign-in.
+  - Anything your Kiro CLI permissions allow. Kiro works as an agent and can read and write files outside the vault. Safe mode asks before actions that your Kiro permission settings do not allow.
+  - Kirodian's own data stays inside the vault, in `.obsidian/plugins/kirodian/` (see [Data location](#data-location)).
+- **Account.** Kirodian requires an active Kiro subscription and a signed-in Kiro CLI.
+- **Telemetry.** Kirodian sends no telemetry. Kiro CLI has its own telemetry setting (see [Privacy](#privacy)).
 
 ## Privacy
 
