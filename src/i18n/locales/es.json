@@ -17,6 +17,7 @@
     "errorDetails": {
       "summary": "Detalles del error"
     },
+    "loginRequired": "Kiro CLI no ha iniciado sesión. Ejecuta `kiro-cli login` en una terminal y vuelve a enviar tu mensaje.",
     "promptSuggestionHint": "Tab para aceptar",
     "selectAvailableModel": "Selecciona un modelo disponible antes de enviar.",
     "reloadingHistory": "Este chat cambió fuera de Kirodian y se está recargando. Vuelve a enviar cuando termine.",

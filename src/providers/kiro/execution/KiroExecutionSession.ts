@@ -24,6 +24,7 @@ import { appendExecutionContext } from '../../../core/prompt/promptContext';
 import type { ProviderRuntimeHost } from '../../../core/providers/ProviderRuntimeHost';
 import { normalizeToolResultDetails } from '../../../core/tools/toolResultDetails';
 import type { ChatMessage, SlashCommand } from '../../../core/types';
+import { t } from '../../../i18n/i18n';
 import {
   type ACPContentBlock,
   ACPExecutionEventNormalizer,
@@ -430,7 +431,10 @@ RewindableExecutionSession {
     } catch (error) {
       if (this.isCancellationRequested(active)) return;
       const category = classifyError(error);
-      const errorDetails = describeErrorResponse(error);
+      const loginRequired = isLoginRequiredError(error);
+      const errorDetails = loginRequired && error instanceof Error
+        ? error.message
+        : describeErrorResponse(error);
       this.updateSnapshot('invalidated', {
         message: error instanceof Error ? error.message : String(error),
         reason: category === 'provider-session-missing'
@@ -442,8 +446,10 @@ RewindableExecutionSession {
       });
       this.emitCurrentSnapshot();
       active.run.finish({
-        category,
-        message: error instanceof Error ? error.message : String(error),
+        category: loginRequired ? 'authentication' : category,
+        message: loginRequired
+          ? t('chat.loginRequired')
+          : error instanceof Error ? error.message : String(error),
         ...(errorDetails ? { details: errorDetails } : {}),
         ...(category === 'provider-session-missing' && this.providerSessionId
           ? { missingProviderSessionId: this.providerSessionId }
@@ -1477,6 +1483,18 @@ export function describeErrorResponse(error: unknown): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * True when kiro-cli rejected a request because nobody is logged in. Both engines answer
+ * `session/new` and `session/prompt` with JSON-RPC code -32000 and a message starting with
+ * "Authentication required. Not logged in." (kiro-cli 3.10.2, empty HOME).
+ * shortcut: matches the message text, since the error carries no `data`; revisit if kiro-cli adds a code.
+ */
+export function isLoginRequiredError(error: unknown): boolean {
+  return error instanceof JSONRPCErrorResponse
+    && error.code === -32000
+    && /^authentication required\b/i.test(error.message);
 }
 
 function classifyError(
