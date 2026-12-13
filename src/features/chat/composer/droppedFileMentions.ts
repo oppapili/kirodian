@@ -1,7 +1,7 @@
 import * as path from 'path';
 
-import { formatVaultFileMention } from '@/shared/mention/formatMention';
 import type { ComposerInputElement } from '@/shared/composer-dropdown/types';
+import { formatVaultFileMention } from '@/shared/mention/formatMention';
 
 /** Absolute path of a file dropped from the OS, or null when the platform exposes none. */
 export function getDroppedFilePath(file: File): string | null {
