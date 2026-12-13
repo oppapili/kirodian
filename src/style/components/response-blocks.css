@@ -26,3 +26,25 @@
   margin-inline-start: 7px;
   border-inline-start: 1px solid var(--background-modifier-border);
 }
+
+.claudian-error-details {
+  margin: 4px 0 8px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
+}
+
+.claudian-error-details > summary {
+  cursor: pointer;
+}
+
+.claudian-error-details > pre {
+  max-height: 240px;
+  overflow: auto;
+  margin: 4px 0 0;
+  padding: 8px;
+  white-space: pre-wrap;
+  word-break: break-word;
+  user-select: text;
+  background: var(--background-secondary);
+  border-radius: var(--radius-s);
+}

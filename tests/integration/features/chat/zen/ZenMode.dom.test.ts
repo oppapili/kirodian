@@ -456,7 +456,7 @@ it.each([
   session.emitText(input);
   await waitFor(() => expect(preview()).toBe(expected));
 
-  const panel = screen.getByRole('region', { name: 'Claudian chat' });
+  const panel = screen.getByRole('region', { name: 'Kirodian chat' });
   const show = within(panel).getByRole('button', { name: 'Show conversation', description: expected });
   expect(document.getElementById(show.getAttribute('aria-describedby')!)?.textContent).toBe(expected);
   expect(await axe(panel.querySelector<HTMLElement>('.claudian-zen-bar')!)).toHaveNoViolations();
@@ -921,7 +921,7 @@ it('toggles focus between the attached zen composer and the previous control wit
   expect(command.checkCallback!(true)).toBe(true);
   expect(document.activeElement).toBe(noteEditor);
   expect(command.checkCallback!(false)).toBe(true);
-  const input = within(screen.getByRole('region', { name: 'Claudian chat' })).getByRole('textbox', { name: 'Message' });
+  const input = within(screen.getByRole('region', { name: 'Kirodian chat' })).getByRole('textbox', { name: 'Message' });
   expect(document.activeElement).toBe(input);
   expect(scopes).toHaveLength(1);
   expect(tab.dom.inputEl.value).toBe('Unsent draft');
@@ -957,7 +957,7 @@ it('ignores removed focus targets and retains the return target across normal an
   setCollapsed(rightSplit, true);
   noteEditor.focus();
   command.checkCallback!(false);
-  const input = within(screen.getByRole('region', { name: 'Claudian chat' })).getByRole('textbox', { name: 'Message' });
+  const input = within(screen.getByRole('region', { name: 'Kirodian chat' })).getByRole('textbox', { name: 'Message' });
   noteEditor.remove();
   command.checkCallback!(false);
   expect(document.activeElement).toBe(input);
@@ -1056,7 +1056,7 @@ it('toggles history through its hotkey command while preserving focus and the ac
   setCollapsed(rightSplit, false);
   seedHistory(tab);
   setCollapsed(rightSplit, true);
-  const panel = screen.getByRole('region', { name: 'Claudian chat' });
+  const panel = screen.getByRole('region', { name: 'Kirodian chat' });
   const show = within(panel).getByRole('button', { name: 'Show conversation' });
   const history = document.getElementById(show.getAttribute('aria-controls')!)!;
   tab.dom.inputEl.value = 'Unsent draft';
@@ -1097,7 +1097,7 @@ it('discloses the existing transcript accessibly and remembers the choice for th
   expect(show.getAttribute('aria-expanded')).toBe('false');
   expect(history.classList.contains('claudian-hidden')).toBe(true);
   expect(history.contains(tab.dom.messagesWrapperEl)).toBe(true);
-  expect(screen.getByRole('region', { name: 'Claudian chat' })).toBe(panel);
+  expect(screen.getByRole('region', { name: 'Kirodian chat' })).toBe(panel);
 
   // Moved chat nodes keep their own coverage; this checks the zen chrome.
   expect(await axe(panel.querySelector<HTMLElement>('.claudian-zen-bar')!)).toHaveNoViolations();
@@ -1694,7 +1694,7 @@ it('releases every moved node and subscription on close and disposal', async () 
   expect(zenPanel()).toBeNull();
   view['sessions'].dispose();
   expect(workspace.listenerCount()).toBe(0);
-  expect(screen.queryByRole('region', { name: 'Claudian chat' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Kirodian chat' })).toBeNull();
 });
 
 it('announces the current error when the same zen panel binds another failed session', async () => {

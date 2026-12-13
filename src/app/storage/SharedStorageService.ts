@@ -1,6 +1,7 @@
 import { Notice, type Plugin } from 'obsidian';
 
 import type { SharedAppStorage } from '@/core/bootstrap/storage';
+import { configureStoragePaths } from '@/core/bootstrap/storagePaths';
 import { getInstallationKey, type InstallationKey } from '@/core/device/InstallationKey';
 import { VaultFileAdapter } from '@/core/storage/VaultFileAdapter';
 import type { ClaudianSettings } from '@/core/types';
@@ -8,6 +9,7 @@ import type { ClaudianSettings } from '@/core/types';
 import { ProjectStore } from '../projects/ProjectStore';
 import { ClaudianSettingsStorage, type StoredClaudianSettings } from '../settings/ClaudianSettingsStorage';
 import { ConversationPersistenceStore } from './ConversationPersistenceStore';
+import { migrateLegacyStorage } from './migrateLegacyStorage';
 import { migrateSessionSidecars } from './migrateSessionSidecars';
 import { SessionStorage } from './SessionStorage';
 
@@ -22,12 +24,19 @@ export class SharedStorageService implements SharedAppStorage {
   private obsoleteSessionInputs: string[] = [];
 
   constructor(plugin: Plugin, defaultSettings: Readonly<ClaudianSettings>) {
+    // The config folder is user-configurable, so the plugin folder is built from it rather than hard-coded.
+    configureStoragePaths(`${plugin.app.vault.configDir}/plugins/${plugin.manifest?.id ?? 'kirodian'}`);
     this.adapter = new VaultFileAdapter(plugin.app);
     const deviceKey = this.installationKey = getInstallationKey();
     this.claudianSettings = new ClaudianSettingsStorage(this.adapter, defaultSettings);
     this.sessions = new SessionStorage(this.adapter, deviceKey);
     this.conversationPersistence = new ConversationPersistenceStore(this.adapter, deviceKey);
     this.projects = new ProjectStore(this.adapter);
+  }
+
+  /** Copies a legacy `.claudian` folder into the plugin data folder. Must finish before any storage load. */
+  async migrateLegacyStorage(): Promise<void> {
+    await migrateLegacyStorage(this.adapter);
   }
 
   async initialize(): Promise<{ claudian: Record<string, unknown> }> {

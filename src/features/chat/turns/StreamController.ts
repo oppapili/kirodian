@@ -32,6 +32,7 @@ import {
   scheduleAnimationFrame,
   type ScheduledAnimationFrame,
 } from '@/features/chat/utils/animationFrame';
+import { t } from '@/i18n/i18n';
 import { hasStreamingMathDelimiters } from '@/utils/markdownMath';
 
 export interface StreamControllerDeps {
@@ -353,9 +354,19 @@ export class StreamController {
   // ============================================
 
   /** Renders a terminal error and publishes it as the latest activity. */
-  async appendError(message: string, label = '**Error:**'): Promise<void> {
+  async appendError(message: string, label = '**Error:**', details?: string): Promise<void> {
     await this.appendText(`\n\n${label} ${message}`);
+    if (details) this.#renderErrorDetails(details);
     this.deps.state.recordActivity({ kind: 'error', message });
+  }
+
+  /** Adds the raw provider error as a collapsed disclosure so long payloads do not fill the chat. */
+  #renderErrorDetails(details: string): void {
+    const { state } = this.deps;
+    if (!state.currentContentEl) return;
+    const disclosure = state.currentContentEl.createEl('details', { cls: 'claudian-error-details' });
+    disclosure.createEl('summary', { text: t('chat.errorDetails.summary') });
+    disclosure.createEl('pre', { text: details });
   }
 
   async appendText(text: string): Promise<void> {

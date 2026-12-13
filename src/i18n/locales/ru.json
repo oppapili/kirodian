@@ -14,6 +14,9 @@
     "none": "Нет"
   },
   "chat": {
+    "errorDetails": {
+      "summary": "Сведения об ошибке"
+    },
     "promptSuggestionHint": "Tab для принятия",
     "selectAvailableModel": "Перед отправкой выберите доступную модель.",
     "reloadingHistory": "Этот чат изменился вне Kirodian и перезагружается. Отправьте снова, когда загрузка завершится.",
@@ -84,7 +87,7 @@
       "busySide": "Побочный чат ещё отвечает. Дождитесь завершения."
     },
     "zen": {
-      "regionLabel": "Чат Claudian",
+      "regionLabel": "Чат Kirodian",
       "showHistory": "Показать разговор",
       "move": "Переместить панель чата",
       "working": "Выполняется…",
@@ -713,6 +716,13 @@
     "grok": {
       "environment": {}
     },
+    "kiro": {
+      "cliName": "Kiro CLI",
+      "environment": {
+        "name": "Переменные окружения Kiro",
+        "desc": "Переменные окружения, передаваемые только Kiro. Секреты пользовательских моделей остаются в области этого провайдера и указываются в нативной конфигурации через env_key."
+      }
+    },
     "deepseek": {
       "installation": {},
       "codeMode": {},
@@ -766,7 +776,7 @@
     "executionTarget": {
       "installationMethod": {
         "name": "Способ установки",
-        "desc": "Как Claudian должен запускать {provider} в Windows. Нативный Windows использует путь к Windows-исполняемому файлу. WSL запускает Linux CLI внутри выбранного дистрибутива.",
+        "desc": "Как Kirodian должен запускать {provider} в Windows. Нативный Windows использует путь к Windows-исполняемому файлу. WSL запускает Linux CLI внутри выбранного дистрибутива.",
         "nativeWindows": "Нативный Windows",
         "wsl": "WSL"
       },
