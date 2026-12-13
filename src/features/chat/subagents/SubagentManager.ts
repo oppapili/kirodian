@@ -707,7 +707,11 @@ export class SubagentManager {
     if (adapter.isSpawnTool(toolCall.name) || toolCall.subagent?.lifecycleSource === 'session') {
       Object.assign(toolCall, resolved);
       const info = adapter.buildSubagentInfo(toolCall, toolCalls);
-      const agentId = adapter.extractSpawnResult(content, toolCall).agentId ?? info.agentId;
+      // Session updates carry the agentId when neither input nor output does; keep it rather than rebuild without it.
+      const agentId = adapter.extractSpawnResult(content, toolCall).agentId
+        ?? info.agentId
+        ?? this.sessionSubagentUpdates.get(toolCall.id)?.agentId
+        ?? toolCall.subagent?.agentId;
       toolCall.subagent = { ...info, ...(agentId ? { agentId } : {}) };
       this.#renderLifecycleState(toolCall.subagent);
       this.#applyLifecycleProgress(toolCall, toolCalls, adapter);
@@ -721,8 +725,9 @@ export class SubagentManager {
         const spawn = toolCalls.find(tool => tool.id === id);
         if (!spawn) continue;
         const info = adapter.buildSubagentInfo(spawn, toolCalls);
-        spawn.subagent = info;
-        this.#renderLifecycleState(info);
+        const agentId = info.agentId ?? spawn.subagent?.agentId;
+        spawn.subagent = agentId ? { ...info, agentId } : info;
+        this.#renderLifecycleState(spawn.subagent);
         this.#applyLifecycleProgress(spawn, toolCalls, adapter);
       }
       return { consumed: owned && (closing || adapter.isHiddenTool(toolCall.name)), hiddenToolIds };
