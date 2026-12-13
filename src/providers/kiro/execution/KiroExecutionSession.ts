@@ -432,10 +432,12 @@ RewindableExecutionSession {
     try {
       if (this.cancellationFlight) await this.cancellationFlight;
       if (this.isCancellationRequested(active)) return;
+      const startedNative = await this.ensureNative(active);
+      if (this.isCancellationRequested(active)) return;
+      const sessionId = await this.ensureSession(startedNative, active.request, active);
+      if (this.isCancellationRequested(active)) return;
+      // ensureSession may have replaced the process; later calls need the live one.
       const native = await this.ensureNative(active);
-      if (this.isCancellationRequested(active)) return;
-      const sessionId = await this.ensureSession(native, active.request, active);
-      if (this.isCancellationRequested(active)) return;
       await this.applyConfiguration(native, sessionId, active.request, active);
       if (this.isCancellationRequested(active)) return;
       active.normalizer.reset();
@@ -767,11 +769,12 @@ RewindableExecutionSession {
 
   private buildSessionConfigurationKey(request: ProviderExecutionRequest): string {
     const meta = this.buildSessionMeta(request);
+    // yoloMode is deliberately not part of the key: YOLO is applied client-side by
+    // approving requests (see requestPermission), so toggling it must not restart kiro-cli.
     return JSON.stringify({
       // A changed engine setting restarts the native process on the next turn.
       engine: decodeKiroConfig(this.host.config, this.host.selection).acpEngine,
       systemPromptOverride: meta.systemPromptOverride ?? null,
-      yoloMode: meta.yoloMode === true,
     });
   }
 
