@@ -718,6 +718,7 @@
     },
     "kiro": {
       "cliName": "Kiro CLI",
+      "autonomousModeWarning": "Can run tools without asking for approval.",
       "environment": {
         "name": "Kiro environment variables",
         "desc": "Environment variables passed only to Kiro. Custom-model secrets stay in this provider scope and are referenced from native config by env_key."

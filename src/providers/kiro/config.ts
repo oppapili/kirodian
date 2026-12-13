@@ -396,11 +396,15 @@ export function updateCurrentKiroAgentModesConfig(
  * When no catalog exists yet (prefetch unavailable), the session modes populate it as a
  * fallback, matching the pre-prefetch behaviour. Returns the persisted snapshot, or null when
  * the session advertised nothing usable and no change was made.
+ *
+ * `authoritative` is set for V3 sessions: `agent list` still reports V2 ids there, so the
+ * session's own modes replace the catalog list (its agent directories are kept).
  */
 export function reconcileKiroSessionAgentModesConfig(
   config: Record<string, unknown>,
   selection: KiroSelection,
   session: KiroAgentModeSnapshot,
+  authoritative = false,
 ): KiroAgentModeSnapshot | null {
   const normalizedSession = normalizeKiroAgentModeSnapshot(session);
   if (!normalizedSession || normalizedSession.modes.length === 0) {
@@ -409,6 +413,12 @@ export function reconcileKiroSessionAgentModesConfig(
   const existing = getCurrentKiroAgentModesConfig(config, selection);
   if (!existing || existing.modes.length === 0) {
     return updateCurrentKiroAgentModesConfig(config, selection, normalizedSession);
+  }
+  if (authoritative) {
+    return updateCurrentKiroAgentModesConfig(config, selection, {
+      ...normalizedSession,
+      ...(existing.directories ? { directories: existing.directories } : {}),
+    });
   }
 
   const knownIds = new Set(existing.modes.map(mode => mode.id));

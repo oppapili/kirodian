@@ -718,6 +718,7 @@
     },
     "kiro": {
       "cliName": "Kiro CLI",
+      "autonomousModeWarning": "可能在不請求核准的情況下執行工具。",
       "environment": {
         "name": "Kiro 環境變數",
         "desc": "僅傳遞給 Kiro 的環境變數。自訂模型的密鑰保留在此提供者範圍內，並在原生設定中透過 env_key 引用。"

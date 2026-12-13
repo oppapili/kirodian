@@ -143,12 +143,14 @@ export function updateCurrentKiroAgentModes(
 export function reconcileKiroSessionAgentModes(
   settings: Record<string, unknown>,
   session: KiroAgentModeSnapshot,
+  authoritative = false,
 ): KiroAgentModeSnapshot | null {
   const config = getProviderConfig(settings, 'kiro');
   const result = reconcileKiroSessionAgentModesConfig(
     config,
     getProviderSelectionInputs(settings, 'kiro'),
     session,
+    authoritative,
   );
   if (result !== null) {
     setProviderConfig(settings, 'kiro', config);

@@ -7,6 +7,7 @@ import type {
   ProviderPermissionModePolicy,
   ProviderUIOption,
 } from '../../../core/providers/types';
+import { t } from '../../../i18n/i18n';
 import { KIRO_PROVIDER_ICON } from '../../../shared/icons';
 import {
   decodeKiroModelId,
@@ -23,6 +24,8 @@ import {
   resolveKiroSelectedAgentMode,
   updateKiroProviderSettings,
 } from '../settings';
+
+const KIRO_AUTONOMOUS_MODE_ID = 'autonomous';
 
 const KIRO_PERMISSION_MODE_OPTIONS: readonly ProviderPermissionModeOption[] = Object.freeze([
   { value: 'normal', label: 'Safe', description: 'Ask before actions your Kiro permission settings do not allow' },
@@ -190,11 +193,17 @@ export const kiroChatUIConfig: ProviderChatUIConfig & Pick<ProviderModelPolicy, 
     if (modes.length === 0) {
       return null;
     }
-    const options: ProviderUIOption[] = modes.map(mode => ({
-      value: mode.id,
-      label: mode.name,
-      ...(mode.description ? { description: mode.description } : {}),
-    }));
+    const options: ProviderUIOption[] = modes.map(mode => {
+      // V3's `autonomous` agent can run tools without approval requests.
+      const description = mode.id === KIRO_AUTONOMOUS_MODE_ID
+        ? [mode.description, t('settings.kiro.autonomousModeWarning')].filter(Boolean).join(' ')
+        : mode.description;
+      return {
+        value: mode.id,
+        label: mode.name,
+        ...(description ? { description } : {}),
+      };
+    });
     // The set of ids actually rendered — the catalog ∪ session union. Resolve and
     // validate the displayed value against exactly this set so the shown value is always
     // a real, sendable id: the user's explicit choice when it still exists, else the

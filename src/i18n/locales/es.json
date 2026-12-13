@@ -718,6 +718,7 @@
     },
     "kiro": {
       "cliName": "Kiro CLI",
+      "autonomousModeWarning": "Puede ejecutar herramientas sin pedir aprobación.",
       "environment": {
         "name": "Variables de entorno de Kiro",
         "desc": "Variables de entorno que se pasan solo a Kiro. Los secretos de los modelos personalizados permanecen en el ámbito de este proveedor y se referencian desde la configuración nativa mediante env_key."
