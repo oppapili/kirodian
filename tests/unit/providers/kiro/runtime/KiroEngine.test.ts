@@ -77,6 +77,13 @@ describe('resolveKiroInitializedEngine', () => {
       .toThrow(/V2.*V3/s);
   });
 
+  it.each(['v2', 'v3'] as const)(
+    'should not report an engine mismatch for a not-logged-in %s start, whose initialize carries no kiro metadata',
+    selected => {
+      expect(resolveKiroInitializedEngine(selected, readInitializeResponse('unauthenticated.jsonl'))).toBe(selected);
+    },
+  );
+
   it('should trust the selection when the connection gives no initialize response', () => {
     expect(resolveKiroInitializedEngine('v3', undefined)).toBe('v3');
   });

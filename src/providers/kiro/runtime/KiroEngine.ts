@@ -33,13 +33,17 @@ export function assertKiroSessionOpenable(
  * Reads the engine that answered `initialize`: only V3 advertises `agentCapabilities._meta.kiro`
  * (`protocolVersion` and `agentInfo.version` do not tell the engines apart). Throws when it is
  * not the engine the launch selected, so a user-level kiro-cli setting or an old CLI cannot
- * silently run the wrong engine. A connection that returns no response is trusted.
+ * silently run the wrong engine. A connection that returns no response is trusted, and so is a
+ * start that still lists `authMethods`: a not-logged-in CLI answers V2 and V3 alike without the
+ * marker, so the engine cannot be told and the later "Authentication required" error is the
+ * message to show.
  */
 export function resolveKiroInitializedEngine(
   selected: KiroEngine,
   response: ACPInitializeResponse | undefined,
 ): KiroEngine {
   if (!response) return selected;
+  if (!response.agentCapabilities?._meta?.kiro && response.authMethods?.length) return selected;
   const actual: KiroEngine = response.agentCapabilities?._meta?.kiro ? 'v3' : 'v2';
   if (actual !== selected) {
     throw new Error(t('settings.kiro.acpEngine.mismatch', {
