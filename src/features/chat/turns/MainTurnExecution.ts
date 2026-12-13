@@ -369,7 +369,7 @@ export class MainTurnExecution {
         wasInvalidated = true;
       } else if (result.status === 'error' && result.error) {
         hadExecutionError = true;
-        await streamController.appendError(result.error.message);
+        await streamController.appendError(result.error.message, undefined, result.error.details);
       }
     } catch (error) {
       if (error instanceof ChatExecutionPreHandoffError) {

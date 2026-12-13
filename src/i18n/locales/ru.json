@@ -14,6 +14,9 @@
     "none": "Нет"
   },
   "chat": {
+    "errorDetails": {
+      "summary": "Сведения об ошибке"
+    },
     "promptSuggestionHint": "Tab для принятия",
     "selectAvailableModel": "Перед отправкой выберите доступную модель.",
     "reloadingHistory": "Этот чат изменился вне Kirodian и перезагружается. Отправьте снова, когда загрузка завершится.",

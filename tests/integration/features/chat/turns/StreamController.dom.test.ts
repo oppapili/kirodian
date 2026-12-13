@@ -159,3 +159,26 @@ it('finalizes alternating text, thinking and tool blocks into copyable transcrip
   expect(navigator.clipboard.writeText).toHaveBeenNthCalledWith(1, 'First text');
   expect(navigator.clipboard.writeText).toHaveBeenNthCalledWith(2, 'Second text');
 });
+
+describe('appendError details', () => {
+  it('should render the provider details in a collapsed disclosure', async () => {
+    await stream.appendError('Internal error', undefined, '{"data":{"details":"cause"}}');
+
+    const disclosure = host.querySelector<HTMLDetailsElement>('details.claudian-error-details')!;
+    expect(disclosure.open).toBe(false);
+    expect(disclosure.textContent).toContain('"details":"cause"');
+  });
+
+  it('should render only the error text when no details exist', async () => {
+    await stream.appendError('Internal error');
+
+    expect(host.querySelector('details.claudian-error-details')).toBeNull();
+  });
+
+  it('should keep the error message visible with details present', async () => {
+    await stream.appendError('Internal error', undefined, 'detail');
+    await vi.runAllTimersAsync();
+
+    expect(within(host).getByText(/Internal error/)).toBeTruthy();
+  });
+});

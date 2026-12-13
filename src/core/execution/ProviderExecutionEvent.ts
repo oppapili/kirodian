@@ -250,6 +250,8 @@ export type ProviderExecutionErrorEvent = ProviderEventBase<
   ProviderOpaqueEventPayload & {
     readonly category: ProviderExecutionErrorCategory;
     readonly message: string;
+    /** Raw provider error payload for diagnosis; absent when the provider supplies none. */
+    readonly details?: string;
     readonly recoverable: boolean;
     readonly missingProviderSessionId?: string;
   };

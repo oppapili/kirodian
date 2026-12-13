@@ -14,6 +14,9 @@
     "none": "Ninguno"
   },
   "chat": {
+    "errorDetails": {
+      "summary": "Detalles del error"
+    },
     "promptSuggestionHint": "Tab para aceptar",
     "selectAvailableModel": "Selecciona un modelo disponible antes de enviar.",
     "reloadingHistory": "Este chat cambió fuera de Kirodian y se está recargando. Vuelve a enviar cuando termine.",
