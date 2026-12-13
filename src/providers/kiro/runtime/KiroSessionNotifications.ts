@@ -1,5 +1,9 @@
-import type { SlashCommand } from '../../../core/types';
-import { type ACPAvailableCommand, normalizeACPAvailableCommands } from '../../acp';
+import type { SlashCommand, UsageInfo } from '../../../core/types';
+import {
+  type ACPAvailableCommand,
+  type ACPSessionNotification,
+  normalizeACPAvailableCommands,
+} from '../../acp';
 
 // Kiro streams its session updates over standard ACP `session/update`, so there
 // is no `x.ai/*` wrapped-notification envelope to unwrap here. The only
@@ -12,12 +16,25 @@ import { type ACPAvailableCommand, normalizeACPAvailableCommands } from '../../a
 //     skills (`.kiro/skills/*/SKILL.md` and `~/.kiro/skills/*/SKILL.md`) arrive
 //     with `serverName: "skill:config"`. Prompts from MCP servers carry a
 //     different `serverName` and are deliberately NOT surfaced as skills.
+// V3 (`kiro-cli acp --agent-engine v3`) sends no `_kiro.dev/commands/available`.
+// It pushes the standard `session/update` `available_commands_update` instead,
+// where every entry carries `_meta.kiro.type` (`skill` or `custom-agent`) and
+// there are no built-in slash commands. Only `skill` entries are surfaced;
+// `custom-agent` entries are sub-agent targets whose invocation path is
+// unverified. The payload shape (not the engine version) selects this path, so
+// V2 never reaches it.
 // Kiro excites a skill with `/<skillname>` (same wire form as a command), so the
 // composer inserts skills with `/` even though the dropdown advertises them as `$`.
 
 export const KIRO_COMMANDS_AVAILABLE_NOTIFICATION_METHODS = [
   '_kiro.dev/commands/available',
   'kiro.dev/commands/available',
+] as const;
+
+/** kiro-cli V2 reports context usage here (`contextUsagePercentage`, 0-100); there is no standard `usage_update`. */
+export const KIRO_METADATA_NOTIFICATION_METHODS = [
+  '_kiro.dev/metadata',
+  'kiro.dev/metadata',
 ] as const;
 
 /** `serverName` that marks a prompt as a user-authored agent skill (vs. an MCP prompt). */
@@ -57,6 +74,33 @@ export function parseKiroAvailableCommandsNotification(
   return [...commands, ...skills];
 }
 
+/**
+ * Extract the skills from a standard `available_commands_update` in the V3 shape.
+ *
+ * Returns null when no entry carries `_meta.kiro.type` (not the V3 shape), so
+ * callers leave V2 handling untouched. Otherwise returns only `skill` entries as
+ * `kind: 'skill'` items (possibly empty); `custom-agent` entries are dropped.
+ */
+export function parseKiroAvailableCommandsUpdate(
+  availableCommands: unknown,
+): SlashCommand[] | null {
+  if (!Array.isArray(availableCommands)) return null;
+  const entries = availableCommands.filter(isAcpAvailableCommand);
+  const types = entries.map(getKiroCommandType);
+  if (!types.some(type => type !== undefined)) return null;
+  return entries
+    .filter((_, index) => types[index] === 'skill')
+    .map(command => ({
+      ...mapKiroSkillPromptToSlashCommand(command),
+      argumentHint: command.input?.hint ?? undefined,
+    }));
+}
+
+function getKiroCommandType(command: ACPAvailableCommand): string | undefined {
+  const kiro = isRecord(command._meta) ? command._meta.kiro : undefined;
+  return isRecord(kiro) && typeof kiro.type === 'string' ? kiro.type : undefined;
+}
+
 function isAcpAvailableCommand(value: unknown): value is ACPAvailableCommand {
   return isRecord(value) && typeof value.name === 'string';
 }
@@ -83,4 +127,47 @@ function mapKiroSkillPromptToSlashCommand(prompt: KiroAvailablePrompt): SlashCom
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/**
+ * Re-expresses a V2 `_kiro.dev/metadata` payload in the V3 wire shape
+ * (`session_info_update` with `_meta.kiro.kind: "context_usage"`), so one parser
+ * reads both. Returns null when the payload has no usable percentage (metadata
+ * frames also carry only reasoning or metering data).
+ */
+export function kiroMetadataToContextUsageNotification(
+  params: unknown,
+): ACPSessionNotification | null {
+  if (!isRecord(params) || typeof params.sessionId !== 'string') return null;
+  const percentage = params.contextUsagePercentage;
+  if (typeof percentage !== 'number' || !Number.isFinite(percentage)) return null;
+  return {
+    sessionId: params.sessionId,
+    update: {
+      _meta: { kiro: { kind: 'context_usage', usagePercentage: percentage } },
+      sessionUpdate: 'session_info_update',
+    },
+  };
+}
+
+/**
+ * Reads the context-usage percentage from a `session_info_update`
+ * (`_meta.kiro.kind: "context_usage"`; V3, or a V2 frame converted above) as a
+ * percentage-only `UsageInfo`: kiro-cli sends no token counts or window size.
+ * Returns null for any other update.
+ */
+export function parseKiroContextUsage(update: unknown): UsageInfo | null {
+  if (!isRecord(update) || update.sessionUpdate !== 'session_info_update') return null;
+  const meta = isRecord(update._meta) ? update._meta : null;
+  const kiro = meta && isRecord(meta.kiro) ? meta.kiro : null;
+  const percentage = kiro?.usagePercentage;
+  if (kiro?.kind !== 'context_usage' || typeof percentage !== 'number' || !Number.isFinite(percentage)) {
+    return null;
+  }
+  return {
+    contextTokens: 0,
+    contextWindow: 0,
+    inputTokens: 0,
+    percentage: Math.min(100, Math.max(0, Math.round(percentage))),
+  };
 }

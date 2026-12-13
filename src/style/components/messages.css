@@ -317,17 +317,10 @@
 
 .claudian-message-assistant {
   flex-shrink: 0;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 23.5rem;
   align-self: stretch;
   width: 100%;
   padding: 10px 14px;
   text-align: start;
-}
-
-body.mod-windows .claudian-message-assistant {
-  content-visibility: visible;
-  contain-intrinsic-size: none;
 }
 
 .claudian-message-content {
@@ -537,8 +530,6 @@ button.claudian-work-header:disabled {
 
 .claudian-work-history > .claudian-message {
   padding: 0 0 8px;
-  content-visibility: visible;
-  contain-intrinsic-size: none;
 }
 
 .claudian-user-msg-actions {
@@ -696,6 +687,39 @@ button.claudian-work-header:disabled {
   white-space: nowrap;
 }
 
+.claudian-earlier-messages {
+  display: flex;
+  justify-content: center;
+  margin: 4px 0 12px;
+}
+
+.claudian-earlier-messages > button.claudian-earlier-messages-btn,
+.claudian-earlier-messages > button.claudian-earlier-messages-btn:hover,
+.claudian-earlier-messages > button.claudian-earlier-messages-btn:focus-visible,
+.claudian-earlier-messages > button.claudian-earlier-messages-btn:active {
+  appearance: none;
+  width: auto;
+  height: auto;
+  padding: 4px 10px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: var(--radius-m);
+  background: transparent;
+  box-shadow: none;
+  color: var(--text-muted);
+  font-size: var(--font-ui-smaller);
+  cursor: pointer;
+}
+
+.claudian-earlier-messages > button.claudian-earlier-messages-btn:hover {
+  color: var(--text-normal);
+  background: var(--background-modifier-hover);
+}
+
+.claudian-earlier-messages > button.claudian-earlier-messages-btn:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 1px;
+}
+
 .claudian-tab-hydration {
   min-height: 160px;
   display: flex;
@@ -784,4 +808,47 @@ button.claudian-work-header:disabled {
   display: block;
   width: 1em;
   height: 1em;
+}
+
+/* Session links: text-styled native buttons that open another session from the transcript. */
+button.claudian-session-link,
+button.claudian-session-link:hover,
+button.claudian-session-link:focus-visible,
+button.claudian-session-link:active {
+  appearance: none;
+  display: inline;
+  height: auto;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 2px;
+  background: transparent;
+  box-shadow: none;
+  font: inherit;
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  color: var(--link-color);
+  cursor: pointer;
+}
+
+button.claudian-session-link:hover {
+  color: var(--link-color-hover);
+  text-decoration: underline;
+}
+
+button.claudian-session-link:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: 2px;
+}
+
+/* Sender of a message delivered from another session, above the message body. */
+.claudian-session-message-sender {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.3em;
+  margin-bottom: 4px;
+  font-size: var(--font-ui-smaller);
+  color: var(--text-muted);
 }

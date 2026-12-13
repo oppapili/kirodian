@@ -1,22 +1,25 @@
-import { setIcon } from 'obsidian';
+import { type Menu, Notice, setIcon } from 'obsidian';
 
 import type { TitleGenerationService } from '@/core/providers/types';
-import type {
-  ConversationMeta,
-  SessionManagerOrganization,
-  SessionManagerSort,
-} from '@/core/types';
+import type { ConversationMeta, SessionManagerOrganization, SessionManagerSort } from '@/core/types';
 import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 import { ConversationTitleGeneration } from '@/features/chat/conversation/ConversationTitleGeneration';
+import { moveProject, savedProjectOrder } from '@/features/chat/projects/projectOrder';
+import { renderProjectsHeaderActions } from '@/features/chat/session-manager/ProjectsHeaderActions';
 import {
   canMultiSelect,
-  runSessionAction,
   type SessionActionOptions,
   SessionActions,
   type SessionRow,
 } from '@/features/chat/session-manager/SessionActions';
+import { SessionDrag } from '@/features/chat/session-manager/SessionDrag';
 import { SessionInlineRename } from '@/features/chat/session-manager/SessionInlineRename';
-import { deriveSessionListModel, type SessionListSection } from '@/features/chat/session-manager/SessionListOrganizer';
+import {
+  deriveSessionListModel,
+  type ProjectListSection,
+  type SessionListSection,
+  sessionManagerSectionKey,
+} from '@/features/chat/session-manager/SessionListOrganizer';
 import {
   captureSessionListPosition,
   INITIAL_SESSION_LIST_POSITION,
@@ -38,8 +41,23 @@ import {
   type SessionStatusIndicatorKind,
   sessionStatusText,
 } from '@/features/chat/session-manager/SessionStatusPresentation';
+import { bindMenuToggle, runSessionAction, showMenuAt } from '@/features/chat/session-manager/SessionSurfaceShared';
+import { t } from '@/i18n/i18n';
+import { LiveListSorter } from '@/shared/components/LiveListSorter';
 
 const DEFAULT_HISTORY_PAGE_SIZE = 100;
+
+let sectionLabelSequence = 0;
+
+/**
+ * Names a section region by its visible header label. An `aria-label` on the region would make Obsidian show
+ * it as a hover tooltip over every row inside.
+ */
+function labelSectionBy(section: HTMLElement, labelEl: HTMLElement): void {
+  const id = `claudian-session-section-label-${++sectionLabelSequence}`;
+  labelEl.setAttribute('id', id);
+  section.setAttribute('aria-labelledby', id);
+}
 
 type HistoryRenderOptions = SessionActionOptions & SessionStatusDisplay & SessionMetadataOptions & {
   getConversationOpenState?: (id: string) => HistoryConversationOpenState;
@@ -51,12 +69,21 @@ type HistoryRenderOptions = SessionActionOptions & SessionStatusDisplay & Sessio
   /** Divides an unpinned flat list into recency groups. */
   groupByRecency?: boolean;
   sort?: SessionManagerSort;
-  collapsedGroupKeys?: ReadonlySet<string>;
+  /**
+   * Whether a group (Linked content, project) or a whole section (`sessionManagerSectionKey`) is collapsed, by its
+   * key; the surface owns the state and each kind's default. Without it everything is expanded.
+   */
+  isGroupCollapsed?: (groupKey: string) => boolean;
   onGroupCollapseChange?: (groupKey: string, collapsed: boolean) => void;
   onGroupKeysChange?: (groupKeys: readonly string[]) => void;
   onStartLinkedContentConversation?: (contentPath: string) => Promise<void>;
   pinnedLinkedContentPaths?: ReadonlySet<string>;
   preserveListState?: boolean;
+  /**
+   * Which elements the surface's stylesheet scrolls: each section on its own (the persistent sidebar), or the whole
+   * list (the default, as the compact menu does). Scroll capture and restoration follow it.
+   */
+  scrollLayout?: 'sections' | 'list';
   showPinnedSection?: boolean;
   showArchivedSection?: boolean;
   historyHeaderLabel?: string;
@@ -85,9 +112,24 @@ function isNewTabModifierClick(event: MouseEvent): boolean {
 }
 
 export class SessionBrowser {
-  private readonly metadataPopover = new SessionMetadataPopover();
+  private readonly metadataPopover = new SessionMetadataPopover(
+    () => this.drag.isDragging || this.projectSorter.isDragging,
+  );
   private readonly selection = new SessionMultiSelection();
   private readonly inlineRename = new SessionInlineRename();
+  private readonly drag = new SessionDrag({
+    onDragStart: () => this.metadataPopover.close(),
+    onDrop: (conversationIds, target) => this.actions.placeSessions(conversationIds, target),
+  });
+  private readonly projectSorter = new LiveListSorter({
+    // Row controls keep their own clicks.
+    ignoreSelector: '.claudian-session-group-menu-action, .claudian-session-group-new-action',
+    onDragStart: () => this.metadataPopover.close(),
+    onDrop: (projectId, targetId, placement) => moveProject(this.deps.plugin, projectId, targetId, placement)
+      .catch(() => {
+        new Notice(t('chat.projects.errors.reorder'));
+      }),
+  });
   private readonly actions: SessionActions;
   private readonly titles: ConversationTitleGeneration;
 
@@ -101,9 +143,19 @@ export class SessionBrowser {
   }
 
   dispose(): void {
+    this.drag.end();
+    this.projectSorter.dispose();
     this.selection.clear();
     this.inlineRename.cancel();
     this.metadataPopover.dispose();
+  }
+
+  /**
+   * Holds a render of the surface that shows the sortable list while a project is lifted or its drop is saving, so
+   * the gesture and dropped layout survive; the latest held render runs when the drag ends.
+   */
+  deferWhileSortingProjects(render: () => void): boolean {
+    return this.projectSorter.deferRender(render);
   }
 
   cancelInlineRename(): boolean {
@@ -128,15 +180,24 @@ export class SessionBrowser {
   ): void {
     const { plugin } = this.deps;
     if (options.signal?.aborted) return;
+    const canDrag = this.#canDrag(options);
     if (options.showMetadataPopover) {
       this.metadataPopover.close();
     }
     this.selection.beginRender(container, options.searchQuery ?? '', canMultiSelect(options));
+    if (canDrag) {
+      this.drag.beginRender(container);
+      this.projectSorter.beginRender();
+    } else {
+      this.drag.end();
+    }
 
+    const sectionScrolling = options.scrollLayout === 'sections';
     const previousPosition = options.preserveListState
-      ? captureSessionListPosition(container)
+      ? captureSessionListPosition(container, sectionScrolling)
       : INITIAL_SESSION_LIST_POSITION;
     const organization = options.organization ?? 'list';
+    const isGrouped = organization === 'linked-content';
 
     this.inlineRename.releaseWithin(container);
     container.empty();
@@ -149,35 +210,56 @@ export class SessionBrowser {
       searchQuery: options.searchQuery,
       showPinnedSection: options.showPinnedSection,
       pinnedLinkedContentPaths: options.pinnedLinkedContentPaths,
-      collapsedGroupKeys: options.collapsedGroupKeys,
+      projects: plugin.projects,
+      projectOrder: savedProjectOrder(plugin.settings),
+      isGroupCollapsed: options.isGroupCollapsed,
       contentExists: options.contentExists,
       contentIsNote: options.contentIsNote,
       groupByRecency: options.groupByRecency ? { now: Date.now() } : undefined,
     });
     const { conversationsByLinkedContent, pinnedContentSections, sections } = model;
-    const showSessionSections = options.showPinnedSection || options.showArchivedSection;
+    const showSessionSections = options.showPinnedSection || options.showArchivedSection || model.projectSections !== null;
 
     let list: HTMLElement;
     let sessionList: HTMLElement;
     let pinnedList: HTMLElement | null = null;
+    let projectsList: HTMLElement | null = null;
     if (showSessionSections) {
       list = container.createDiv({ cls: 'claudian-history-list' });
-      if (model.pinnedConversations.length > 0 || pinnedContentSections.length > 0) {
+      const hasPinned = model.pinnedProjectSections.length > 0
+        || model.pinnedConversations.length > 0
+        || pinnedContentSections.length > 0;
+      // With nothing pinned, the header alone is a drop target that shows only while a drag is in progress.
+      if (hasPinned || canDrag) {
         const pinnedSection = list.createDiv({
-          cls: 'claudian-history-section claudian-history-section--pinned',
+          cls: ['claudian-history-section', hasPinned ? 'claudian-history-section--pinned' : ''].filter(Boolean).join(' '),
+          attr: { role: 'region' },
         });
         const pinnedHeader = pinnedSection.createDiv({
           cls: 'claudian-history-header claudian-session-section-header',
         });
-        pinnedHeader.createSpan({
+        labelSectionBy(pinnedSection, pinnedHeader.createSpan({
           cls: 'claudian-history-section-label',
           text: 'Pinned',
-        });
-        pinnedList = pinnedSection.createDiv({
-          cls: 'claudian-history-section-items',
-        });
+        }));
+        if (hasPinned) {
+          pinnedList = pinnedSection.createDiv({
+            cls: 'claudian-history-section-items',
+          });
+          if (canDrag) this.drag.attachTarget(pinnedSection, { kind: 'pinned' });
+          // Like the Projects section, pinned projects show even when no session matches.
+          for (const projectSection of model.pinnedProjectSections) {
+            this.#renderProjectSection(pinnedList, projectSection, options, model.conversationsByProject);
+          }
+        } else {
+          this.drag.attachPinnedPlaceholder(pinnedSection);
+        }
+      }
+      if (model.projectSections) {
+        projectsList = this.#renderProjectsSection(list, model.projectSections, options, model.conversationsByProject);
       }
 
+      const sessionsLabel = options.showArchivedSection ? 'Archived' : 'Sessions';
       const sessionsSection = list.createDiv({
         cls: [
           'claudian-history-section',
@@ -185,6 +267,7 @@ export class SessionBrowser {
             ? 'claudian-history-section--archived'
             : 'claudian-history-section--sessions',
         ].join(' '),
+        attr: { role: 'region' },
       });
       const sessionsHeader = sessionsSection.createDiv({
         cls: [
@@ -193,13 +276,18 @@ export class SessionBrowser {
           'claudian-session-list-header',
         ].join(' '),
       });
-      sessionsHeader.createSpan({
-        cls: 'claudian-history-section-label',
-        text: options.showArchivedSection ? 'Archived' : 'Sessions',
-      });
       sessionList = sessionsSection.createDiv({
         cls: 'claudian-history-section-items claudian-session-list-items',
       });
+      if (canDrag) this.drag.attachTarget(sessionsSection, { kind: 'sessions' });
+      this.#renderSectionToggle(
+        sessionsSection,
+        sessionsHeader,
+        sessionsLabel,
+        sessionList,
+        sessionManagerSectionKey(options.showArchivedSection ? 'archived' : 'sessions'),
+        options,
+      );
     } else {
       const dropdownHeader = container.createDiv({ cls: 'claudian-history-header' });
       dropdownHeader.createSpan({ text: options.historyHeaderLabel ?? 'Sessions' });
@@ -215,14 +303,19 @@ export class SessionBrowser {
     recordVisibleCount(list, visibleCount);
     const restorePosition = (): void => {
       options.onBeforeRestoreListState?.(container);
-      restoreSessionListPosition(previousPosition, sessionList, pinnedList);
+      restoreSessionListPosition(
+        previousPosition,
+        sectionScrolling ? sessionList : list,
+        pinnedList,
+        sectionScrolling ? projectsList : null,
+      );
     };
 
     if (model.groupKeys) options.onGroupKeysChange?.(model.groupKeys);
     if (model.isEmpty) {
       sessionList.createDiv({
         cls: 'claudian-history-empty',
-        text: model.hasSearchTerms ? 'No matching sessions' : 'No conversations',
+        text: model.hasSearchTerms ? t('chat.sessions.noMatch') : t('chat.sessions.empty'),
       });
       restorePosition();
       return;
@@ -239,7 +332,7 @@ export class SessionBrowser {
     if (pinnedList) {
       for (const section of pinnedContentSections) {
         const remainingVisibleCount = visibleCount - renderedConversationCount;
-        const isCollapsed = options.collapsedGroupKeys?.has(section.key) ?? false;
+        const isCollapsed = options.isGroupCollapsed?.(section.key) ?? false;
         const visibleConversations = isCollapsed || remainingVisibleCount <= 0
           ? []
           : section.conversations.slice(0, remainingVisibleCount);
@@ -266,14 +359,14 @@ export class SessionBrowser {
 
     for (const section of sections) {
       const remainingVisibleCount = visibleCount - renderedConversationCount;
-      const isCollapsed = organization === 'linked-content'
-        && (options.collapsedGroupKeys?.has(section.key) ?? false);
+      const isCollapsed = isGrouped
+        && (options.isGroupCollapsed?.(section.key) ?? false);
       const visibleConversations = isCollapsed || remainingVisibleCount <= 0
         ? []
         : section.conversations.slice(0, remainingVisibleCount);
-      if (organization !== 'linked-content' && visibleConversations.length === 0) break;
+      if (!isGrouped && visibleConversations.length === 0) break;
 
-      if (organization === 'linked-content') {
+      if (isGrouped) {
         this.#renderLinkedContentSection(
           sessionList,
           section,
@@ -325,23 +418,13 @@ export class SessionBrowser {
     options: HistoryRenderOptions,
     linkedContentConversations: readonly ConversationMeta[],
   ): void {
-    const conversationStatuses = section.conversations.map(conversation => (
-      this.#statusOf(conversation, options)
-    ));
-    const groupStatusKind = groupIndicatorKind(conversationStatuses, options);
-    const hasReviewConversation = canShowAttention(options)
-      && conversationStatuses.some(({ attention }) => isCompletedReview(attention));
-    const showGroupReviewState = groupStatusKind === null && hasReviewConversation;
-    const groupHeader = list.createDiv({
-      cls: [
-        'claudian-session-group-header',
-        `claudian-session-group-header--${section.kind}`,
-        showGroupReviewState && isCollapsed
-          ? 'claudian-session-group-header--attention'
-          : '',
-      ].filter(Boolean).join(' '),
-    });
-    groupHeader.setAttribute('data-group-kind', section.kind);
+    const { groupHeader, groupStatusKind, showGroupReviewState } = this.#createGroupHeader(
+      list,
+      section,
+      isCollapsed,
+      options,
+      [`claudian-session-group-header--${section.kind}`],
+    );
     groupHeader.setAttribute('role', 'button');
     groupHeader.setAttribute('tabindex', '0');
     groupHeader.setAttribute('aria-expanded', isCollapsed ? 'false' : 'true');
@@ -460,15 +543,214 @@ export class SessionBrowser {
           conversation => this.#statusOf(conversation, options).isRunning,
         )
       : null;
-    if (buildGroupMenu) {
-      groupHeader.addEventListener('contextmenu', (event) => {
-        event.preventDefault();
+    if (buildGroupMenu) this.#openMenuOnContextMenu(groupHeader, buildGroupMenu);
+
+    for (const conversation of visibleConversations) {
+      this.#renderHistoryConversationItem(groupBody, conversation, options);
+    }
+  }
+
+  /**
+   * A group's header row: its kind, and its members' status for the indicator and review attention a collapsed
+   * group shows. The caller fills the row and places the indicator.
+   */
+  #createGroupHeader(
+    list: HTMLElement,
+    section: SessionListSection,
+    isCollapsed: boolean,
+    options: HistoryRenderOptions,
+    modifierClasses: readonly string[],
+  ): {
+    groupHeader: HTMLElement;
+    groupStatusKind: SessionStatusIndicatorKind | null;
+    showGroupReviewState: boolean;
+  } {
+    const conversationStatuses = section.conversations.map(conversation => (
+      this.#statusOf(conversation, options)
+    ));
+    const groupStatusKind = groupIndicatorKind(conversationStatuses, options);
+    const hasReviewConversation = canShowAttention(options)
+      && conversationStatuses.some(({ attention }) => isCompletedReview(attention));
+    const showGroupReviewState = (groupStatusKind === null || groupStatusKind === 'unread')
+      && hasReviewConversation;
+    const groupHeader = list.createDiv({
+      cls: [
+        'claudian-session-group-header',
+        ...modifierClasses,
+        showGroupReviewState && isCollapsed
+          ? 'claudian-session-group-header--attention'
+          : '',
+      ].filter(Boolean).join(' '),
+    });
+    groupHeader.setAttribute('data-group-kind', section.kind);
+    return { groupHeader, groupStatusKind, showGroupReviewState };
+  }
+
+  /** Right-click opens the menu as a shortcut; a focusable control keeps it reachable by keyboard. */
+  #openMenuOnContextMenu(el: HTMLElement, buildMenu: () => Menu): void {
+    el.addEventListener('contextmenu', (event) => {
+      event.preventDefault();
+      event.stopPropagation();
+      buildMenu().showAtMouseEvent(event);
+    });
+  }
+
+  /**
+   * A section header's label as a native toggle that hides the section's items in place, so keyboard focus
+   * stays on it; the surface keeps the state with its group collapse. The header actions are its siblings.
+   */
+  #renderSectionToggle(
+    section: HTMLElement,
+    header: HTMLElement,
+    label: string,
+    items: HTMLElement,
+    key: string,
+    options: HistoryRenderOptions,
+  ): void {
+    const isCollapsed = options.isGroupCollapsed?.(key) ?? false;
+    const toggle = header.createEl('button', {
+      cls: 'claudian-history-section-toggle',
+      attr: { type: 'button', 'aria-expanded': isCollapsed ? 'false' : 'true' },
+    });
+    labelSectionBy(section, toggle.createSpan({ cls: 'claudian-history-section-label', text: label }));
+    items.hidden = isCollapsed;
+    toggle.addEventListener('click', () => {
+      const collapsed = !items.hidden;
+      items.hidden = collapsed;
+      toggle.setAttribute('aria-expanded', collapsed ? 'false' : 'true');
+      options.onGroupCollapseChange?.(key, collapsed);
+    });
+  }
+
+  /**
+   * The projects section: its header with the project actions (outside the archive, where projects are only
+   * restored or deleted), and one collapsible row per project.
+   */
+  #renderProjectsSection(
+    list: HTMLElement,
+    projectSections: readonly ProjectListSection[],
+    options: HistoryRenderOptions,
+    conversationsByProject: ReadonlyMap<string, readonly ConversationMeta[]>,
+  ): HTMLElement {
+    const label = t('chat.projects.header');
+    const section = list.createDiv({
+      cls: 'claudian-history-section claudian-history-section--projects',
+      attr: { role: 'region' },
+    });
+    const header = section.createDiv({
+      cls: 'claudian-history-header claudian-session-section-header claudian-session-projects-header',
+    });
+    const items = section.createDiv({ cls: 'claudian-history-section-items claudian-session-project-items' });
+    this.#renderSectionToggle(section, header, label, items, sessionManagerSectionKey('projects'), options);
+    if (options.sessionScope !== 'archived') renderProjectsHeaderActions(header, this.deps.plugin);
+    for (const projectSection of projectSections) {
+      this.#renderProjectSection(items, projectSection, options, conversationsByProject);
+    }
+    return items;
+  }
+
+  /**
+   * One project: a header of native buttons (the toggle, New session, and the actions menu, so each stays
+   * reachable by keyboard without nesting) over its member rows.
+   */
+  #renderProjectSection(
+    list: HTMLElement,
+    section: ProjectListSection,
+    options: HistoryRenderOptions,
+    conversationsByProject: ReadonlyMap<string, readonly ConversationMeta[]>,
+  ): void {
+    const { project } = section;
+    const label = project.name;
+    const isCollapsed = options.isGroupCollapsed?.(section.key) ?? false;
+    const { groupHeader, groupStatusKind } = this.#createGroupHeader(
+      list,
+      section,
+      isCollapsed,
+      options,
+      ['claudian-session-group-header--project'],
+    );
+    groupHeader.setAttribute('data-project-id', project.id);
+    const dropTarget = { kind: 'project', projectId: project.id } as const;
+    const canDrag = this.#canDrag(options);
+    if (canDrag) this.drag.attachTarget(groupHeader, dropTarget);
+    const projectSortRow = { id: project.id, group: project.isPinned ? 'pinned' : 'unpinned' };
+
+    // Named by its visible label: an aria-label would show Obsidian's hover tooltip.
+    const toggle = groupHeader.createEl('button', {
+      cls: 'claudian-session-group-toggle',
+      attr: {
+        type: 'button',
+        'aria-expanded': isCollapsed ? 'false' : 'true',
+      },
+    });
+    const icon = toggle.createSpan({ cls: 'claudian-session-group-icon' });
+    icon.setAttribute('aria-hidden', 'true');
+    // Obsidian aliases the legacy `folder` id to an open folder; explicit Lucide ids keep the states distinct.
+    setIcon(icon, isCollapsed ? 'lucide-folder' : 'lucide-folder-open');
+    toggle.createSpan({ cls: 'claudian-session-group-label', text: label });
+
+    if (groupStatusKind !== null) {
+      this.#createSessionStatusIndicator(groupHeader, groupStatusKind, true, isCollapsed);
+    }
+
+    const buildMenu = (): Menu => this.actions.projectMenu(
+      project,
+      conversationsByProject.get(project.id) ?? [],
+      conversation => this.#statusOf(conversation, options).isRunning,
+    );
+    const actionsButton = groupHeader.createEl('button', {
+      cls: 'claudian-session-group-menu-action',
+      attr: {
+        type: 'button',
+        'aria-label': t('chat.projects.actionsFor', { name: label }),
+        'aria-haspopup': 'menu',
+      },
+    });
+    setIcon(actionsButton, 'more-horizontal');
+    actionsButton.addEventListener('click', event => event.stopPropagation());
+    bindMenuToggle(actionsButton, () => {
+      const menu = buildMenu();
+      showMenuAt(menu, actionsButton);
+      return menu;
+    });
+    this.#openMenuOnContextMenu(groupHeader, buildMenu);
+
+    const startProjectConversation = options.onStartProjectConversation;
+    if (startProjectConversation && !project.isArchived) {
+      const newButton = groupHeader.createEl('button', {
+        cls: 'claudian-session-group-new-action',
+        attr: { type: 'button', 'aria-label': t('chat.projects.newSessionIn', { name: label }) },
+      });
+      setIcon(newButton, 'square-pen');
+      newButton.addEventListener('click', (event) => {
         event.stopPropagation();
-        buildGroupMenu().showAtMouseEvent(event);
+        runSessionAction(
+          () => startProjectConversation(project.id),
+          t('chat.projects.errors.start'),
+        );
       });
     }
 
-    for (const conversation of visibleConversations) {
+    toggle.addEventListener('click', () => {
+      options.onGroupCollapseChange?.(section.key, !isCollapsed);
+      options.onRerender();
+    });
+
+    if (isCollapsed) {
+      if (canDrag) this.projectSorter.attach([groupHeader], projectSortRow);
+      return;
+    }
+    const groupBody = list.createDiv({ cls: 'claudian-session-group-body' });
+    groupBody.setAttribute('data-group-key', section.key);
+    if (canDrag) {
+      this.drag.attachTarget(groupBody, dropTarget);
+      this.projectSorter.attach([groupHeader, groupBody], projectSortRow);
+    }
+    if (section.conversations.length === 0) {
+      groupBody.createDiv({ cls: 'claudian-session-project-empty', text: t('chat.projects.noSessions') });
+      return;
+    }
+    for (const conversation of section.conversations) {
       this.#renderHistoryConversationItem(groupBody, conversation, options);
     }
   }
@@ -482,10 +764,8 @@ export class SessionBrowser {
 
     const conversationStatus = this.#statusOf(conversation, options);
     const { openState, isRunning } = conversationStatus;
-    const hasAttentionState = canShowAttention(options)
-      && conversationStatus.attention !== null
-      && conversationStatus.attention !== undefined;
-    const showReviewState = hasAttentionState && isCompletedReview(conversationStatus.attention);
+    const attention = canShowAttention(options) ? conversationStatus.attention ?? null : null;
+    const showReviewState = attention !== null && isCompletedReview(attention);
     const sessionStatusKind = sessionIndicatorKind(conversationStatus, options);
     const showRunningPresentation = isRunning
       && sessionStatusKind !== 'action-required';
@@ -520,15 +800,13 @@ export class SessionBrowser {
       cls: 'claudian-history-item-title',
       text: conversation.title,
     });
-    titleEl.setAttribute('title', conversation.title);
     if (options.showMetadataPopover) {
       const focusTarget = isSelectable ? content : item;
       focusTarget.setAttribute('tabindex', '0');
-      if (isSelectable) {
-        focusTarget.setAttribute('role', 'button');
-      }
       this.metadataPopover.attach(item, focusTarget, conversation, options);
     } else {
+      // Without the metadata popover, a native tooltip shows the full title.
+      titleEl.setAttribute('title', conversation.title);
       content.createDiv({
         cls: 'claudian-history-item-date',
         text: sessionStatusText(
@@ -546,14 +824,22 @@ export class SessionBrowser {
     if (canMultiSelect(options)) {
       this.selection.attach(item, conversation.id);
     }
+    if (this.#canDrag(options)) {
+      this.drag.attachSource(item, () => this.#draggedConversationIds(conversation.id));
+    }
 
     const row = (status: HistoryConversationStatus): SessionRow => ({
       conversation,
       status,
-      hasAttention: hasAttentionState,
+      attention: canShowAttention(options) ? status.attention ?? null : null,
       beginRename: () => this.#beginRename(item, conversation, options),
     });
 
+    // A right-press must not focus the row: Obsidian returns focus there when Esc closes the menu, and focus
+    // arriving by key draws the focus ring.
+    item.addEventListener('mousedown', (event) => {
+      if (event.button === 2) event.preventDefault();
+    });
     item.addEventListener('contextmenu', (event) => {
       event.preventDefault();
       event.stopPropagation();
@@ -561,13 +847,14 @@ export class SessionBrowser {
         this.actions.selectionMenu(
           options,
           candidate => this.#statusOf(candidate, options).isRunning,
+          item,
         ).showAtMouseEvent(event);
         return;
       }
       this.selection.clear();
       // The menu reflects the session's status when it opens, not when the row rendered.
       const menuStatus = this.#lookUpStatus(conversation.id, isCurrent ? 'current' : 'closed', options);
-      this.actions.rowMenu(row(menuStatus), options).showAtMouseEvent(event);
+      this.actions.rowMenu(row(menuStatus), options, item).showAtMouseEvent(event);
     });
 
     const actionsEl = item.createDiv({ cls: 'claudian-history-item-actions' });
@@ -577,6 +864,19 @@ export class SessionBrowser {
     if (sessionStatusKind) {
       this.#createSessionStatusIndicator(item, sessionStatusKind);
     }
+  }
+
+  /** Drag and drop places sessions in the persistent sidebar's active view only. */
+  #canDrag(options: HistoryRenderOptions): boolean {
+    return options.sessionActionMode === 'active' && options.showPinnedSection === true;
+  }
+
+  /** A selected row drags the whole multi-selection of active sessions; any other row drags itself. */
+  #draggedConversationIds(conversationId: string): readonly string[] {
+    if (!this.selection.isPartOfMultiple(conversationId)) return [conversationId];
+    return this.deps.plugin.getConversationList()
+      .filter(conversation => !conversation.isArchived && this.selection.has(conversation.id))
+      .map(conversation => conversation.id);
   }
 
   #attachConversationOpening(
@@ -594,16 +894,16 @@ export class SessionBrowser {
         failureMessage,
       );
     };
-    if (options.showMetadataPopover) {
-      content.addEventListener('keydown', (event) => {
-        if (event.target !== content || (event.key !== 'Enter' && event.key !== ' ')) {
-          return;
-        }
-        event.preventDefault();
-        event.stopPropagation();
-        selectConversation();
-      });
-    }
+    content.setAttribute('tabindex', '0');
+    content.setAttribute('role', 'button');
+    content.addEventListener('keydown', (event) => {
+      if (event.target !== content || (event.key !== 'Enter' && event.key !== ' ')) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      selectConversation();
+    });
 
     content.addEventListener('click', (event) => {
       event.stopPropagation();
@@ -636,8 +936,8 @@ export class SessionBrowser {
       return;
     }
     if (
-      conversation.titleGenerationStatus !== 'failed'
-      && (conversation.titleGenerationStatus || !this.deps.plugin.settings.enableAutoTitleGeneration)
+      !this.deps.plugin.settings.enableAutoTitleGeneration
+      || (conversation.titleGenerationStatus && conversation.titleGenerationStatus !== 'failed')
     ) {
       return;
     }
@@ -684,7 +984,7 @@ export class SessionBrowser {
           ].filter(Boolean).join(' '),
     });
     const { icon, label } = indicatorPresentation(kind);
-    setIcon(indicator, icon);
+    if (icon) setIcon(indicator, icon);
     indicator.setAttribute('aria-label', label);
     return indicator;
   }
@@ -731,16 +1031,13 @@ export class SessionBrowser {
       attr: { type: 'button', 'aria-label': `Actions for ${section.label}`, 'aria-haspopup': 'menu' },
     });
     setIcon(actionsButton, 'more-horizontal');
-    actionsButton.addEventListener('click', (event) => {
-      event.stopPropagation();
-      const rect = actionsButton.getBoundingClientRect();
-      buildMenu().showAtPosition({ x: rect.left, y: rect.bottom });
+    actionsButton.addEventListener('click', event => event.stopPropagation());
+    bindMenuToggle(actionsButton, () => {
+      const menu = buildMenu();
+      showMenuAt(menu, actionsButton);
+      return menu;
     });
-    divider.addEventListener('contextmenu', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      buildMenu().showAtMouseEvent(event);
-    });
+    this.#openMenuOnContextMenu(divider, buildMenu);
   }
 
   #beginRename(

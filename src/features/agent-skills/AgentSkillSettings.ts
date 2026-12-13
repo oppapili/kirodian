@@ -1,9 +1,7 @@
-import { type App, Modal, Notice, setIcon, Setting } from 'obsidian';
+import { type App, Notice, setIcon } from 'obsidian';
 
-import { extractFirstParagraph } from '@/core/commands/slashCommand';
 import {
   ManagedResourcePathError,
-  ManagedResourceRelocationError,
 } from '@/core/storage/VaultFileAdapter';
 import type { AgentSkillDiagnostic, AgentSkillDocument, AgentSkillInput } from '@/features/agent-skills/AgentSkill';
 import { extraFrontmatterKeys } from '@/features/agent-skills/AgentSkillCodec';
@@ -16,20 +14,15 @@ import {
   AgentSkillRepositoryError,
   AgentSkillRevisionConflictError,
 } from '@/features/agent-skills/AgentSkillRepository';
-import {
-  ClaudeCommandCollisionError,
-  type ClaudeCommandDocument,
-  ClaudeCommandRevisionConflictError,
-  commandSkillName,
-} from '@/features/agent-skills/ClaudeCommandRepository';
 import { AgentSkillValidationError } from '@/features/agent-skills/validateAgentSkill';
 import { t } from '@/i18n/i18n';
+import { AccessibleModal } from '@/shared/modals/AccessibleModal';
+import { AccessibleSetting } from '@/shared/settings/AccessibleSetting';
 
 function errorMessage(error: unknown): string {
   if (
     error instanceof AgentSkillRepositoryError
     || error instanceof ManagedResourcePathError
-    || error instanceof ManagedResourceRelocationError
   ) {
     return error.message;
   }
@@ -37,10 +30,7 @@ function errorMessage(error: unknown): string {
 }
 
 function showSaveError(error: unknown, name: string): void {
-  if (
-    error instanceof AgentSkillRevisionConflictError
-    || error instanceof ClaudeCommandRevisionConflictError
-  ) {
+  if (error instanceof AgentSkillRevisionConflictError) {
     new Notice(t('settings.agentSkills.staleConflict'));
     return;
   }
@@ -50,10 +40,6 @@ function showSaveError(error: unknown, name: string): void {
   }
   if (error instanceof AgentSkillCollisionError) {
     new Notice(t('settings.agentSkills.collisionFailed', { name }));
-    return;
-  }
-  if (error instanceof ClaudeCommandCollisionError) {
-    new Notice(t('settings.skills.commands.collisionFailed', { name }));
     return;
   }
   new Notice(t('settings.agentSkills.saveFailed', { message: errorMessage(error) }));
@@ -70,7 +56,7 @@ interface AgentSkillEditorOptions {
   successMessage(name: string): string;
 }
 
-class AgentSkillModal extends Modal {
+class AgentSkillModal extends AccessibleModal {
   private nameInput!: HTMLInputElement;
   private descriptionInput!: HTMLInputElement;
   private instructionsArea!: HTMLTextAreaElement;
@@ -93,7 +79,7 @@ class AgentSkillModal extends Modal {
       });
     }
 
-    new Setting(this.contentEl)
+    new AccessibleSetting(this.contentEl)
       .setName(t('settings.agentSkills.modal.name'))
       .setDesc(this.options.nameDesc ?? t('settings.agentSkills.modal.nameDesc'))
       .addText(text => {
@@ -104,7 +90,7 @@ class AgentSkillModal extends Modal {
           .setPlaceholder(t('settings.agentSkills.modal.namePlaceholder'));
       });
 
-    new Setting(this.contentEl)
+    new AccessibleSetting(this.contentEl)
       .setName(t('settings.agentSkills.modal.description'))
       .setDesc(this.options.descriptionDesc ?? t('settings.agentSkills.modal.descriptionDesc'))
       .addText(text => {
@@ -115,7 +101,7 @@ class AgentSkillModal extends Modal {
           .setPlaceholder(t('settings.agentSkills.modal.descriptionPlaceholder'));
       });
 
-    new Setting(this.contentEl)
+    new AccessibleSetting(this.contentEl)
       .setName(t('settings.agentSkills.modal.instructions'))
       .setDesc(t('settings.agentSkills.modal.instructionsDesc'));
 
@@ -129,7 +115,17 @@ class AgentSkillModal extends Modal {
     });
     this.instructionsArea.value = initial?.instructions ?? '';
 
+    let saving = false;
+    const setSaving = (value: boolean): void => {
+      saving = value;
+      this.nameInput.disabled = value;
+      this.descriptionInput.disabled = value;
+      this.instructionsArea.disabled = value;
+      saveButton.disabled = value;
+    };
     const save = async (): Promise<void> => {
+      if (saving) return;
+      setSaving(true);
       const input: AgentSkillInput = {
         name: this.nameInput.value.trim(),
         description: this.descriptionInput.value.trim(),
@@ -143,6 +139,8 @@ class AgentSkillModal extends Modal {
         this.close();
       } catch (error) {
         showSaveError(error, input.name);
+      } finally {
+        setSaving(false);
       }
     };
 
@@ -176,7 +174,7 @@ interface AgentSkillDeleteOptions {
   successMessage: string;
 }
 
-class AgentSkillDeleteModal extends Modal {
+class AgentSkillDeleteModal extends AccessibleModal {
   constructor(app: App, private readonly options: AgentSkillDeleteOptions) {
     super(app);
   }
@@ -197,10 +195,7 @@ class AgentSkillDeleteModal extends Modal {
           : this.options.successMessage);
         this.close();
       } catch (error) {
-        if (
-          error instanceof AgentSkillRevisionConflictError
-          || error instanceof ClaudeCommandRevisionConflictError
-        ) {
+        if (error instanceof AgentSkillRevisionConflictError) {
           new Notice(t('settings.agentSkills.staleConflict'));
           return;
         }
@@ -237,13 +232,11 @@ export interface AgentSkillSettingsOptions {
   title?: string;
   /** Renders extra controls before the refresh and add buttons. */
   renderHeaderAccessory?: (actions: HTMLElement) => void;
-  /** Omits the command section entirely when there are no commands. */
-  hideEmptyCommands?: boolean;
   /** Replaces the refresh button's own re-read, for owners that must also re-read other state. */
   onRefresh?: () => void;
 }
 
-/** Lists one skills folder and, when the coordinator manages them, Claude commands. */
+/** Lists one skills folder's packages with create/edit/delete/repair actions. */
 export class AgentSkillSettings {
   private renderGeneration = 0;
   private disposed = false;
@@ -273,12 +266,8 @@ export class AgentSkillSettings {
     if (this.disposed) return;
     const generation = ++this.renderGeneration;
     let result;
-    let commands;
     try {
-      [result, commands] = await Promise.all([
-        this.coordinator.list(),
-        this.coordinator.listCommands(),
-      ]);
+      result = await this.coordinator.list();
     } catch {
       if (generation !== this.renderGeneration) return;
       this.rootEl.empty();
@@ -304,10 +293,6 @@ export class AgentSkillSettings {
       for (const skill of result.skills) {
         this.#renderSkill(list, skill);
       }
-    }
-
-    if (this.coordinator.managesCommands && !(this.options.hideEmptyCommands && commands.commands.length === 0)) {
-      this.#renderCommands(commands.commands);
     }
 
     // Only packages the user can fix or delete; links and unreadable files are left to Sync.
@@ -382,51 +367,6 @@ export class AgentSkillSettings {
     }, 'claudian-settings-delete-btn');
   }
 
-  #renderCommands(commands: ClaudeCommandDocument[]): void {
-    const section = this.rootEl.createDiv({ cls: 'claudian-agent-skills-commands' });
-    section.createDiv({
-      cls: 'claudian-agent-skills-commands-title',
-      text: t('settings.skills.commands.title'),
-    });
-    section.createEl('p', {
-      cls: 'setting-item-description',
-      text: t('settings.skills.commands.hint'),
-    });
-    if (commands.length === 0) {
-      section.createDiv({ cls: 'claudian-sp-empty-state', text: t('settings.skills.commands.empty') });
-      return;
-    }
-    const list = section.createDiv({ cls: 'claudian-sp-list' });
-    for (const command of commands) {
-      const item = list.createDiv({ cls: 'claudian-sp-item' });
-      const info = item.createDiv({ cls: 'claudian-sp-info' });
-      const itemHeader = info.createDiv({ cls: 'claudian-sp-item-header' });
-      itemHeader.createSpan({ text: `/${command.name}`, cls: 'claudian-sp-item-name' });
-      itemHeader.createSpan({ text: t('settings.skills.commands.badge'), cls: 'claudian-slash-item-badge' });
-      if (command.description) {
-        info.createDiv({ text: command.description, cls: 'claudian-sp-item-desc' });
-      }
-
-      const actions = item.createDiv({ cls: 'claudian-sp-item-actions' });
-      this.#actionButton(actions, t('common.edit'), 'pencil', () => this.#openCommandEditor(command));
-      this.#actionButton(
-        actions,
-        t('settings.skills.commands.convert'),
-        'package',
-        () => this.#openConvertEditor(command),
-      );
-      this.#actionButton(actions, t('common.delete'), 'trash-2', () => {
-        this.#openDelete({
-          title: t('settings.skills.commands.deleteTitle'),
-          description: t('settings.skills.commands.deleteDescription'),
-          path: command.filePath,
-          remove: () => this.coordinator.trashCommand(command),
-          successMessage: t('settings.skills.commands.deleted', { name: command.name }),
-        });
-      }, 'claudian-settings-delete-btn');
-    }
-  }
-
   #renderDiagnostic(container: HTMLElement, diagnostic: AgentSkillDiagnostic): void {
     const item = container.createDiv({ cls: 'claudian-agent-skills-diagnostic' });
     const info = item.createDiv({ cls: 'claudian-agent-skills-diagnostic-info' });
@@ -439,15 +379,18 @@ export class AgentSkillSettings {
     this.#actionButton(actions, t('settings.agentSkills.fix'), 'wrench', () => {
       void this.#openRepairEditor(name);
     });
-    this.#actionButton(actions, t('common.delete'), 'trash-2', () => {
-      this.#openDelete({
-        title: t('settings.agentSkills.delete.title'),
-        description: t('settings.agentSkills.delete.description'),
-        path: diagnostic.directoryPath,
-        remove: () => this.coordinator.trashBroken(name),
-        successMessage: t('settings.agentSkills.deleted', { name }),
-      });
-    }, 'claudian-settings-delete-btn');
+    const revision = diagnostic.repairRevision;
+    if (revision !== undefined) {
+      this.#actionButton(actions, t('common.delete'), 'trash-2', () => {
+        this.#openDelete({
+          title: t('settings.agentSkills.delete.title'),
+          description: t('settings.agentSkills.delete.description'),
+          path: diagnostic.directoryPath,
+          remove: () => this.coordinator.trashBroken(name, revision),
+          successMessage: t('settings.agentSkills.deleted', { name }),
+        });
+      }, 'claudian-settings-delete-btn');
+    }
   }
 
   async #openRepairEditor(name: string): Promise<void> {
@@ -519,32 +462,6 @@ export class AgentSkillSettings {
         existing ? 'settings.agentSkills.updated' : 'settings.agentSkills.created',
         { name },
       ),
-    });
-  }
-
-  #openCommandEditor(command: ClaudeCommandDocument): void {
-    this.#openEditor({
-      title: t('settings.skills.commands.editTitle'),
-      initial: command,
-      nameDesc: t('settings.skills.commands.nameDesc'),
-      descriptionDesc: t('settings.skills.commands.descriptionDesc'),
-      droppedKeys: this.#droppedKeys(command.frontmatter),
-      save: input => this.coordinator.updateCommand(command, input),
-      successMessage: name => t('settings.skills.commands.updated', { name }),
-    });
-  }
-
-  #openConvertEditor(command: ClaudeCommandDocument): void {
-    this.#openEditor({
-      title: t('settings.skills.commands.convertTitle'),
-      initial: {
-        name: commandSkillName(command.name),
-        description: command.description || extractFirstParagraph(command.instructions) || '',
-        instructions: command.instructions,
-      },
-      droppedKeys: this.#droppedKeys(command.frontmatter),
-      save: input => this.coordinator.convertCommand(command, input),
-      successMessage: name => t('settings.skills.commands.converted', { name }),
     });
   }
 }

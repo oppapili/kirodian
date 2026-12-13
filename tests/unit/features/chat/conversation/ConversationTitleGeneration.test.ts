@@ -1,13 +1,45 @@
 import '@/providers';
 
-import { claudeCatalogFixture } from '@test/helpers/claudeModels';
+import { partialMock } from '@test/helpers/partialMock';
 import { Notice } from 'obsidian';
+import type { Mock } from 'vitest';
 
-import type { TitleGenerationService } from '@/core/providers/types';
+import type { TitleGenerationCallback, TitleGenerationService } from '@/core/providers/types';
 import {
   ConversationTitleGeneration,
+  type ConversationTitleGenerationDeps,
   fallbackConversationTitle,
 } from '@/features/chat/conversation/ConversationTitleGeneration';
+import { updateCurrentKiroCatalog, updateKiroProviderSettings } from '@/providers/kiro/settings';
+
+type ConversationTitleHost = ConversationTitleGenerationDeps['host'];
+
+// Kiro resolves the title model through its own catalog: the selection carries
+// the `kiro/` prefix and availability comes from the host catalog plus the
+// provider's visibleModels. A bare id or providerConfigs entry does not satisfy
+// resolveTitleGenerationSelection.
+function kiroTitleSettings(): Record<string, unknown> {
+  const settings: Record<string, unknown> = {
+    enableAutoTitleGeneration: true,
+    titleGenerationModel: 'kiro/haiku',
+  };
+  updateCurrentKiroCatalog(settings, {
+    defaultModelId: null,
+    fingerprint: 'test-fingerprint',
+    refreshedAt: 0,
+    models: [{
+      rawId: 'haiku',
+      displayName: 'Haiku',
+      description: 'Title model',
+      reasoningEfforts: [],
+      supportsReasoning: false,
+    }],
+  });
+  updateKiroProviderSettings(settings, { enabled: true, visibleModels: ['haiku'] });
+  return settings;
+}
+
+
 
 describe('fallbackConversationTitle', () => {
   it('uses the first sentence', () => {
@@ -29,30 +61,28 @@ describe('fallbackConversationTitle', () => {
 describe('ConversationTitleGeneration.regenerate', () => {
   let host: {
     settings: Record<string, unknown>;
-    getConversationById: jest.Mock;
-    renameConversation: jest.Mock;
-    updateConversation: jest.Mock;
+    getConversationById: Mock;
+    renameConversation: Mock;
+    completeConversationTitleGeneration: Mock;
+    updateConversation: Mock;
   };
-  let service: { generateTitle: jest.Mock; cancel: jest.Mock };
+  let service: { generateTitle: Mock; cancel: Mock };
   let titles: ConversationTitleGeneration;
 
   function createTitles(getService: () => TitleGenerationService | null): ConversationTitleGeneration {
-    return new ConversationTitleGeneration({ host: host as any, getService });
+    return new ConversationTitleGeneration({ host: partialMock<ConversationTitleHost>(host), getService });
   }
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     host = {
-      settings: {
-        enableAutoTitleGeneration: true,
-        titleGenerationModel: 'haiku',
-        providerConfigs: { claude: claudeCatalogFixture(['haiku']) },
-      },
-      getConversationById: jest.fn().mockResolvedValue(null),
-      renameConversation: jest.fn().mockResolvedValue(undefined),
-      updateConversation: jest.fn().mockResolvedValue(undefined),
+      settings: kiroTitleSettings(),
+      getConversationById: vi.fn().mockResolvedValue(null),
+      renameConversation: vi.fn().mockResolvedValue(undefined),
+      completeConversationTitleGeneration: vi.fn().mockResolvedValue(undefined),
+      updateConversation: vi.fn().mockResolvedValue(undefined),
     };
-    service = { generateTitle: jest.fn().mockResolvedValue(undefined), cancel: jest.fn() };
+    service = { generateTitle: vi.fn().mockResolvedValue(undefined), cancel: vi.fn() };
     titles = createTitles(() => service as unknown as TitleGenerationService);
   });
 
@@ -166,7 +196,7 @@ describe('ConversationTitleGeneration.regenerate', () => {
     );
   });
 
-  it('should rename conversation with generated title', async () => {
+  it('commits the generated title against the title captured before generation', async () => {
     host.getConversationById.mockResolvedValue({
       id: 'conv-1',
       title: 'Old Title',
@@ -176,14 +206,15 @@ describe('ConversationTitleGeneration.regenerate', () => {
       ],
     });
     service.generateTitle.mockImplementation(
-      async (convId: string, _user: string, callback: any) => {
+      async (convId: string, _user: string, callback: TitleGenerationCallback) => {
         await callback(convId, { success: true, title: 'New Generated Title' });
       },
     );
 
     await titles.regenerate('conv-1');
 
-    expect(host.renameConversation).toHaveBeenCalledWith('conv-1', 'New Generated Title');
+    expect(host.completeConversationTitleGeneration).toHaveBeenCalledWith('conv-1', 'Old Title', 'New Generated Title');
+    expect(host.renameConversation).not.toHaveBeenCalled();
   });
 
   describe('generation callback', () => {
@@ -198,52 +229,17 @@ describe('ConversationTitleGeneration.regenerate', () => {
       });
     });
 
-    it('should mark as failed when generation fails and user has not renamed', async () => {
+    it('commits a failed generation against the captured title', async () => {
       service.generateTitle.mockImplementation(
-        async (_convId: string, _user: string, callback: any) => {
-          // On callback, the stored title is unchanged (user didn't rename).
-          host.getConversationById.mockResolvedValue({ id: 'conv-1', title: 'Original Title', messages: [] });
-          await callback('conv-1', { success: false, title: '' });
+        async (_convId: string, _user: string, callback: TitleGenerationCallback) => {
+          await callback('conv-1', { success: false, error: 'Unavailable' });
         },
       );
 
       await titles.regenerate('conv-1');
 
       expect(host.renameConversation).not.toHaveBeenCalled();
-      expect(host.updateConversation).toHaveBeenCalledWith('conv-1', {
-        titleGenerationStatus: 'failed',
-      });
-    });
-
-    it('should clear status when user manually renamed during generation', async () => {
-      service.generateTitle.mockImplementation(
-        async (_convId: string, _user: string, callback: any) => {
-          // On callback, the stored title differs (user renamed).
-          host.getConversationById.mockResolvedValue({ id: 'conv-1', title: 'User Renamed Title', messages: [] });
-          await callback('conv-1', { success: true, title: 'AI Generated Title' });
-        },
-      );
-
-      await titles.regenerate('conv-1');
-
-      // The user's rename takes precedence over the generated title.
-      expect(host.renameConversation).not.toHaveBeenCalled();
-      expect(host.updateConversation).toHaveBeenCalledWith('conv-1', {
-        titleGenerationStatus: undefined,
-      });
-    });
-
-    it('should not apply title when conversation no longer exists during callback', async () => {
-      service.generateTitle.mockImplementation(
-        async (_convId: string, _user: string, callback: any) => {
-          host.getConversationById.mockResolvedValue(null);
-          await callback('conv-1', { success: true, title: 'New Title' });
-        },
-      );
-
-      await titles.regenerate('conv-1');
-
-      expect(host.renameConversation).not.toHaveBeenCalled();
+      expect(host.completeConversationTitleGeneration).toHaveBeenCalledWith('conv-1', 'Original Title', null);
     });
   });
 });

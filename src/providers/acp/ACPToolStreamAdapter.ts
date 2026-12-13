@@ -1,7 +1,7 @@
 import { normalizeToolProviderPayload } from '../../core/tools/toolProviderPayload';
 import { mergeToolResultDetails } from '../../core/tools/toolResultDetails';
 import type { StreamChunk, ToolProviderPayload, ToolResultDetails } from '../../core/types';
-import type { ACPToolCall, ACPToolCallUpdate } from './types';
+import type { ACPMetadata, ACPToolCall, ACPToolCallUpdate } from './types';
 
 interface ACPToolStreamState {
   input: Record<string, unknown>;
@@ -11,7 +11,7 @@ interface ACPToolStreamState {
   rawOutput?: unknown;
 }
 
-export type ACPToolRawNameProvenance = 'fallback' | 'kind' | 'mapped-kind' | 'title';
+export type ACPToolRawNameProvenance = 'fallback' | 'kind' | 'meta' | 'title';
 
 export interface ACPResolvedToolRawName {
   provenance: ACPToolRawNameProvenance;
@@ -23,6 +23,12 @@ export interface ACPToolStreamPresentationAdapter {
   normalizeToolInput(rawName: string | undefined, input: Record<string, unknown>, rawOutput?: unknown): Record<string, unknown>;
   /** Raw input/output let dispatcher tools present the tool they dispatch to. */
   normalizeToolName(rawName: string | undefined, rawInput?: unknown, rawOutput?: unknown): string;
+  /** Provider-owned result presentation, including outcomes carried in native metadata. */
+  normalizeToolResult?(
+    rawName: string | undefined,
+    content: string,
+    rawOutput: unknown,
+  ): { content: string; isError: boolean };
   /** Provider-specific result fields; they override the shared ACP diff field by field. */
   normalizeToolResultDetails(
     rawName: string | undefined,
@@ -40,6 +46,8 @@ export interface ACPToolStreamPresentationAdapter {
     currentRawName: ACPResolvedToolRawName | undefined,
     update: {
       kind?: string | null;
+      /** Provider extension metadata (`_meta`) of the tool call or update. */
+      meta?: ACPMetadata | null;
       title?: string | null;
     },
   ): ACPResolvedToolRawName;
@@ -57,6 +65,7 @@ export class ACPToolStreamAdapter {
   normalizeToolCall(toolCall: ACPToolCall, chunks: StreamChunk[]): StreamChunk[] {
     const state = this.#updateToolState(undefined, {
       kind: toolCall.kind,
+      meta: toolCall._meta,
       rawInput: toolCall.rawInput,
       rawOutput: toolCall.rawOutput,
       title: toolCall.title,
@@ -69,6 +78,7 @@ export class ACPToolStreamAdapter {
     const current = this.toolStates.get(toolCallUpdate.toolCallId);
     const state = this.#updateToolState(current, {
       kind: toolCallUpdate.kind,
+      meta: toolCallUpdate._meta,
       rawInput: toolCallUpdate.rawInput,
       rawOutput: toolCallUpdate.rawOutput,
       title: toolCallUpdate.title,
@@ -105,6 +115,7 @@ export class ACPToolStreamAdapter {
     current: ACPToolStreamState | undefined,
     update: {
       kind?: string | null;
+      meta?: ACPMetadata | null;
       rawInput?: unknown;
       rawOutput?: unknown;
       title?: string | null;
@@ -114,8 +125,11 @@ export class ACPToolStreamAdapter {
       provenance: current.rawNameProvenance,
       rawName: current.rawName,
     } : undefined, update);
-    const rawInput = update.rawInput !== undefined ? update.rawInput : current?.rawInput;
-    const rawOutput = update.rawOutput !== undefined ? update.rawOutput : current?.rawOutput;
+    // ACP v1 treats null raw fields like omitted updates; an initial null remains native payload.
+    const rawInput = update.rawInput !== undefined && (update.rawInput !== null || !current)
+      ? update.rawInput : current?.rawInput;
+    const rawOutput = update.rawOutput !== undefined && (update.rawOutput !== null || !current)
+      ? update.rawOutput : current?.rawOutput;
     if (
       current && rawInput === current.rawInput && rawOutput === current.rawOutput
       && nextRawName.rawName === current.rawName
@@ -144,6 +158,7 @@ export class ACPToolStreamAdapter {
           ...this.#buildProviderPayloadFields(state),
         };
       case 'tool_result': {
+        const result = this.adapter.normalizeToolResult?.(state.rawName, chunk.content, state.rawOutput);
         const resultDetails = mergeToolResultDetails(chunk.resultDetails, this.adapter.normalizeToolResultDetails(
           state.rawName,
           state.input,
@@ -152,6 +167,7 @@ export class ACPToolStreamAdapter {
         ));
         return {
           ...chunk,
+          ...(result ? { content: result.content, isError: chunk.isError || result.isError } : {}),
           ...(resultDetails ? { resultDetails } : {}),
           ...this.#buildProviderPayloadFields(state),
         };

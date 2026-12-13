@@ -1,31 +1,30 @@
-import { TFile, TFolder } from 'obsidian';
+import { App, TFile, TFolder } from 'obsidian';
 
 import { VaultMentionDataProvider } from '@/shared/mention/VaultMentionDataProvider';
 
 function createFile(path: string): TFile {
-  const file = new (TFile as any)(path) as TFile;
-  (file as any).stat = { mtime: Date.now(), ctime: Date.now(), size: 0 };
+  const file = Object.assign(new TFile(), { path, name: path.split('/').pop() ?? '', extension: path.split('.').pop() ?? '' });
+  (file).stat = { mtime: Date.now(), ctime: Date.now(), size: 0 };
   return file;
 }
 
 function createFolder(path: string): TFolder {
-  return new (TFolder as any)(path) as TFolder;
+  return Object.assign(new TFolder(), { path, name: path.split('/').pop() ?? '' });
 }
 
 describe('VaultMentionDataProvider', () => {
   afterEach(() => {
-    jest.useRealTimers();
+    vi.useRealTimers();
   });
 
   it('returns cached vault files and folders without reloading until dirty', () => {
     const files = [createFile('notes/a.md')];
     const folders = [createFolder('notes')];
-    const app = {
-      vault: {
-        getFiles: jest.fn(() => files),
-        getAllLoadedFiles: jest.fn(() => folders),
-      },
-    } as any;
+    const app = new App();
+    Object.assign(app.vault, {
+        getFiles: vi.fn(() => files),
+        getAllLoadedFiles: vi.fn(() => folders),
+    });
     const provider = new VaultMentionDataProvider(app);
 
     expect(provider.getCachedVaultFiles()).toEqual(files);
@@ -45,37 +44,50 @@ describe('VaultMentionDataProvider', () => {
     expect(app.vault.getAllLoadedFiles).toHaveBeenCalledTimes(2);
   });
 
-  it('initializes file and folder caches in background', () => {
-    jest.useFakeTimers();
-    const app = {
-      vault: {
-        getFiles: jest.fn(() => [createFile('notes/a.md')]),
-        getAllLoadedFiles: jest.fn(() => [createFolder('notes')]),
-      },
-    } as any;
+  it.each(['background', 'queued twice', 'foreground first'])('initializes real file and folder caches once with %s ordering', ordering => {
+    vi.useFakeTimers();
+    const files = [createFile('notes/a.md')];
+    const folders = [createFolder('notes')];
+    const app = new App();
+    Object.assign(app.vault, {
+        getFiles: vi.fn(() => files),
+        getAllLoadedFiles: vi.fn(() => folders),
+    });
     const provider = new VaultMentionDataProvider(app);
 
     provider.initializeInBackground();
+    if (ordering === 'queued twice') provider.initializeInBackground();
 
     expect(app.vault.getFiles).not.toHaveBeenCalled();
     expect(app.vault.getAllLoadedFiles).not.toHaveBeenCalled();
+    const foregroundFiles = ordering === 'foreground first' ? provider.getCachedVaultFiles() : undefined;
+    const foregroundFolders = ordering === 'foreground first' ? provider.getCachedVaultFolders() : undefined;
+    expect(foregroundFiles).toEqual(ordering === 'foreground first' ? files : undefined);
+    expect(foregroundFolders).toEqual(ordering === 'foreground first' ? [{ name: 'notes', path: 'notes' }] : undefined);
+    expect(app.vault.getFiles).toHaveBeenCalledTimes(ordering === 'foreground first' ? 1 : 0);
+    expect(app.vault.getAllLoadedFiles).toHaveBeenCalledTimes(ordering === 'foreground first' ? 1 : 0);
 
-    jest.runOnlyPendingTimers();
+    vi.runOnlyPendingTimers();
 
+    expect(app.vault.getFiles).toHaveBeenCalledTimes(1);
+    expect(app.vault.getAllLoadedFiles).toHaveBeenCalledTimes(1);
+    expect(provider.getCachedVaultFiles()).toEqual(files);
+    expect(provider.getCachedVaultFolders()).toEqual([{ name: 'notes', path: 'notes' }]);
+    provider.initializeInBackground();
+    vi.runOnlyPendingTimers();
     expect(app.vault.getFiles).toHaveBeenCalledTimes(1);
     expect(app.vault.getAllLoadedFiles).toHaveBeenCalledTimes(1);
   });
 
   it('reports file load errors only once while continuing to return an empty result', () => {
-    const onFileLoadError = jest.fn();
-    const app = {
-      vault: {
-        getFiles: jest.fn(() => {
+    const onFileLoadError = vi.fn();
+    const app = new App();
+    Object.assign(app.vault, {
+        getFiles: vi.fn(() => {
           throw new Error('Vault unavailable');
         }),
-        getAllLoadedFiles: jest.fn(() => []),
-      },
-    } as any;
+        getAllLoadedFiles: vi.fn(() => []),
+    });
     const provider = new VaultMentionDataProvider(app, { onFileLoadError });
 
     expect(provider.getCachedVaultFiles()).toEqual([]);
@@ -91,13 +103,13 @@ describe('VaultMentionDataProvider vault events', () => {
   function fixture() {
     const listeners = new Map<string, () => void>();
     const vault = {
-      getFiles: jest.fn(() => [createFile('notes/a.md')]),
-      getAllLoadedFiles: jest.fn(() => [createFolder('notes')]),
-      on: jest.fn((name: string, callback: () => void) => {
+      getFiles: vi.fn(() => [createFile('notes/a.md')]),
+      getAllLoadedFiles: vi.fn(() => [createFolder('notes')]),
+      on: vi.fn((name: string, callback: () => void) => {
         listeners.set(name, callback);
         return { name };
       }),
-      offref: jest.fn((ref: { name: string }) => listeners.delete(ref.name)),
+      offref: vi.fn((ref: { name: string }) => listeners.delete(ref.name)),
     };
     const provider = new VaultMentionDataProvider({ vault } as never);
     const unsubscribe = provider.register(vault as never);

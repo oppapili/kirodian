@@ -1,5 +1,5 @@
 import type { App, Plugin, SettingDefinitionItem } from 'obsidian';
-import { Notice, PluginSettingTab, Setting } from 'obsidian';
+import { Notice, PluginSettingTab } from 'obsidian';
 
 import { parseEnvironmentVariables } from '@/core/process/env';
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
@@ -19,18 +19,18 @@ import {
   KIRO_WORKSPACE_SKILLS_ROOT,
 } from '@/features/agent-skills/AgentSkillRepository';
 import { AgentSkillSettings } from '@/features/agent-skills/AgentSkillSettings';
-import { SkillsSettingsTab } from '@/features/agent-skills/SkillsSettingsTab';
 import type { FeatureHost } from '@/features/FeatureHost';
 import { buildNavMappingText, parseNavMappings } from '@/features/settings/keyboardNavigation';
 import { BRAND_NAME } from '@/i18n/constants';
 import { getAvailableLocales, getLocaleDisplayName, setLocale, t } from '@/i18n/i18n';
 import type { Locale } from '@/i18n/types';
+import { AccessibleSetting } from '@/shared/settings/AccessibleSetting';
 import { formatContextLimit, parseContextLimit } from '@/shared/settings/contextLimit';
 import { DebouncedSettingsWriter } from '@/shared/settings/DebouncedSettingsWriter';
 import { renderEnvironmentSettingsSection } from '@/shared/settings/EnvironmentSettingsSection';
 import { frameSettingsGroups } from '@/shared/settings/SettingsGroups';
 
-type SettingsTabId = 'general' | 'providers' | 'skills';
+type SettingsTabId = 'general' | 'providers';
 
 export class ClaudianSettingTab extends PluginSettingTab {
   private readonly host: FeatureHost;
@@ -40,24 +40,32 @@ export class ClaudianSettingTab extends PluginSettingTab {
   private syncProviderEnablement: ((providerId: ProviderId) => void) | null = null;
   private renderGeneration = 0;
   private readonly providerSettingsRenders = new Map<ProviderId, ProviderSettingsTabRenderHandle>();
-  private skillsTab: SkillsSettingsTab | null = null;
   private readonly textEdits: DebouncedSettingsWriter<ClaudianSettings>;
-  // One coordinator per skills root. Providers that read Claudian's shared
-  // `.agents/skills` share the default-root coordinator; Kiro reads
-  // `.kiro/skills` instead (kiro-cli does not read `.agents/skills`), so it
-  // gets its own coordinator keyed by that root. Keyed by root string so each
-  // root is instantiated at most once and reused across renders.
+  // One coordinator per skills root. Kiro reads `.kiro/skills`; the shared
+  // `.agents/skills` root remains available for any future provider that reads
+  // it. Keyed by root string so each root is instantiated at most once and
+  // reused across renders.
   private readonly agentSkillCoordinators = new Map<string, AgentSkillManagementCoordinator>();
   // Per-provider agent-skill panels this tab created (e.g. Kiro's `.kiro/skills`
-  // section). Tracked so a re-render disposes them, mirroring how SkillsSettingsTab
-  // disposes its own panels — the coordinator no longer owns subscription cleanup.
+  // section). Tracked so a re-render disposes them.
   private readonly agentSkillPanels: AgentSkillSettings[] = [];
+  private readonly customAliasDrafts = new Map<string, string>();
 
   constructor(app: App, plugin: Plugin, host: FeatureHost) {
     super(app, plugin);
     this.host = host;
-    this.textEdits = new DebouncedSettingsWriter(mutation => host.mutateSettings(mutation),
-      () => { new Notice('Failed to save settings'); });
+    this.textEdits = new DebouncedSettingsWriter(async (mutation) => {
+      let promptChanged = false;
+      // Compare inside the serialized transaction, then restart only after a changed prompt commits.
+      await host.mutateSettings((settings) => {
+        const { userName, systemPrompt, mediaFolder } = settings;
+        mutation(settings);
+        promptChanged = settings.userName !== userName
+          || settings.systemPrompt !== systemPrompt
+          || settings.mediaFolder !== mediaFolder;
+      });
+      if (promptChanged) await this.restartServiceForPromptChange();
+    }, () => { new Notice('Failed to save settings'); });
   }
 
   /**
@@ -87,7 +95,6 @@ export class ClaudianSettingTab extends PluginSettingTab {
   private renderSettings(containerEl: HTMLElement): () => void {
     void this.textEdits.flush();
     this.disposeProviderSettingsRenders();
-    this.disposeSkillsTab();
     const renderGeneration = ++this.renderGeneration;
     this.disposeAgentSkillPanels();
     containerEl.empty();
@@ -102,7 +109,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
     setLocale(this.host.settings.locale as Locale);
 
     const providerTabs = ProviderRegistry.getVisibleProviderIds(this.host.settings);
-    const tabIds: SettingsTabId[] = ['general', 'providers', 'skills'];
+    const tabIds: SettingsTabId[] = ['general', 'providers'];
     const preferredProvider = providerTabs.includes(this.host.settings.settingsProvider)
       ? this.host.settings.settingsProvider
       : providerTabs[0] ?? null;
@@ -206,7 +213,6 @@ export class ClaudianSettingTab extends PluginSettingTab {
       });
       button.addEventListener('click', () => {
         void this.textEdits.flush();
-        this.skillsTab?.flush();
         this.activeTab = id;
         for (const tabId of tabIds) {
           tabButtons.get(tabId)?.toggleClass('claudian-settings-tab--active', tabId === id);
@@ -215,7 +221,6 @@ export class ClaudianSettingTab extends PluginSettingTab {
         if (id === 'providers' && this.activeProviderTab) {
           void renderProviderTab(this.activeProviderTab);
         }
-        if (id === 'skills') renderSkillsTab();
       });
       tabButtons.set(id, button);
     }
@@ -229,18 +234,6 @@ export class ClaudianSettingTab extends PluginSettingTab {
 
     this.renderGeneralTab(tabContents.get('general')!);
     frameSettingsGroups(tabContents.get('general')!);
-
-    // Rendered on first activation so opening settings never touches skill folders.
-    const renderSkillsTab = (): void => {
-      if (this.skillsTab) return;
-      this.skillsTab = new SkillsSettingsTab(
-        tabContents.get('skills')!,
-        this.app,
-        this.host.storage.getAdapter(),
-        this.host,
-      );
-    };
-    if (this.activeTab === 'skills') renderSkillsTab();
 
     for (const providerId of providerTabs) {
       const content = providerContentHost.createDiv({
@@ -279,7 +272,6 @@ export class ClaudianSettingTab extends PluginSettingTab {
       settingItems?.classList.remove('claudian-settings-items');
       this.renderGeneration += 1;
       this.disposeProviderSettingsRenders();
-      this.disposeSkillsTab();
       this.disposeAgentSkillPanels();
       this.refreshTitleModelOptions = null;
       this.syncProviderEnablement = null;
@@ -287,7 +279,8 @@ export class ClaudianSettingTab extends PluginSettingTab {
   }
 
   private renderGeneralTab(container: HTMLElement): void {
-    new Setting(container)
+    const textDraft = this.textEdits.projectDraft(this.host.settings);
+    new AccessibleSetting(container)
       .setName(t('settings.language.name'))
       .setDesc(t('settings.language.desc'))
       .addDropdown((dropdown) => {
@@ -303,18 +296,24 @@ export class ClaudianSettingTab extends PluginSettingTab {
               dropdown.setValue(this.host.settings.locale);
               return;
             }
-            await this.host.mutateSettings((settings) => {
-              settings.locale = locale;
-            });
+            try {
+              await this.host.mutateSettings((settings) => {
+                settings.locale = locale;
+              });
+            } finally {
+              const committedLocale = this.host.settings.locale;
+              setLocale(committedLocale as Locale);
+              dropdown.setValue(committedLocale);
+            }
             this.update();
           });
       });
 
     // --- Display ---
 
-    new Setting(container).setName(t('settings.display')).setHeading();
+    new AccessibleSetting(container).setName(t('settings.display')).setHeading();
 
-    new Setting(container)
+    new AccessibleSetting(container)
       .setName(t('settings.chatViewPlacement.name'))
       .setDesc(t('settings.chatViewPlacement.desc'))
       .addDropdown((dropdown) => {
@@ -330,7 +329,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
           });
       });
 
-    new Setting(container)
+    new AccessibleSetting(container)
       .setName(t('settings.enableZenMode.name'))
       .setDesc(t('settings.enableZenMode.desc'))
       .addToggle((toggle) =>
@@ -343,7 +342,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
           })
       );
 
-    new Setting(container)
+    new AccessibleSetting(container)
       .setName(t('settings.enableDualPane.name'))
       .setDesc(t('settings.enableDualPane.desc'))
       .addToggle((toggle) =>
@@ -358,7 +357,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
       );
 
     if (this.host.settings.enableDualPane ?? true) {
-      new Setting(container)
+      new AccessibleSetting(container)
         .setName(t('settings.dualPaneSide.name'))
         .setDesc(t('settings.dualPaneSide.desc'))
         .addDropdown((dropdown) => {
@@ -375,7 +374,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
 
     }
 
-    new Setting(container)
+    new AccessibleSetting(container)
       .setName(t('settings.restoreTabsOnStartup.name'))
       .setDesc(t('settings.restoreTabsOnStartup.desc'))
       .addToggle((toggle) => {
@@ -388,7 +387,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
           });
       });
 
-    new Setting(container)
+    new AccessibleSetting(container)
       .setName(t('settings.enableAutoScroll.name'))
       .setDesc(t('settings.enableAutoScroll.desc'))
       .addToggle((toggle) =>
@@ -401,7 +400,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
           })
       );
 
-    new Setting(container)
+    new AccessibleSetting(container)
       .setName(t('settings.showMessageTimestamps.name'))
       .setDesc(t('settings.showMessageTimestamps.desc'))
       .addToggle((toggle) =>
@@ -414,7 +413,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
           })
       );
 
-    new Setting(container)
+    new AccessibleSetting(container)
       .setName(t('settings.deferMathRenderingDuringStreaming.name'))
       .setDesc(t('settings.deferMathRenderingDuringStreaming.desc'))
       .addToggle((toggle) =>
@@ -427,7 +426,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
           })
       );
 
-    new Setting(container)
+    new AccessibleSetting(container)
       .setName(t('settings.expandFileEditsByDefault.name'))
       .setDesc(t('settings.expandFileEditsByDefault.desc'))
       .addToggle((toggle) =>
@@ -440,11 +439,31 @@ export class ClaudianSettingTab extends PluginSettingTab {
           })
       );
 
+    new AccessibleSetting(container)
+      .setName(t('settings.pluginRenderedFenceLanguages.name'))
+      .setDesc(t('settings.pluginRenderedFenceLanguages.desc'))
+      .setClass('claudian-settings-textarea')
+      .addTextArea((text) => {
+        text
+          .setValue(textDraft.pluginRenderedFenceLanguages.join('\n'))
+          .onChange((value) => {
+            this.textEdits.schedule('pluginRenderedFenceLanguages', (settings) => {
+              settings.pluginRenderedFenceLanguages = value
+                .split(/\r?\n/)
+                .map((entry) => entry.trim())
+                .filter((entry) => entry.length > 0);
+            });
+          });
+        text.inputEl.addEventListener('blur', () => { void this.textEdits.flush(); });
+        text.inputEl.rows = 3;
+        text.inputEl.cols = 30;
+      });
+
     // --- Conversations ---
 
-    new Setting(container).setName(t('settings.conversations')).setHeading();
+    new AccessibleSetting(container).setName(t('settings.conversations')).setHeading();
 
-    new Setting(container)
+    new AccessibleSetting(container)
       .setName(t('settings.autoTitle.name'))
       .setDesc(t('settings.autoTitle.desc'))
       .addToggle((toggle) =>
@@ -459,7 +478,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
       );
 
     if (this.host.settings.enableAutoTitleGeneration) {
-      new Setting(container)
+      new AccessibleSetting(container)
         .setName(t('settings.titleLanguage.name'))
         .setDesc(t('settings.titleLanguage.desc'))
         .addDropdown((dropdown) => {
@@ -476,7 +495,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
             });
         });
 
-      new Setting(container)
+      new AccessibleSetting(container)
         .setName(t('settings.titleModel.name'))
         .setDesc(t('settings.titleModel.desc'))
         .addDropdown((dropdown) => {
@@ -517,7 +536,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
         });
     }
 
-    new Setting(container)
+    new AccessibleSetting(container)
       .setName(t('settings.sessionAutoArchiveAfter.name'))
       .setDesc(createFragment((fragment) => {
         fragment.append(
@@ -542,33 +561,33 @@ export class ClaudianSettingTab extends PluginSettingTab {
 
     // --- Content ---
 
-    new Setting(container).setName(t('settings.content')).setHeading();
+    new AccessibleSetting(container).setName(t('settings.content')).setHeading();
 
-    new Setting(container)
+    new AccessibleSetting(container)
       .setName(t('settings.userName.name'))
       .setDesc(t('settings.userName.desc'))
       .addText((text) => {
         text
           .setPlaceholder(t('settings.userName.name'))
-          .setValue(this.host.settings.userName)
+          .setValue(textDraft.userName)
           .onChange((value) => {
             this.textEdits.schedule('userName', (settings) => {
               settings.userName = value;
             });
           });
         text.inputEl.addEventListener('blur', () => {
-          void this.textEdits.flush().then(saved => { if (saved) return this.restartServiceForPromptChange(); });
+          void this.textEdits.flush();
         });
       });
 
-    new Setting(container)
+    new AccessibleSetting(container)
       .setName(t('settings.systemPrompt.name'))
       .setDesc(t('settings.systemPrompt.desc'))
       .setClass('claudian-settings-textarea')
       .addTextArea((text) => {
         text
           .setPlaceholder(t('settings.systemPrompt.name'))
-          .setValue(this.host.settings.systemPrompt)
+          .setValue(textDraft.systemPrompt)
           .onChange((value) => {
             this.textEdits.schedule('systemPrompt', (settings) => {
               settings.systemPrompt = value;
@@ -577,18 +596,18 @@ export class ClaudianSettingTab extends PluginSettingTab {
         text.inputEl.rows = 6;
         text.inputEl.cols = 50;
         text.inputEl.addEventListener('blur', () => {
-          void this.textEdits.flush().then(saved => { if (saved) return this.restartServiceForPromptChange(); });
+          void this.textEdits.flush();
         });
       });
 
-    new Setting(container)
+    new AccessibleSetting(container)
       .setName(t('settings.excludedTags.name'))
       .setDesc(t('settings.excludedTags.desc'))
       .setClass('claudian-settings-textarea')
       .addTextArea((text) => {
         text
           .setPlaceholder('System\nprivate\ndraft')
-          .setValue(this.host.settings.excludedTags.join('\n'))
+          .setValue(textDraft.excludedTags.join('\n'))
           .onChange((value) => {
             this.textEdits.schedule('excludedTags', (settings) => {
               settings.excludedTags = value
@@ -602,13 +621,13 @@ export class ClaudianSettingTab extends PluginSettingTab {
         text.inputEl.cols = 30;
       });
 
-    new Setting(container)
+    new AccessibleSetting(container)
       .setName(t('settings.mediaFolder.name'))
       .setDesc(t('settings.mediaFolder.desc'))
       .addText((text) => {
         text
           .setPlaceholder('Attachments')
-          .setValue(this.host.settings.mediaFolder)
+          .setValue(textDraft.mediaFolder)
           .onChange((value) => {
             this.textEdits.schedule('mediaFolder', (settings) => {
               settings.mediaFolder = value.trim();
@@ -616,15 +635,15 @@ export class ClaudianSettingTab extends PluginSettingTab {
           });
         text.inputEl.addClass('claudian-settings-media-input');
         text.inputEl.addEventListener('blur', () => {
-          void this.textEdits.flush().then(saved => { if (saved) return this.restartServiceForPromptChange(); });
+          void this.textEdits.flush();
         });
       });
 
     // --- Input ---
 
-    new Setting(container).setName(t('settings.input')).setHeading();
+    new AccessibleSetting(container).setName(t('settings.input')).setHeading();
 
-    new Setting(container)
+    new AccessibleSetting(container)
       .setName(t('settings.requireCommandOrControlEnterToSend.name'))
       .setDesc(t('settings.requireCommandOrControlEnterToSend.desc'))
       .addToggle((toggle) => {
@@ -637,7 +656,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
           });
       });
 
-    new Setting(container)
+    new AccessibleSetting(container)
       .setName(t('settings.navMappings.name'))
       .setDesc(t('settings.navMappings.desc'))
       .setClass('claudian-settings-textarea')
@@ -651,7 +670,8 @@ export class ClaudianSettingTab extends PluginSettingTab {
             saveTimeout = null;
           }
 
-          const result = parseNavMappings(pendingValue);
+          const submittedValue = pendingValue;
+          const result = parseNavMappings(submittedValue);
           if (!result.settings) {
             if (showError) {
               new Notice(`${t('common.error')}: ${result.error}`);
@@ -666,6 +686,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
             settings.keyboardNavigation.scrollDownKey = result.settings!.scrollDown;
             settings.keyboardNavigation.focusInputKey = result.settings!.focusInput;
           });
+          if (pendingValue !== submittedValue) return;
           pendingValue = buildNavMappingText(this.host.settings.keyboardNavigation);
           text.setValue(pendingValue);
         };
@@ -680,7 +701,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
         };
 
         text
-          .setPlaceholder('Map w scrollup\nmap s scrolldown\nmap i focusinput')
+          .setPlaceholder(pendingValue)
           .setValue(pendingValue)
           .onChange((value) => {
             pendingValue = value;
@@ -709,11 +730,6 @@ export class ClaudianSettingTab extends PluginSettingTab {
   private disposeProviderSettingsRenders(): void {
     for (const handle of this.providerSettingsRenders.values()) handle.dispose();
     this.providerSettingsRenders.clear();
-  }
-
-  private disposeSkillsTab(): void {
-    this.skillsTab?.dispose();
-    this.skillsTab = null;
   }
 
   private disposeAgentSkillPanels(): void {
@@ -760,8 +776,11 @@ export class ClaudianSettingTab extends PluginSettingTab {
     const listEl = container.createDiv({ cls: 'claudian-context-limits-list' });
 
     for (const modelId of uniqueModelIds) {
-      const currentValue = this.host.settings.customContextLimits?.[modelId];
-      const currentAlias = (modelAliases?.get(this.host.settings) ?? {})[modelId] ?? '';
+      const aliasDraftKey = JSON.stringify([providerId, modelId]);
+      const limits = this.host.settings.customContextLimits ?? {};
+      const currentValue = Object.hasOwn(limits, modelId) ? limits[modelId] : undefined;
+      const currentAliases = modelAliases?.get(this.host.settings) ?? {};
+      const currentAlias = Object.hasOwn(currentAliases, modelId) ? currentAliases[modelId] : '';
 
       const itemEl = listEl.createDiv({ cls: 'claudian-context-limits-item' });
       const nameEl = itemEl.createDiv({ cls: 'claudian-context-limits-model' });
@@ -772,7 +791,7 @@ export class ClaudianSettingTab extends PluginSettingTab {
         type: 'text',
         placeholder: t('settings.customModelAliases.placeholder'),
         cls: 'claudian-context-alias-input',
-        value: currentAlias,
+        value: this.customAliasDrafts.get(aliasDraftKey) ?? currentAlias,
       });
       aliasInputEl.setAttribute('aria-label', t('settings.customModelAliases.ariaLabel', { model: modelId }));
       aliasInputEl.setAttribute('aria-description', t('settings.customModelAliases.ariaDescription'));
@@ -788,18 +807,25 @@ export class ClaudianSettingTab extends PluginSettingTab {
       const validationEl = inputWrapper.createDiv({ cls: 'claudian-context-limit-validation claudian-hidden' });
 
       const saveAlias = async (): Promise<void> => {
-        const trimmed = aliasInputEl.value.trim();
+        const draft = aliasInputEl.value;
+        const trimmed = draft.trim();
+        this.customAliasDrafts.set(aliasDraftKey, draft);
 
-        await this.host.mutateSettings((settings) => {
-          const aliases = (modelAliases?.get(settings) ?? {});
-          if (trimmed) {
-            aliases[modelId] = trimmed;
-          } else {
-            delete aliases[modelId];
-          }
-          modelAliases?.update(settings, aliases);
-        });
-        this.notifyProviderModelOptionsChanged(providerId);
+        try {
+          await this.host.mutateSettings((settings) => {
+            const aliases = new Map(Object.entries(modelAliases?.get(settings) ?? {}));
+            if (trimmed) {
+              aliases.set(modelId, trimmed);
+            } else {
+              aliases.delete(modelId);
+            }
+            modelAliases?.update(settings, Object.fromEntries(aliases));
+          });
+          if (this.customAliasDrafts.get(aliasDraftKey) === draft) this.customAliasDrafts.delete(aliasDraftKey);
+          this.notifyProviderModelOptionsChanged(providerId);
+        } catch {
+          new Notice('Could not save model alias. Try again.');
+        }
       };
 
       const saveContextLimit = async (): Promise<void> => {
@@ -825,7 +851,10 @@ export class ClaudianSettingTab extends PluginSettingTab {
           if (!trimmed) {
             delete settings.customContextLimits[modelId];
           } else {
-            settings.customContextLimits[modelId] = parseContextLimit(trimmed)!;
+            settings.customContextLimits = Object.fromEntries([
+              ...Object.entries(settings.customContextLimits),
+              [modelId, parseContextLimit(trimmed)!],
+            ]);
           }
         });
       };
@@ -836,13 +865,19 @@ export class ClaudianSettingTab extends PluginSettingTab {
       aliasInputEl.addEventListener('blur', () => {
         void saveAlias();
       });
+      aliasInputEl.addEventListener('input', () => {
+        this.customAliasDrafts.set(aliasDraftKey, aliasInputEl.value);
+      });
       aliasInputEl.addEventListener('keydown', (event) => {
+        if (event.isComposing) return;
         if (event.key === 'Enter') {
           event.preventDefault();
           aliasInputEl.blur();
         } else if (event.key === 'Escape') {
           event.preventDefault();
-          aliasInputEl.value = (modelAliases?.get(this.host.settings) ?? {})[modelId] ?? '';
+          const aliases = modelAliases?.get(this.host.settings) ?? {};
+          this.customAliasDrafts.delete(aliasDraftKey);
+          aliasInputEl.value = Object.hasOwn(aliases, modelId) ? aliases[modelId] : '';
           aliasInputEl.blur();
         }
       });

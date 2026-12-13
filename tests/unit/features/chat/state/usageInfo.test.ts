@@ -52,6 +52,12 @@ describe('usageInfo', () => {
       expect(projectContextUsageDisplay(usage(), context())).toBeNull();
     });
 
+    it('shows a percentage-only report without a window', () => {
+      const reported = usage({ contextTokens: 0, contextWindow: 0, percentage: 12 });
+
+      expect(projectContextUsageDisplay(reported, context())).toBe(reported);
+    });
+
     it('hides the meter without token usage', () => {
       expect(projectContextUsageDisplay(
         usage({ contextTokens: 0, contextWindow: 200_000 }),
@@ -62,15 +68,15 @@ describe('usageInfo', () => {
 
     it('matches custom limits by runtime model id for provider selection ids', () => {
       expect(projectContextUsageDisplay(
-        usage({ model: 'claude-code/model-a' }),
-        { ...context({ 'model-a': 100_000 }, 'claude-code/model-a'), providerId: 'claude' as const },
+        usage({ model: 'model-a' }),
+        { ...context({ 'model-a': 100_000 }, 'model-a'), providerId: 'kiro' as const },
       )).toMatchObject({ contextWindow: 100_000, percentage: 50 });
     });
 
     it('matches custom limits by an unambiguous case-insensitive runtime id', () => {
       const displayContext = {
-        ...context({ 'model-a': 100_000 }, 'claude-code/old-model-a'),
-        providerId: 'claude' as const,
+        ...context({ 'model-a': 100_000 }, 'kiro:old-model-a'),
+        providerId: 'kiro' as const,
         normalizeCustomContextLimitModel: (model: string) => model === 'old-model-a' ? 'model-a' : model,
       };
 
@@ -113,6 +119,12 @@ describe('usageInfo', () => {
   });
 
   describe('mergeReportedUsage', () => {
+    it('keeps the reported percentage of a percentage-only update', () => {
+      const merged = mergeReportedUsage(null, usage({ contextTokens: 0, contextWindow: 0, percentage: 12 }));
+
+      expect(merged.percentage).toBe(12);
+    });
+
     it('retains a valid same-model window when a partial update omits it', () => {
       const merged = mergeReportedUsage(
         usage({ contextWindow: 200_000, percentage: 25 }),

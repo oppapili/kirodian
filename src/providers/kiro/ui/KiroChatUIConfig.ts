@@ -25,7 +25,7 @@ import {
 } from '../settings';
 
 const KIRO_PERMISSION_MODE_OPTIONS: readonly ProviderPermissionModeOption[] = Object.freeze([
-  { value: 'normal', label: 'Safe', description: 'Ask before running actions' },
+  { value: 'normal', label: 'Safe', description: 'Ask before actions your Kiro permission settings do not allow' },
   {
     value: 'yolo',
     label: 'YOLO',

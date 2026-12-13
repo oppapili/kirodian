@@ -7,7 +7,10 @@ import {
 } from '../../acp';
 import {
   KIRO_COMMANDS_AVAILABLE_NOTIFICATION_METHODS,
+  KIRO_METADATA_NOTIFICATION_METHODS,
+  kiroMetadataToContextUsageNotification,
   parseKiroAvailableCommandsNotification,
+  parseKiroAvailableCommandsUpdate,
 } from '../runtime/KiroSessionNotifications';
 import type {
   KiroExecutionNativeConnection,
@@ -47,7 +50,7 @@ implements KiroExecutionNativeConnection {
   ) {
     this.commandsAvailableTimeoutMs = commandsAvailableTimeoutMs;
     this.process = new ACPSubprocess({
-      args: ['acp'],
+      args: [...options.args],
       command: options.command,
       cwd: options.cwd,
       env: options.env,
@@ -61,7 +64,10 @@ implements KiroExecutionNativeConnection {
     this.connection = new ACPClientConnection({
       clientInfo: { name: 'claudian', version: options.version },
       delegate: {
-        onSessionNotification: notification => this.notify(notification, 'standard'),
+        onSessionNotification: notification => {
+          this.captureV3Catalog(notification);
+          this.notify(notification, 'standard');
+        },
         requestPermission: request => options.requestPermission(request),
       },
       transport: this.transport,
@@ -70,8 +76,13 @@ implements KiroExecutionNativeConnection {
       this.unsubscribers.push(this.transport.onNotification(method, params => {
         const commands = parseKiroAvailableCommandsNotification(params);
         if (commands) this.latestCommands = commands;
-        this.commandsAvailableReceived = true;
-        for (const resolve of [...this.commandsAvailableWaiters]) resolve();
+        this.markCommandsAvailable();
+      }));
+    }
+    for (const method of KIRO_METADATA_NOTIFICATION_METHODS) {
+      this.unsubscribers.push(this.transport.onNotification(method, params => {
+        const notification = kiroMetadataToContextUsageNotification(params);
+        if (notification) this.notify(notification, 'extension');
       }));
     }
   }
@@ -127,6 +138,10 @@ implements KiroExecutionNativeConnection {
     this.connection.prompt(request)
   );
 
+  setConfigOption: KiroExecutionNativeConnection['setConfigOption'] = request => (
+    this.connection.setConfigOption(request)
+  );
+
   setMode: KiroExecutionNativeConnection['setMode'] = request => (
     this.connection.setMode(request)
   );
@@ -175,6 +190,28 @@ implements KiroExecutionNativeConnection {
       this.commandsAvailableWaiters.add(onReceived);
       signal?.addEventListener('abort', onAbort, { once: true });
     });
+  }
+
+  private markCommandsAvailable(): void {
+    this.commandsAvailableReceived = true;
+    for (const resolve of [...this.commandsAvailableWaiters]) resolve();
+  }
+
+  // V3 pushes the catalog as a standard `available_commands_update`, three times
+  // (18 agents before `session/new` resolves, then 18, then 18 + skills). Keep the
+  // latest list, and release the wait only once it holds a skill: the early
+  // agent-only frames must not end the wait with an empty list.
+  // shortcut: a V3 setup with no skills waits the full timeout before returning
+  // the (empty) list; upgrade if the probe latency matters there.
+  private captureV3Catalog(
+    notification: Parameters<Parameters<KiroExecutionNativeConnection['onNotification']>[0]>[0],
+  ): void {
+    const update = notification.update;
+    if (update.sessionUpdate !== 'available_commands_update') return;
+    const skills = parseKiroAvailableCommandsUpdate(update.availableCommands);
+    if (!skills) return;
+    this.latestCommands = skills;
+    if (skills.length > 0) this.markCommandsAvailable();
   }
 
   private notify(

@@ -6,16 +6,16 @@ import {
   detectSideChatCommand,
   isSideChatCommandSupported,
 } from '@/core/commands/builtInCommands';
-import type { ProviderExecutionEvent } from '@/core/execution';
+import type { ProviderExecutionContext, ProviderExecutionEvent } from '@/core/execution';
 import type { BrowserSelectionContext } from '@/core/prompt/browserContext';
 import type { CanvasSelectionContext } from '@/core/prompt/canvasContext';
 import type { EditorSelectionContext } from '@/core/prompt/editorContext';
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import type { ProviderCapabilities, ProviderId, TitleGenerationService } from '@/core/providers/types';
+import { encodeSessionMessage, type MailboxMessage } from '@/core/session-tools/sessionMessageEnvelope';
 import type { AskUserAnswers, ChatMessage, ToolCallInfo } from '@/core/types';
 import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 import type { ChatSettings } from '@/features/chat/ChatSettings';
-import type { ComposerDraftController } from '@/features/chat/composer/ComposerDraftController';
 import { findComposerSessionMentions } from '@/features/chat/composer/composerSessionMentions';
 import type { ConversationController } from '@/features/chat/conversation/ConversationController';
 import { FirstTurnAdmission } from '@/features/chat/conversation/FirstTurnAdmission';
@@ -25,20 +25,21 @@ import type { ComposerSelections } from '@/features/chat/input/ComposerSelection
 import { resolveSessionMentions } from '@/features/chat/input/resolveSessionMentions';
 import { SubmissionPreparations } from '@/features/chat/input/SubmissionPreparations';
 import { deliverAsyncQuestion } from '@/features/chat/interactions/asyncQuestionDelivery';
-import { AsyncQuestionPrompts } from '@/features/chat/interactions/AsyncQuestionPrompts';
-import type { InlineInteractionPrompts } from '@/features/chat/interactions/InlineInteractionPrompts';
+import type { SessionInteractions } from '@/features/chat/interactions/SessionInteractions';
 import type { LinkedContentController } from '@/features/chat/linked-content';
 import type { MessageRenderer } from '@/features/chat/rendering/MessageRenderer';
+import type { SessionMessageUnsentReason } from '@/features/chat/session-messaging/SessionMailbox';
+import type { ChatSessionRuntime, TurnCancelOptions } from '@/features/chat/sessions/ChatSessionRuntime';
+import type { SessionComposerPort } from '@/features/chat/sessions/SessionComposer';
 import type { SideChatController } from '@/features/chat/side-chat/SideChatController';
 import type { ChatState } from '@/features/chat/state/ChatState';
-import { cloneChatTurnRequest, createQueuedMessage } from '@/features/chat/state/chatTurnRequest';
+import { captureSelectionSnapshots, createQueuedMessage } from '@/features/chat/state/chatTurnRequest';
 import type { ChatTurnRequest, TabReviewOutcome } from '@/features/chat/state/types';
-import type { TabSession } from '@/features/chat/tabs/TabSession';
 import { type MainTurn, MainTurnExecution } from '@/features/chat/turns/MainTurnExecution';
 import type { StreamController } from '@/features/chat/turns/StreamController';
 import type { TurnCoordinator } from '@/features/chat/turns/TurnCoordinator';
 import { TurnQueue } from '@/features/chat/turns/TurnQueue';
-import { TurnSteering } from '@/features/chat/turns/TurnSteering';
+import { type ProviderEchoClaim, TurnSteering } from '@/features/chat/turns/TurnSteering';
 import { t } from '@/i18n/i18n';
 import type { ComposerInputElement } from '@/shared/composer-dropdown/types';
 
@@ -48,16 +49,16 @@ type DispatchResult = 'rejected' | 'handled' | 'queued';
 export interface InputControllerDeps {
   plugin: ChatFeatureHost;
   state: ChatState;
-  renderer: MessageRenderer;
+  renderer: MessageRenderer | null;
   streamController: StreamController;
   selections: Pick<ComposerSelections, 'capture'>;
   conversationController: ConversationController;
-  drafts: ComposerDraftController;
+  drafts: SessionComposerPort;
   /** The tab's inline prompt surface, shared with its provider interaction port. */
-  inlinePrompts: InlineInteractionPrompts;
-  getInputEl: () => ComposerInputElement;
+  inlinePrompts: SessionInteractions;
+  getInputEl: () => ComposerInputElement | null;
   getWelcomeEl: () => HTMLElement | null;
-  getMessagesEl: () => HTMLElement;
+  getMessagesEl: () => HTMLElement | null;
   getLinkedContentController: () => LinkedContentController;
   getTitleGenerationService: () => TitleGenerationService | null;
   generateId: () => string;
@@ -67,13 +68,17 @@ export interface InputControllerDeps {
   getTabProviderId: () => ProviderId | null;
   /** Returns true if ready. */
   ensureExecutionInitialized: () => Promise<boolean>;
+  /** The shown history is being checked, or reloaded after a change outside Claudian. */
+  historyRefresh: () => 'checking' | 'reloading' | null;
   builtInCommands: Pick<BuiltInCommandController, 'execute'>;
   /** Captures a review reporter when a terminal provider turn becomes visible. */
   captureReviewableSettlement?: (outcome: TabReviewOutcome) => () => void;
   canStartTurn: () => boolean;
   isClosing: () => boolean;
-  /** The tab-owned turn activity and its single cancellation recipe. */
-  session: Pick<TabSession, 'turns' | 'cancelTurn'>;
+  /** The session-owned turn activity and its single cancellation recipe. */
+  session: Pick<ChatSessionRuntime, 'turns' | 'cancelTurn' | 'stopMainBackgroundWork' | 'mailbox'>;
+  /** Queued work and preparation can outlive the foreground turn's idle notification. */
+  onWorkChanged?: () => void;
   /** Destination seam for the shared composer; absent means main-only. */
   getSideChatController?: () => SideChatController | null;
 }
@@ -102,13 +107,13 @@ export class InputController {
   readonly queue: TurnQueue;
   private readonly deps: InputControllerDeps;
   private readonly turns: TurnCoordinator;
-  private readonly asyncQuestions: AsyncQuestionPrompts;
   private readonly steering: TurnSteering;
   private readonly execution: MainTurnExecution;
-  private readonly preparations = new SubmissionPreparations();
+  private readonly preparations: SubmissionPreparations;
 
   constructor(deps: InputControllerDeps) {
     this.deps = deps;
+    this.preparations = new SubmissionPreparations(deps.onWorkChanged);
     this.turns = deps.session.turns;
     this.steering = new TurnSteering({
       state: deps.state,
@@ -118,13 +123,14 @@ export class InputController {
       canStartTurn: () => this.deps.canStartTurn(),
       toQueuedChatTurn: message => ({
         displayContent: message.content,
-        request: cloneChatTurnRequest(message.turnRequest),
+        request: message.turnRequest,
       }),
-      createSubmission: (displayContent, request) => this.execution.createSubmission(displayContent, request),
+      createSubmission: (displayContent, request) => this.execution.createSteerSubmission(displayContent, request),
       onVisibleSteerChanged: () => this.queue.updateIndicator(),
       returnUnsent: message => this.queue.returnUnsent(message),
     });
     this.queue = new TurnQueue({
+      onWorkChanged: deps.onWorkChanged,
       state: deps.state,
       turns: this.turns,
       drafts: deps.drafts,
@@ -135,8 +141,9 @@ export class InputController {
         this.deps.conversationController.cancelBranchDraft();
         const images = message.turnRequest.images ?? [];
         return this.execution.run({
+          origin: 'user',
           displayContent: message.content,
-          request: cloneChatTurnRequest(message.turnRequest),
+          request: message.turnRequest,
           images: images.length > 0 ? [...images] : undefined,
           composerDraft: 'none',
           onDelivery: message.onDelivery,
@@ -144,18 +151,15 @@ export class InputController {
       },
       onContinuationFailed: () => this.execution.reportDeferredReview(),
     });
-    this.asyncQuestions = new AsyncQuestionPrompts({
-      prompts: deps.inlinePrompts,
+    deps.inlinePrompts.subscribe(() => deps.state.setActionRequired(deps.inlinePrompts.pendingCount > 0));
+    deps.inlinePrompts.bindAsyncQuestions({
       answer: (tool, answers, signal) => this.answerQuestion(tool, answers, this.deps.state.currentConversationId, signal),
-      onChange: tool => this.deps.renderer.updateQuestionTool(tool),
-      onPendingChange: (id, pending) => pending
-        ? this.deps.state.beginActionRequired(id)
-        : this.deps.state.endActionRequired(id),
+      onChange: tool => this.deps.renderer?.updateQuestionTool(tool),
     });
     this.execution = new MainTurnExecution({
       plugin: deps.plugin,
       state: deps.state,
-      renderer: deps.renderer,
+      get renderer() { return deps.renderer; },
       streamController: deps.streamController,
       conversationController: deps.conversationController,
       drafts: deps.drafts,
@@ -179,7 +183,7 @@ export class InputController {
       captureReviewableSettlement: deps.captureReviewableSettlement,
       isClosing: () => this.deps.isClosing(),
       canStartTurn: () => this.deps.canStartTurn(),
-      onInvalidated: () => this.asyncQuestions.expireAll(),
+      onInvalidated: () => this.deps.inlinePrompts.expireAsyncQuestions(),
     });
   }
 
@@ -205,6 +209,11 @@ export class InputController {
         new Notice(t('chat.selectAvailableModel'));
         return;
       }
+      // Main input waits for a reload of changed history; the draft stays for the user to send again.
+      if (this.deps.historyRefresh() && (options?.destination ?? this.deps.drafts.destination) === 'main') {
+        new Notice(t('chat.reloadingHistory'));
+        return;
+      }
       const result = await this.#dispatchMessage(options);
       queued = result === 'queued';
     } finally {
@@ -212,8 +221,62 @@ export class InputController {
     }
   }
 
+  /**
+   * Mailbox dispatch never reads the composer destination, drafts, or live selections. A reload does not
+   * block it: dispatch loads the history first, which also retries a failed reload.
+   */
+  get canStartSessionMessage(): boolean {
+    return this.deps.canStartTurn() && !this.turns.isActive && !this.queue.message && this.deps.historyRefresh() !== 'checking'
+      && !this.preparations.pendingMainAdmission && !this.isPreparingMainTurn
+      && !this.deps.conversationController.hasBranchDraft;
+  }
+
+  async sendSessionMessage(message: MailboxMessage, options: {
+    assertBeforeHandoff(): void;
+    onUnsent(reason: SessionMessageUnsentReason): void;
+  }): Promise<void> {
+    if (!this.canStartSessionMessage) {
+      options.onUnsent('deferred');
+      return;
+    }
+    if (this.deps.getTabProviderId() === null) {
+      options.onUnsent('failed');
+      return;
+    }
+    await this.turns.run(signal => this.execution.run({
+      origin: 'session-message',
+      displayContent: message.text,
+      request: { text: encodeSessionMessage(message), images: [], editorSelection: null, browserSelection: null, canvasSelection: null },
+      images: [],
+      composerDraft: 'none',
+      ...options,
+    }, signal));
+  }
+
+  /** Joins another session's message to the running turn; an unsent steer is dropped, never returned to the composer. */
+  async steerSessionMessage(message: MailboxMessage, signal: AbortSignal): Promise<'accepted' | 'uncertain' | 'not-sent'> {
+    // A turn waiting on the user's answer is not steered by another session; the message waits its turn.
+    if (!this.steering.canSteer || this.deps.inlinePrompts.pendingCount > 0) return 'not-sent';
+    const request: ChatTurnRequest = {
+      text: encodeSessionMessage(message), images: [], editorSelection: null, browserSelection: null, canvasSelection: null,
+    };
+    const pending = await this.steering.steer(createQueuedMessage(message.text, request), () => undefined, signal);
+    if (pending.providerDisposition === 'definitely-unsent') {
+      this.steering.release(pending);
+      return 'not-sent';
+    }
+    return pending.providerDisposition === 'accepted-awaiting-correlation' ? 'accepted' : 'uncertain';
+  }
+
+  /** Another session's interrupt: the user's Stop for main work, keeping pending session messages. */
+  interruptForSessionMessage(): void {
+    const cancelledPreparation = this.preparations.isPreparing('main');
+    this.preparations.abort('main');
+    if (!this.#cancelMainStreaming({ keepMailbox: true }) && !cancelledPreparation) this.deps.session.stopMainBackgroundWork();
+  }
+
   updateAsyncQuestion(tool: ToolCallInfo): void {
-    this.asyncQuestions.update(tool);
+    this.deps.inlinePrompts.updateAsyncQuestion(tool);
   }
 
   async answerQuestion(tool: ToolCallInfo, answers: AskUserAnswers, conversationId: string | null, signal?: AbortSignal): Promise<void> {
@@ -222,11 +285,10 @@ export class InputController {
       providerId: this.#getActiveProviderId(),
       assertCurrent: () => {
         if (state.currentConversationId !== conversationId || !state.messages.some(message => message.toolCalls?.includes(tool))) {
-          throw new Error('This question belongs to a different conversation.');
+          throw new Error(t('chat.questions.differentConversation'));
         }
-        if (!this.deps.canStartTurn() || state.cancelRequested || state.isSwitchingConversation
-          || state.isResettingToNewChat || state.isRewinding) {
-          throw new Error('The answer was not sent. Please try again.');
+        if (!this.deps.canStartTurn() || state.cancelRequested || state.isRewinding) {
+          throw new Error(t('chat.questions.notSent'));
         }
       },
       prepare: reply => {
@@ -255,18 +317,21 @@ export class InputController {
     }, signal);
   }
 
+  settledTranscriptEnd(messages: readonly ChatMessage[]): number | null {
+    return this.execution.settledTranscriptEnd(messages);
+  }
+
   get isPreparingMainTurn(): boolean {
     return this.preparations.isPreparing('main');
   }
 
-  resumeQueuedTurnAfterIntentAdmission(): void {
-    if (!this.deps.canStartTurn()) return;
-    if (this.turns.isActive || !this.queue.message) return;
-    this.queue.scheduleContinuation();
-  }
-
   handleExecutionEvent(event: ProviderExecutionEvent): Promise<void> {
     return this.execution.handleEvent(event);
+  }
+
+  /** Capture submitted display input before a late steering acknowledgement releases its correlation. */
+  claimBackgroundUserMessage(nativeUserMessageId: string | undefined, inputId?: string): ProviderEchoClaim {
+    return this.steering.claimProviderEcho(nativeUserMessageId, inputId);
   }
 
   async #dispatchMessage(
@@ -274,12 +339,6 @@ export class InputController {
   ): Promise<DispatchResult> {
     const { state } = this.deps;
     this.execution.discardStaleDeferredReview();
-
-    // While resetting to a new chat or switching, don't send - input is preserved so user can retry
-    if (state.isResettingToNewChat || state.isSwitchingConversation) {
-      this.execution.reportDeferredReview();
-      return 'rejected';
-    }
 
     const destination = options?.destination ?? this.deps.drafts.destination;
     const composerDraft = this.deps.drafts.capture(destination);
@@ -316,11 +375,11 @@ export class InputController {
         ? [...(imageOverride ?? composerDraft.images)]
         : [];
       // The side controller owns composer clearing so a rejected command keeps the draft.
-      await sideChat.handleCommandSubmission(sideCommand.argument, images, this.deps.selections.capture());
+      await sideChat.handleCommandSubmission(sideCommand.argument, images, this.#captureSideContext());
       return 'handled';
     }
 
-    // Check for built-in commands first (e.g., /clear, /new)
+    // Check for built-in commands first (e.g., /new, /clear)
     const builtInCmd = options?.turnRequestOverride ? null : detectBuiltInCommand(content, this.#getActiveProviderId());
     if (builtInCmd && destination !== 'side') {
       if (builtInCmd.command.action === 'clear') {
@@ -386,7 +445,7 @@ export class InputController {
       const capturedSideRuntime = sideChat?.runtime;
       const images = [...(imageOverride ?? composerDraft.images)];
       const captured = this.#buildTurnSubmission(content, images, options);
-      const sideContext = this.deps.selections.capture();
+      const sideContext = this.#captureSideContext();
       const original = shouldUseInput ? this.deps.drafts.consume(destination) : { content, images };
       const preparation = new AbortController();
       const ownsMainTurn = destination === 'main' && !this.turns.isActive && !this.queue.message;
@@ -396,7 +455,7 @@ export class InputController {
       const prepare = async (signal: AbortSignal): Promise<void> => {
         const cancelSidePreparation = () => { if (destination === 'side') capturedSideRuntime?.cancel(); };
         signal.addEventListener('abort', cancelSidePreparation, { once: true });
-        this.deps.getInputEl().setAttribute?.('aria-busy', 'true');
+        this.deps.getInputEl()?.setAttribute?.('aria-busy', 'true');
         let handedOff = false;
         try {
           const resolved = destination === 'side' && capturedSideRuntime
@@ -432,7 +491,7 @@ export class InputController {
           } else throw error;
         } finally {
           signal.removeEventListener('abort', cancelSidePreparation);
-          this.deps.getInputEl().removeAttribute?.('aria-busy');
+          this.deps.getInputEl()?.removeAttribute?.('aria-busy');
           if (ownsMainTurn && !handedOff) this.queue.restoreToComposer();
         }
       };
@@ -449,7 +508,7 @@ export class InputController {
       const images = hasImages
         ? [...(imageOverride ?? composerDraft.images)]
         : [];
-      const context = this.deps.selections.capture();
+      const context = this.#captureSideContext();
       const previousDraft = shouldUseInput ? this.deps.drafts.consume('side') : null;
       const accepted = await sideChat.submitToSide(
         content,
@@ -493,6 +552,7 @@ export class InputController {
     const { displayContent, turnRequest } = this.#buildTurnSubmission(content, imagesForMessage, options);
     const fromComposer = options?.content === undefined || options?.draftConsumed === true;
     return {
+      origin: 'user',
       displayContent,
       request: turnRequest,
       images: imagesForMessage,
@@ -500,6 +560,12 @@ export class InputController {
       assertBeforeHandoff: options?.assertBeforeHandoff,
       onDelivery: options?.onDelivery,
     };
+  }
+
+  /** Live selections for a side-chat turn, in capture order. */
+  #captureSideContext(): ProviderExecutionContext {
+    const selections = captureSelectionSnapshots(this.deps.selections.capture());
+    return selections.length ? { selections } : {};
   }
 
   #resolveSelections(options?: SendMessageOptions): Required<Pick<ChatTurnRequest, 'editorSelection' | 'browserSelection' | 'canvasSelection'>> {
@@ -522,23 +588,17 @@ export class InputController {
     turnRequest: ChatTurnRequest;
   } {
     if (options?.turnRequestOverride) {
-      return { displayContent: content, turnRequest: cloneChatTurnRequest(options.turnRequestOverride) };
+      return { displayContent: content, turnRequest: options.turnRequestOverride };
     }
     // Linked content is bound only at admission, never from capture-time transcript state.
     return {
       displayContent: content,
-      turnRequest: cloneChatTurnRequest({ text: content, images, ...this.#resolveSelections(options) }),
+      turnRequest: { text: content, images, ...this.#resolveSelections(options) },
     };
   }
 
   onConversationActivated(): void {
     this.execution.discardStaleDeferredReview();
-    if (
-      this.deps.state.isSwitchingConversation
-      || this.deps.state.isResettingToNewChat
-    ) {
-      return;
-    }
     if (this.steering.resumeParked()) return;
     this.queue.updateIndicator();
   }
@@ -547,44 +607,42 @@ export class InputController {
   // Streaming Control
   // ============================================
 
-  /** Tab teardown closes admission before cancelling and joining these preparations. */
+  /** Plugin shutdown closes admission before cancelling and joining preparations. */
   async drainSessionMentionPreparations(): Promise<void> {
     this.queue.cancelScheduled();
     await this.preparations.drain();
   }
 
   cancelStreaming(): void {
+    const cancelledPreparation = this.preparations.isPreparing(this.deps.drafts.destination);
     this.preparations.abort(this.deps.drafts.destination);
     const sideChat = this.deps.getSideChatController?.() ?? null;
     if (sideChat?.destination === 'side') {
       sideChat.cancelSide();
       return;
     }
-    this.#cancelMainStreaming();
+    this.deps.session.mailbox?.clear();
+    // Withdrawing a preparation is the whole Stop; background work keeps running.
+    if (!this.#cancelMainStreaming() && !cancelledPreparation) this.deps.session.stopMainBackgroundWork();
   }
 
-  #cancelMainStreaming(): void {
-    this.asyncQuestions.cancelSubmissions();
+  /** Returns whether an in-flight response was cancelled. */
+  #cancelMainStreaming(options: TurnCancelOptions = {}): boolean {
+    this.deps.inlinePrompts.cancelAsyncSubmissions();
     // Settlement already owns the response; only queued input can still be withdrawn.
     if (!this.turns.isInFlight) {
       this.queue.restoreToComposer();
-      return;
+      return false;
     }
-    this.deps.session.cancelTurn('user');
+    this.deps.session.cancelTurn('user', options);
     this.queue.restoreToComposer();
     this.steering.clearCurrentUi();
     this.deps.streamController.thinkingIndicator.hide();
-  }
-
-  /** Cancels the active turn and waits for its cleanup and conversation persistence. */
-  async cancelStreamingAndWait(): Promise<void> {
-    const activeTurn = Promise.allSettled([this.turns.drain(), this.preparations.settled()]);
-    this.cancelStreaming();
-    await activeTurn;
+    return true;
   }
 
   dismissPendingApproval(): void {
-    this.asyncQuestions.expireAll();
+    this.deps.inlinePrompts.expireAsyncQuestions();
     this.deps.inlinePrompts.dismissAll();
   }
 }

@@ -1,21 +1,24 @@
 import type { FakeRun } from '@test/helpers/ChatExecutionHarness';
 import { beginExecution, createHarness, createSubmission, deferred, FakeSession, requestedScope } from '@test/helpers/ChatExecutionHarness';
 import { testDate } from '@test/helpers/testClock';
+import type { MockedFunction } from 'vitest';
 
+import { ConversationExecutionBindings } from '@/app/conversations/ConversationExecutionBindings';
+import type { ConversationRecordFence } from '@/app/conversations/ConversationRecordFence';
 import { type ProviderExecutionEvent, type ProviderSessionSnapshot } from '@/core/execution';
-import type { ChatMessage } from '@/core/types';
+import type { ChatMessage, Conversation } from '@/core/types';
 import { ChatExecutionInteractionStaleError, ChatExecutionPreHandoffError } from '@/features/chat/execution/ChatExecutionCoordinator';
 
 const IDLE_MS = 30 * 60_000;
 
-afterEach(() => jest.useRealTimers());
+afterEach(() => vi.useRealTimers());
 
 describe('ChatExecutionCoordinator', () => {
   it.each(['claude', 'kiro'] as const)(
     'validates %s events without serializing resume history after an equivalent rebind',
     async (providerId) => {
       const harness = createHarness();
-      const serializeHistory = jest.fn(() => ({ result: 'x'.repeat(1024 * 1024) }));
+      const serializeHistory = vi.fn(() => ({ result: 'x'.repeat(1024 * 1024) }));
       const makeBinding = () => ({
         conversationId: 'conversation-1',
         providerId,
@@ -32,7 +35,7 @@ describe('ChatExecutionCoordinator', () => {
       const backend = harness.backends.get(providerId)!;
       const session = backend.sessions[0];
       const execute = session.execute.bind(session);
-      jest.spyOn(session, 'execute').mockImplementationOnce((request) => {
+      vi.spyOn(session, 'execute').mockImplementationOnce((request) => {
         const run = execute(request) as FakeRun;
         for (let sequence = 1; sequence <= 20; sequence++) {
           run.events.push({
@@ -88,7 +91,7 @@ describe('ChatExecutionCoordinator', () => {
   });
 
   describe('idle session release', () => {
-    beforeEach(() => jest.useFakeTimers());
+    beforeEach(() => vi.useFakeTimers());
 
     it('releases an idle session after 30 minutes and resumes it on the next turn', async () => {
       const harness = createHarness({ idleReleaseMs: IDLE_MS });
@@ -98,9 +101,9 @@ describe('ChatExecutionCoordinator', () => {
       const backend = harness.backends.get('claude')!;
       const session = backend.sessions[0];
 
-      await jest.advanceTimersByTimeAsync(IDLE_MS - 1);
+      await vi.advanceTimersByTimeAsync(IDLE_MS - 1);
       expect(session.disposeCalls).toBe(0);
-      await jest.advanceTimersByTimeAsync(1);
+      await vi.advanceTimersByTimeAsync(1);
       expect(session.disposeCalls).toBe(1);
       expect(harness.coordinator.state).toBe('absent');
       expect(harness.repository.releaseExecutionBinding).toHaveBeenCalledTimes(1);
@@ -113,7 +116,7 @@ describe('ChatExecutionCoordinator', () => {
     });
 
     it('retries idle release after a snapshot persistence failure', async () => {
-      const onError = jest.fn();
+      const onError = vi.fn();
       const harness = createHarness({ idleReleaseMs: IDLE_MS, onError });
       await harness.coordinator.bindConversation({ conversationId: 'conversation-1', providerId: 'claude' });
       await harness.coordinator.prepare();
@@ -122,14 +125,14 @@ describe('ChatExecutionCoordinator', () => {
       const error = new Error('Storage unavailable');
       harness.repository.persistExecutionSnapshot.mockRejectedValueOnce(error);
 
-      await jest.advanceTimersByTimeAsync(IDLE_MS);
+      await vi.advanceTimersByTimeAsync(IDLE_MS);
       expect(onError).toHaveBeenCalledWith(error);
       expect(session.disposeCalls).toBe(0);
       expect(harness.repository.releaseExecutionBinding).not.toHaveBeenCalled();
 
-      await jest.advanceTimersByTimeAsync(IDLE_MS - 1);
+      await vi.advanceTimersByTimeAsync(IDLE_MS - 1);
       expect(session.disposeCalls).toBe(0);
-      await jest.advanceTimersByTimeAsync(1);
+      await vi.advanceTimersByTimeAsync(1);
       expect(session.disposeCalls).toBe(1);
       expect(harness.repository.persistExecutionSnapshot).toHaveBeenLastCalledWith(
         'conversation-1', expect.any(String), expect.any(Number), session.snapshot,
@@ -140,7 +143,7 @@ describe('ChatExecutionCoordinator', () => {
     });
 
     it('honors a new idle period when background activity finishes during expiry persistence', async () => {
-      const onIdleRelease = jest.fn();
+      const onIdleRelease = vi.fn();
       const harness = createHarness({ idleReleaseMs: IDLE_MS, onIdleRelease });
       await harness.coordinator.bindConversation({ conversationId: 'conversation-1', providerId: 'claude' });
       await harness.coordinator.prepare();
@@ -149,42 +152,48 @@ describe('ChatExecutionCoordinator', () => {
       const persistence = deferred<boolean>();
       harness.repository.persistExecutionSnapshot.mockReturnValueOnce(persistence.promise);
 
-      await jest.advanceTimersByTimeAsync(IDLE_MS);
+      await vi.advanceTimersByTimeAsync(IDLE_MS);
       expect(harness.repository.persistExecutionSnapshot).toHaveBeenCalledTimes(2);
       const scope = { kind: 'background' as const, sessionInstanceId: session.sessionInstanceId, turnId: 'background', sequence: 1 };
       session.emit({ type: 'background_turn_started', scope });
       session.emit({ type: 'background_turn_completed', scope: { ...scope, sequence: 2 }, reason: 'completed' });
-      await jest.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(0);
       // Let part of the new idle period elapse before the old expiry save finishes.
-      await jest.advanceTimersByTimeAsync(IDLE_MS / 2);
+      await vi.advanceTimersByTimeAsync(IDLE_MS / 2);
       persistence.resolve(true);
-      await jest.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(0);
       expect(session.disposeCalls).toBe(0);
       expect(onIdleRelease).not.toHaveBeenCalled();
 
-      await jest.advanceTimersByTimeAsync(IDLE_MS / 2 - 1);
+      await vi.advanceTimersByTimeAsync(IDLE_MS / 2 - 1);
       expect(session.disposeCalls).toBe(0);
-      await jest.advanceTimersByTimeAsync(1);
+      await vi.advanceTimersByTimeAsync(1);
       expect(session.disposeCalls).toBe(1);
       expect(onIdleRelease).toHaveBeenCalledTimes(1);
       await harness.coordinator.dispose();
       await harness.registry.dispose();
     });
 
-    it('restarts the idle period after each turn', async () => {
+    it.each([false, true])('restarts the idle period after each turn (retained steer: %s)', async retainSteer => {
       const harness = createHarness({ idleReleaseMs: IDLE_MS });
       const { session, run, resultPromise } = await beginExecution(harness);
-      await jest.advanceTimersByTimeAsync(IDLE_MS + 1);
+      if (retainSteer) {
+        vi.spyOn(session, 'steer').mockResolvedValueOnce(true);
+        await harness.coordinator.steer(createSubmission({ submissionId: 'retained-input' }));
+      }
+      expect(!!harness.coordinator.getSteerSubmission('retained-input')).toBe(retainSteer);
+      await vi.advanceTimersByTimeAsync(IDLE_MS + 1);
       expect(session.disposeCalls).toBe(0);
       run.events.push({ type: 'turn_started', scope: requestedScope(session, run, 1), accepted: true });
       run.events.push({ type: 'turn_completed', scope: requestedScope(session, run, 2), reason: 'completed' });
       run.events.end();
       await expect(resultPromise).resolves.toMatchObject({ status: 'completed' });
 
-      await jest.advanceTimersByTimeAsync(IDLE_MS - 1);
+      await vi.advanceTimersByTimeAsync(IDLE_MS - 1);
       expect(session.disposeCalls).toBe(0);
-      await jest.advanceTimersByTimeAsync(1);
+      await vi.advanceTimersByTimeAsync(1);
       expect(session.disposeCalls).toBe(1);
+      expect(harness.coordinator.getSteerSubmission('retained-input')).toBeUndefined();
       await harness.coordinator.dispose();
       await harness.registry.dispose();
     });
@@ -194,13 +203,13 @@ describe('ChatExecutionCoordinator', () => {
       await harness.coordinator.bindConversation({ conversationId: 'conversation-1', providerId: 'kiro' });
       await harness.coordinator.prepare();
       const session = harness.backends.get('kiro')!.sessions[0];
-      const hasBackgroundWork = jest.fn(() => true);
+      const hasBackgroundWork = vi.fn(() => true);
       Object.assign(session, { hasBackgroundWork });
 
-      await jest.advanceTimersByTimeAsync(IDLE_MS);
+      await vi.advanceTimersByTimeAsync(IDLE_MS);
       expect(session.disposeCalls).toBe(0);
       hasBackgroundWork.mockReturnValue(false);
-      await jest.advanceTimersByTimeAsync(IDLE_MS);
+      await vi.advanceTimersByTimeAsync(IDLE_MS);
       expect(session.disposeCalls).toBe(1);
       await harness.coordinator.dispose();
       await harness.registry.dispose();
@@ -208,17 +217,17 @@ describe('ChatExecutionCoordinator', () => {
 
     it('keeps a session alive while its owner is busy and reports the eventual release', async () => {
       let ownerIdle = false;
-      const onIdleRelease = jest.fn();
+      const onIdleRelease = vi.fn();
       const harness = createHarness({ idleReleaseMs: IDLE_MS, isOwnerIdle: () => ownerIdle, onIdleRelease });
       await harness.coordinator.bindConversation({ conversationId: 'conversation-1', providerId: 'claude' });
       await harness.coordinator.prepare();
       const session = harness.backends.get('claude')!.sessions[0];
 
-      await jest.advanceTimersByTimeAsync(IDLE_MS);
+      await vi.advanceTimersByTimeAsync(IDLE_MS);
       expect(session.disposeCalls).toBe(0);
       expect(onIdleRelease).not.toHaveBeenCalled();
       ownerIdle = true;
-      await jest.advanceTimersByTimeAsync(IDLE_MS);
+      await vi.advanceTimersByTimeAsync(IDLE_MS);
       expect(session.disposeCalls).toBe(1);
       expect(onIdleRelease).toHaveBeenCalledTimes(1);
       await harness.coordinator.dispose();
@@ -238,10 +247,10 @@ describe('ChatExecutionCoordinator', () => {
       session.emit({ type: 'background_turn_started', scope });
       session.emit({ type: 'background_turn_completed', scope: { ...scope, sequence: 2 }, reason: 'completed' });
 
-      await jest.advanceTimersByTimeAsync(IDLE_MS);
+      await vi.advanceTimersByTimeAsync(IDLE_MS);
       expect(session.disposeCalls).toBe(0);
       eventWork.resolve();
-      await jest.advanceTimersByTimeAsync(IDLE_MS);
+      await vi.advanceTimersByTimeAsync(IDLE_MS);
       expect(session.disposeCalls).toBe(1);
       await harness.coordinator.dispose();
       await harness.registry.dispose();
@@ -281,7 +290,7 @@ describe('ChatExecutionCoordinator', () => {
       lifecycle: 'persistent',
       nativePersistence: 'enabled',
       resumeSeed: { providerSessionId: 'native-session' },
-      vaultWorkingDirectory: '/vault',
+      workingDirectory: '/vault',
     });
     expect(harness.repository.registerExecutionBinding).toHaveBeenCalledWith(
       'conversation-1',
@@ -291,7 +300,7 @@ describe('ChatExecutionCoordinator', () => {
   });
 
   it('normalizes synchronous session event handler rejections to errors', async () => {
-    const onError = jest.fn();
+    const onError = vi.fn();
     const harness = createHarness({
       onError,
       onSessionEvent: () => {
@@ -467,7 +476,7 @@ describe('ChatExecutionCoordinator', () => {
     const cause = new Error('conversation assigned to another device');
     const authorityCheck = (
       harness.repository as unknown as {
-        assertConversationExecutionAuthority: jest.MockedFunction<
+        assertConversationExecutionAuthority: MockedFunction<
           (conversationId: string) => Promise<void>
         >;
       }
@@ -478,7 +487,7 @@ describe('ChatExecutionCoordinator', () => {
     });
     await harness.coordinator.prepare();
     const session = harness.backends.get('claude')!.sessions[0];
-    const execute = jest.spyOn(session, 'execute').mockImplementation(() => {
+    const execute = vi.spyOn(session, 'execute').mockImplementation(() => {
       throw new Error('provider handoff occurred');
     });
     authorityCheck.mockRejectedValueOnce(cause);
@@ -499,7 +508,7 @@ describe('ChatExecutionCoordinator', () => {
     });
     await harness.coordinator.prepare();
     const session = harness.backends.get('claude')!.sessions[0];
-    session.execute = jest.fn(() => {
+    session.execute = vi.fn(() => {
       throw new Error('not sent');
     });
 
@@ -557,6 +566,7 @@ describe('ChatExecutionCoordinator', () => {
     await expect(resultPromise).rejects.toMatchObject({
       name: 'ChatExecutionPreHandoffError',
       cause: rejection,
+      userMessage: 'No enabled model is available.',
     });
   });
 
@@ -586,10 +596,9 @@ describe('ChatExecutionCoordinator', () => {
     });
     run.events.end();
 
-    await expect(resultPromise).rejects.toMatchObject({
-      name: 'ChatExecutionPreHandoffError',
-      cause: sinkError,
-    });
+    const error = await resultPromise.catch((caught: unknown) => caught);
+    expect(error).toMatchObject({ name: 'ChatExecutionPreHandoffError', cause: sinkError });
+    expect(error).toHaveProperty('userMessage', undefined);
   });
 
   it('reports acceptance when a later configuration error terminates the run', async () => {
@@ -695,6 +704,27 @@ describe('ChatExecutionCoordinator', () => {
     await expect(resultPromise).resolves.toMatchObject({ status: 'cancelled' });
   });
 
+  it('keeps background work running when a turn signal aborts before provider handoff', async () => {
+    const harness = createHarness();
+    await harness.coordinator.bindConversation({ conversationId: 'conversation-1', providerId: 'claude' });
+    await harness.coordinator.prepare();
+    const session = harness.backends.get('claude')!.sessions[0];
+    session.emit({
+      type: 'background_turn_started',
+      scope: { kind: 'background', sessionInstanceId: session.sessionInstanceId, turnId: 'background-1', sequence: 1 },
+    });
+    expect(harness.coordinator.hasBackgroundWork).toBe(true);
+    const turnSignal = new AbortController();
+
+    const resultPromise = harness.coordinator.execute(createSubmission(), turnSignal.signal);
+    turnSignal.abort();
+
+    await expect(resultPromise).rejects.toBeInstanceOf(ChatExecutionPreHandoffError);
+    expect(session.runs).toHaveLength(0);
+    expect(session.cancelCalls).toBe(0);
+    expect(harness.coordinator.hasBackgroundWork).toBe(true);
+  });
+
   it('accepts steer input only when the current session supports and accepts it', async () => {
     const harness = createHarness();
     const { session, run, resultPromise } = await beginExecution(harness);
@@ -746,7 +776,7 @@ describe('ChatExecutionCoordinator', () => {
     const harness = createHarness();
     const { session, resultPromise } = await beginExecution(harness);
     const nativeSteer = deferred<boolean>();
-    const steer = jest.spyOn(session, 'steer').mockReturnValue(
+    const steer = vi.spyOn(session, 'steer').mockReturnValue(
       nativeSteer.promise,
     );
 
@@ -775,7 +805,7 @@ describe('ChatExecutionCoordinator', () => {
     const harness = createHarness();
     const { session, resultPromise } = await beginExecution(harness);
     const nativeSteer = deferred<boolean>();
-    const steer = jest.spyOn(session, 'steer').mockReturnValue(
+    const steer = vi.spyOn(session, 'steer').mockReturnValue(
       nativeSteer.promise,
     );
 
@@ -804,7 +834,7 @@ describe('ChatExecutionCoordinator', () => {
     const harness = createHarness();
     const { session, resultPromise } = await beginExecution(harness);
     const nativeSteer = deferred<boolean>();
-    const steer = jest.spyOn(session, 'steer').mockReturnValue(nativeSteer.promise);
+    const steer = vi.spyOn(session, 'steer').mockReturnValue(nativeSteer.promise);
 
     const steerResult = harness.coordinator.steer(createSubmission({
       submissionId: 'event-before-false',
@@ -830,7 +860,7 @@ describe('ChatExecutionCoordinator', () => {
     const harness = createHarness();
     const { session, resultPromise } = await beginExecution(harness);
     const nativeSteer = deferred<boolean>();
-    const steer = jest.spyOn(session, 'steer').mockReturnValue(nativeSteer.promise);
+    const steer = vi.spyOn(session, 'steer').mockReturnValue(nativeSteer.promise);
 
     const steerResult = harness.coordinator.steer(createSubmission({
       submissionId: 'event-before-true',
@@ -858,7 +888,7 @@ describe('ChatExecutionCoordinator', () => {
   it('retains acknowledged steer correlation until the first live event', async () => {
     const harness = createHarness();
     const { session, run, resultPromise } = await beginExecution(harness);
-    jest.spyOn(session, 'steer').mockResolvedValueOnce(true);
+    vi.spyOn(session, 'steer').mockResolvedValueOnce(true);
 
     await expect(harness.coordinator.steer(createSubmission({
       submissionId: 'ack-before-event',
@@ -887,7 +917,7 @@ describe('ChatExecutionCoordinator', () => {
     async (boundary) => {
       const harness = createHarness();
       const { session, resultPromise } = await beginExecution(harness);
-      jest.spyOn(session, 'steer').mockResolvedValueOnce(true);
+      vi.spyOn(session, 'steer').mockResolvedValueOnce(true);
 
       await expect(harness.coordinator.steer(createSubmission({
         submissionId: `accepted-before-${boundary}`,
@@ -914,7 +944,7 @@ describe('ChatExecutionCoordinator', () => {
   it('drops acknowledged correlation when terminal history delegation sees no live event', async () => {
     const harness = createHarness();
     const { session, run, resultPromise } = await beginExecution(harness);
-    jest.spyOn(session, 'steer').mockResolvedValueOnce(true);
+    vi.spyOn(session, 'steer').mockResolvedValueOnce(true);
 
     await expect(harness.coordinator.steer(createSubmission({
       submissionId: 'accepted-without-event',
@@ -939,7 +969,7 @@ describe('ChatExecutionCoordinator', () => {
     const harness = createHarness();
     const { session, resultPromise } = await beginExecution(harness);
     const nativeSteer = deferred<boolean>();
-    const steer = jest.spyOn(session, 'steer').mockReturnValue(nativeSteer.promise);
+    const steer = vi.spyOn(session, 'steer').mockReturnValue(nativeSteer.promise);
 
     const steerResult = harness.coordinator.steer(createSubmission({
       submissionId: 'event-before-error',
@@ -964,7 +994,7 @@ describe('ChatExecutionCoordinator', () => {
     const harness = createHarness();
     const { session, run, resultPromise } = await beginExecution(harness);
     const nativeSteer = deferred<boolean>();
-    const steer = jest.spyOn(session, 'steer').mockReturnValue(nativeSteer.promise);
+    const steer = vi.spyOn(session, 'steer').mockReturnValue(nativeSteer.promise);
 
     void harness.coordinator.steer(createSubmission({
       submissionId: 'event-before-never',
@@ -1000,7 +1030,7 @@ describe('ChatExecutionCoordinator', () => {
     const harness = createHarness();
     const { session, run, resultPromise } = await beginExecution(harness);
     const steerError = new Error('acknowledgement lost');
-    jest.spyOn(session, 'steer').mockRejectedValueOnce(steerError);
+    vi.spyOn(session, 'steer').mockRejectedValueOnce(steerError);
 
     await expect(harness.coordinator.steer(createSubmission({
       submissionId: 'event-after-error',
@@ -1026,7 +1056,7 @@ describe('ChatExecutionCoordinator', () => {
   it('drops ambiguous in-memory correlation when durable history takes ownership', async () => {
     const harness = createHarness();
     const { session, run, resultPromise } = await beginExecution(harness);
-    jest.spyOn(session, 'steer').mockRejectedValueOnce(new Error('acknowledgement lost'));
+    vi.spyOn(session, 'steer').mockRejectedValueOnce(new Error('acknowledgement lost'));
 
     await expect(harness.coordinator.steer(createSubmission({
       submissionId: 'delegated-ambiguous',
@@ -1051,7 +1081,7 @@ describe('ChatExecutionCoordinator', () => {
     const harness = createHarness();
     const { session, run, resultPromise } = await beginExecution(harness);
     const nativeSteer = deferred<boolean>();
-    const steer = jest.spyOn(session, 'steer').mockReturnValue(nativeSteer.promise);
+    const steer = vi.spyOn(session, 'steer').mockReturnValue(nativeSteer.promise);
     harness.repository.recordConversationActivity.mockRejectedValueOnce(
       new Error('accept save failed'),
     );
@@ -1081,7 +1111,7 @@ describe('ChatExecutionCoordinator', () => {
   });
 
   it('routes correlated background turns, persists their snapshots, and rejects stale output', async () => {
-    const onBackgroundWorkChanged = jest.fn();
+    const onBackgroundWorkChanged = vi.fn();
     const harness = createHarness({ onBackgroundWorkChanged });
     await harness.coordinator.bindConversation({
       conversationId: 'conversation-1',
@@ -1105,7 +1135,7 @@ describe('ChatExecutionCoordinator', () => {
     session.emit({ type: 'background_turn_started', scope: backgroundScope });
     expect(harness.coordinator.hasBackgroundWork).toBe(true);
     expect(onBackgroundWorkChanged).toHaveBeenLastCalledWith(true);
-    harness.coordinator.cancel();
+    harness.coordinator.cancelBackgroundWork();
     expect(session.cancelCalls).toBe(1);
     session.emit({
       type: 'text_delta',
@@ -1145,8 +1175,8 @@ describe('ChatExecutionCoordinator', () => {
     );
   });
 
-  it('publishes background work only when running children and background turns change it', async () => {
-    const onBackgroundWorkChanged = jest.fn();
+  it.each(['subagent_updated', 'session_state_changed'] as const)('publishes background work transitions from %s', async eventType => {
+    const onBackgroundWorkChanged = vi.fn();
     const harness = createHarness({ onBackgroundWorkChanged });
     await harness.coordinator.bindConversation({ conversationId: 'conversation-1', providerId: 'kiro' });
     await harness.coordinator.prepare();
@@ -1154,11 +1184,13 @@ describe('ChatExecutionCoordinator', () => {
     let childrenRunning = false;
     Object.assign(session, { hasBackgroundWork: () => childrenRunning });
     let sessionSequence = 0;
-    const subagentUpdate = (status: 'running' | 'completed') => session.emit({
-      type: 'subagent_updated',
-      scope: { kind: 'session', sessionInstanceId: session.sessionInstanceId, sequence: ++sessionSequence },
-      subagent: { id: 'spawn', description: 'Helper', status, isExpanded: false, toolCalls: [] },
-    });
+    const subagentUpdate = (status: 'running' | 'completed') => {
+      const scope = { kind: 'session' as const, sessionInstanceId: session.sessionInstanceId, sequence: ++sessionSequence };
+      session.emit(eventType === 'subagent_updated' ? {
+        type: 'subagent_updated', scope,
+        subagent: { id: 'spawn', description: 'Helper', status, isExpanded: false, toolCalls: [] },
+      } : { type: 'session_state_changed', scope, snapshot: session.getSnapshot() });
+    };
     const backgroundScope = (sequence: number) => ({
       kind: 'background' as const, sessionInstanceId: session.sessionInstanceId, turnId: 'background-1', sequence,
     });
@@ -1313,7 +1345,7 @@ describe('ChatExecutionCoordinator', () => {
     const backend = harness.backends.get('claude')!;
     const session = backend.sessions[0];
     const disposeError = new Error('provider cleanup failed');
-    jest.spyOn(session, 'dispose').mockImplementationOnce(async () => {
+    vi.spyOn(session, 'dispose').mockImplementationOnce(async () => {
       session.disposeCalls += 1;
       session.status = 'disposed';
       throw disposeError;
@@ -1323,7 +1355,7 @@ describe('ChatExecutionCoordinator', () => {
       disposeError,
     );
 
-    const reacquire = jest.spyOn(backend, 'createSession').mockImplementationOnce(() => {
+    const reacquire = vi.spyOn(backend, 'createSession').mockImplementationOnce(() => {
       throw new Error('provider was reacquired');
     });
     await expect(harness.coordinator.execute(createSubmission())).rejects.toThrow(
@@ -1532,7 +1564,7 @@ describe('ChatExecutionCoordinator', () => {
     await harness.coordinator.prepare();
     const session = harness.backends.get('claude')!.sessions[0];
     const nativeRewind = deferred<typeof session.rewindResult>();
-    const rewind = jest.spyOn(session, 'rewind').mockReturnValue(nativeRewind.promise);
+    const rewind = vi.spyOn(session, 'rewind').mockReturnValue(nativeRewind.promise);
 
     const resultPromise = harness.coordinator.rewind(
       'user-before-transition',
@@ -1588,6 +1620,105 @@ describe('ChatExecutionCoordinator', () => {
     );
   });
 
+  it.each(['dispose', 'bind', 'transition'] as const)('persists provider state settled during release on %s before giving up the binding', async mode => {
+    const harness = createHarness();
+    await harness.coordinator.bindConversation({ conversationId: 'conversation-1', providerId: 'claude' });
+    await harness.coordinator.prepare();
+    const session = harness.backends.get('claude')!.sessions[0];
+    harness.repository.persistExecutionSnapshot.mockClear();
+    vi.spyOn(session, 'dispose').mockImplementationOnce(async () => {
+      // A stopped turn's native state settles once its process exits, after event routing ends.
+      await new Promise(resolve => setTimeout(resolve, 0));
+      session.snapshot = { ...session.snapshot, revision: session.snapshot.revision + 1, providerState: { leafId: 'stopped' } };
+      session.emit({
+        type: 'session_state_changed',
+        scope: { kind: 'session', sessionInstanceId: session.sessionInstanceId, sequence: 1 },
+        snapshot: session.snapshot,
+      });
+    });
+
+    await (mode === 'dispose' ? harness.coordinator.dispose()
+      : mode === 'bind' ? harness.coordinator.bindConversation(null)
+        : harness.registry.runTransition(['claude'], async () => undefined));
+    // Disposal joins any release still settling.
+    await harness.coordinator.dispose();
+
+    const persist = harness.repository.persistExecutionSnapshot;
+    expect(persist).toHaveBeenCalledWith('conversation-1', expect.any(String), expect.any(Number),
+      expect.objectContaining({ providerState: { leafId: 'stopped' } }));
+    expect(persist.mock.invocationCallOrder.at(-1)!)
+      .toBeLessThan(harness.repository.releaseExecutionBinding.mock.invocationCallOrder.at(-1)!);
+    await harness.registry.dispose();
+  });
+
+  /** Routes the harness's claims through the real execution-binding owner, which rejects a second open claim. */
+  function useRealBindings(harness: ReturnType<typeof createHarness>, writeMetadata: () => Promise<void> = async () => undefined) {
+    const conversation = { id: 'conversation-1', providerId: 'claude' } as Conversation;
+    const bindings = new ConversationExecutionBindings({
+      fence: {
+        getRecord: (id: string) => (id === conversation.id ? conversation : null),
+        canWrite: async () => true,
+        enqueuePersistence: <T>(_id: string, operation: () => Promise<T>) => operation(),
+        writeMetadata,
+      } as unknown as ConversationRecordFence,
+      isTransientDeletionBinding: () => false,
+      discardModelRecovery: () => undefined,
+      invalidateSession: () => undefined,
+    });
+    const { repository } = harness;
+    repository.registerExecutionBinding.mockImplementation((id, bindingId, generation) => bindings.register(id, bindingId, generation));
+    repository.persistExecutionSnapshot.mockImplementation((id, bindingId, generation, snapshot) =>
+      bindings.persistSnapshot(id, bindingId, generation, snapshot));
+    repository.releaseExecutionBinding.mockImplementation((id, bindingId) => bindings.release(id, bindingId));
+  }
+
+  it('registers a replacement queued before a transition only after the old claim is given up', async () => {
+    const harness = createHarness();
+    const firstWrite = deferred<void>();
+    let writes = 0;
+    useRealBindings(harness, async () => { if (writes++ === 0) await firstWrite.promise; });
+    await harness.coordinator.bindConversation({ conversationId: 'conversation-1', providerId: 'claude' });
+    const backend = harness.backends.get('claude')!;
+
+    const first = harness.coordinator.prepare();
+    const queued = harness.coordinator.prepare();
+    for (let attempt = 0; attempt < 20 && writes === 0; attempt++) await Promise.resolve();
+    expect(backend.sessions).toHaveLength(1);
+    await harness.registry.runTransition(['claude'], async () => undefined);
+    firstWrite.resolve();
+
+    await first;
+    await expect(queued).resolves.toBeUndefined();
+    expect(backend.sessions).toHaveLength(2);
+    await harness.coordinator.dispose();
+    await harness.registry.dispose();
+  });
+
+  // Preparation captures the release barrier within its first ticks; a rebind there starts a release it must also await.
+  it.each([1, 2])('waits for a release that starts while preparation awaits the barrier (after %i ticks)', async ticks => {
+    const harness = createHarness();
+    useRealBindings(harness);
+    await harness.coordinator.bindConversation({ conversationId: 'conversation-1', providerId: 'claude' });
+    await harness.coordinator.prepare();
+    const backend = harness.backends.get('claude')!;
+    const disposal = deferred<void>();
+    vi.spyOn(backend.sessions[0], 'dispose').mockImplementationOnce(() => disposal.promise);
+
+    const preparation = harness.coordinator.prepare();
+    for (let tick = 0; tick < ticks; tick++) await Promise.resolve();
+    // An updated resume seed releases the prepared session; its disposal is still pending.
+    const rebind = harness.coordinator.bindConversation({
+      conversationId: 'conversation-1', providerId: 'claude', resumeSeed: { providerSessionId: 'updated' },
+    });
+    disposal.resolve();
+
+    await expect(preparation).resolves.toBeUndefined();
+    await rebind;
+    expect(backend.sessions).toHaveLength(2);
+    await harness.coordinator.dispose();
+    await harness.registry.dispose();
+  });
+
   it('disposes idempotently and never acquires again', async () => {
     const harness = createHarness();
     await harness.coordinator.bindConversation({
@@ -1636,20 +1767,20 @@ test.each([undefined, 'provider-reported-model'])(
 );
 
 it('protects branch navigation from idle release and concurrent input and persists the resulting native cursor', async () => {
-  jest.useFakeTimers({ doNotFake: ['setImmediate'] });
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date', 'queueMicrotask'] });
   const harness = createHarness({ idleReleaseMs: IDLE_MS });
   await harness.coordinator.bindConversation({ conversationId: 'conversation-1', providerId: 'claude' });
   await harness.coordinator.prepare();
   const session = harness.backends.get('claude')!.sessions[0];
   const navigation = deferred<{ status: string; messages: ChatMessage[] }>();
-  const navigate = jest.fn(() => navigation.promise);
+  const navigate = vi.fn(() => navigation.promise);
   Object.assign(session, { navigateConversationBranch: navigate, getConversationBranches: async () => ({}),
     reconcileConversationBranch: async () => ({ status: 'committed', messages: [] }) });
-  const request = { userMessageId: 'user', configuration: { systemInstructions: { kind: 'provider-default' as const } } };
+  const request = { userMessageId: 'user', configuration: { systemInstructions: { kind: 'main-agent' as const, instructions: 'Main Agent prompt.' } } };
   const pending = harness.coordinator.navigateConversationBranch(request);
   await new Promise(resolve => setImmediate(resolve));
   expect(navigate).toHaveBeenCalledWith({ ...request, signal: expect.any(AbortSignal) });
-  await jest.advanceTimersByTimeAsync(IDLE_MS);
+  await vi.advanceTimersByTimeAsync(IDLE_MS);
   expect(session.disposeCalls).toBe(0);
   await expect(harness.coordinator.execute(createSubmission())).rejects.toThrow('already active');
   navigation.resolve({ status: 'committed', messages: [] });
@@ -1658,7 +1789,7 @@ it('protects branch navigation from idle release and concurrent input and persis
 });
 
 it('reports recovery after native branching succeeds but snapshot persistence fails', async () => {
-  jest.useFakeTimers();
+  vi.useFakeTimers();
   const harness = createHarness({ idleReleaseMs: IDLE_MS });
   await harness.coordinator.bindConversation({ conversationId: 'conversation-1', providerId: 'claude' });
   await harness.coordinator.prepare();
@@ -1673,12 +1804,12 @@ it('reports recovery after native branching succeeds but snapshot persistence fa
     reconcileConversationBranch: async () => ({ status: 'committed', messages }),
   });
   harness.repository.persistExecutionSnapshot.mockRejectedValueOnce(new Error('Storage unavailable'));
-  await expect(harness.coordinator.navigateConversationBranch({ userMessageId: 'old', configuration: { systemInstructions: { kind: 'provider-default' } } }))
+  await expect(harness.coordinator.navigateConversationBranch({ userMessageId: 'old', configuration: { systemInstructions: { kind: 'main-agent' as const, instructions: 'Main Agent prompt.' } } }))
     .resolves.toMatchObject({ status: 'recovery-required', messages });
-  await jest.advanceTimersByTimeAsync(IDLE_MS);
+  await vi.advanceTimersByTimeAsync(IDLE_MS);
   expect(session.disposeCalls).toBe(0);
   await expect(harness.coordinator.execute(createSubmission())).rejects.toThrow('recovery must finish');
-  await expect(harness.coordinator.reconcileConversationBranch({ configuration: { systemInstructions: { kind: 'provider-default' } } }))
+  await expect(harness.coordinator.reconcileConversationBranch({ configuration: { systemInstructions: { kind: 'main-agent' as const, instructions: 'Main Agent prompt.' } } }))
     .resolves.toEqual({ status: 'committed', messages });
   expect(harness.repository.persistExecutionSnapshot).toHaveBeenLastCalledWith(
     'conversation-1', expect.any(String), expect.any(Number), expect.objectContaining({ revision: 1 }),

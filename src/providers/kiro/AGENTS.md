@@ -34,6 +34,19 @@ transport in `src/providers/acp/` and keeps Kiro-specific policy here.
 
 ## Protocol and Session Rules
 
+- Launch `kiro-cli acp --agent-engine v2` so a user-level `acp.agentEngine=v3`
+  cannot move Kirodian to the V3 engine, which this adapter does not support
+  yet (#103). The flag exists from kiro-cli 2.36; `resolveKiroACPArgs` omits it
+  for older CLIs and adds it when the version cannot be read.
+- When a session response advertises a `configOptions` entry `autopilot` (V3,
+  default `on`, which suppresses `session/request_permission`), send
+  `session/set_config_option autopilot=off` before any turn and fail the turn if
+  that fails (`KiroApproval.ts`). Detect by the advertised option, never by engine
+  version; V2 has none and sends nothing. YOLO auto-approves client-side by
+  choosing the `allow_once` kind only. V3 requests (`_meta.kiro`) hide persistent
+  options in the approval UI (#114).
+- Recognize subagent spawns by `_meta.kiro` (V2 `toolName: "subagent"`, V3
+  `kind: "agent-subtask"`), never by `title`, which varies per call.
 - Kiro streams session updates over standard ACP `session/update` (no `x.ai/*`
   envelope). The only Kiro-specific notification consumed is the command/skill
   catalog pushed as `_kiro.dev/commands/available` AFTER a session is created.
@@ -49,6 +62,13 @@ transport in `src/providers/acp/` and keeps Kiro-specific policy here.
   and environment changes. Recycle the process and `session/load` the same
   native session; never silently fall back to `session/new` when a saved id
   exists.
+- `providerState.engine` records the engine that created a session (`v2` or
+  `v3`; missing means `v2`). `loadProviderSession` refuses a `v3` session when
+  the launch is `v2` (V2 cannot open V3 sessions) instead of falling back to
+  `session/new`. A `v3` session is never read from files: its conversation comes
+  from the `_meta.kiro.replay: true` frames of `session/load`
+  (`KiroReplayCollector`, registered before the request is sent). The replay
+  loader is not wired yet; it needs the V3 launch (#118).
 - Native history lives under `~/.kiro/sessions/`. Resolve the v2 layout
   (`cli/<sessionId>.jsonl`, cwd recorded in the sibling `<sessionId>.json`)
   first, then fall back to the v1 directory layout. Read-only.

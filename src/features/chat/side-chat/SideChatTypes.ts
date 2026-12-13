@@ -25,6 +25,8 @@ export interface SideChatSource {
   readonly selectedModel?: string;
   readonly linkedContentPath?: string;
   readonly messages: readonly ChatMessage[];
+  /** Side-chat project instructions rendered from the parent's live project at start; never re-resolved. */
+  readonly sessionInstructions?: string;
 }
 
 /** In-memory provider settings projection owned by one side chat. */
@@ -40,7 +42,7 @@ export interface SideChatParent {
   readonly conversationId: string | null;
   readonly providerId: ProviderId | null;
   readonly isLive: boolean;
-  readonly isStreaming: boolean;
-  readonly lastMessageId: string | undefined;
+  /** Current selections from the parent's settings owner, copied once when its child starts. */
+  getSettings(): Readonly<SideChatSettingsProjection>;
   captureForkSource(): Promise<ForkSourceCapture>;
 }

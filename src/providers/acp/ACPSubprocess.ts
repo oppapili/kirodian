@@ -5,6 +5,7 @@ import { ManagedStdioProcess } from '@/core/process/ManagedStdioProcess';
 const STDERR_BUFFER_LIMIT = 8_000;
 
 export interface ACPSubprocessLaunchSpec {
+  windowsVerbatimArguments?: boolean;
   args: string[];
   command: string;
   cwd: string;
@@ -48,21 +49,12 @@ export class ACPSubprocess {
     return this.process.stdout;
   }
 
-  get stderr(): Readable {
-    this.#assertStarted();
-    return this.process.stderr;
-  }
-
   start(): void {
     this.process.start();
   }
 
   isAlive(): boolean {
     return this.process.isAlive();
-  }
-
-  getStderrSnapshot(): string {
-    return this.process.getStderrSnapshot();
   }
 
   onClose(listener: CloseListener): () => void {

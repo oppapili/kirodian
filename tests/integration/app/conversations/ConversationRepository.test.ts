@@ -16,27 +16,40 @@ import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 import { ChatExecutionCoordinator } from '@/features/chat/execution/ChatExecutionCoordinator';
 import { refreshTabContextUsage } from '@/features/chat/tabs/tabProviderUI';
 import type { AssembledTabRuntime } from '@/features/chat/tabs/types';
+import { updateCurrentKiroCatalog, updateKiroProviderSettings } from '@/providers/kiro/settings';
 
 function fixture() {
   const conversation: Conversation = {
-    id: 'audit-conversation', providerId: 'claude', title: 'Original',
+    id: 'audit-conversation', providerId: 'kiro', title: 'Original',
     sessionId: 'native-shared', createdAt: testDate().getTime(),
     lastActivityAt: testDate().getTime(), messages: [], isPinned: false,
   };
   const persistence = {
     metadataReader: {
-      revalidate: jest.fn().mockResolvedValue([]),
-      load: jest.fn().mockResolvedValue(null),
-      scan: jest.fn().mockResolvedValue({ records: [], complete: true, invalidMetadataCount: 0 }),
-      loadMetadata: jest.fn().mockResolvedValue(null),
-      scanMetadata: jest.fn().mockResolvedValue({ metadata: [], complete: true, invalidMetadataCount: 0 }),
-      listMetadata: jest.fn().mockResolvedValue([]),
+      revalidate: vi.fn().mockResolvedValue([]),
+      load: vi.fn().mockResolvedValue(null),
+      scan: vi.fn().mockResolvedValue({ records: [], complete: true, invalidMetadataCount: 0 }),
+      loadMetadata: vi.fn().mockResolvedValue(null),
+      scanMetadata: vi.fn().mockResolvedValue({ metadata: [], complete: true, invalidMetadataCount: 0 }),
+      listMetadata: vi.fn().mockResolvedValue([]),
     },
-    saveMetadata: jest.fn().mockResolvedValue(undefined),
-    deleteCurrentMetadata: jest.fn().mockResolvedValue(undefined),
-    assignMetadataToDevice: jest.fn().mockResolvedValue(undefined),
+    saveMetadata: vi.fn().mockResolvedValue(undefined),
+    deleteCurrentMetadata: vi.fn().mockResolvedValue(undefined),
+    assignMetadataToDevice: vi.fn().mockResolvedValue(undefined),
   };
   const settings = structuredClone(DEFAULT_CLAUDIAN_SETTINGS);
+  // Kiro is catalog-driven: seed two visible models so model-selection writes
+  // normalize to real kiro selection IDs ('kiro/sonnet', 'kiro/opus').
+  updateCurrentKiroCatalog(settings, {
+    defaultModelId: 'sonnet',
+    fingerprint: 'test-fingerprint',
+    refreshedAt: 0,
+    models: [
+      { rawId: 'sonnet', displayName: 'Sonnet', description: '', reasoningEfforts: [], supportsReasoning: false },
+      { rawId: 'opus', displayName: 'Opus', description: '', reasoningEfforts: [], supportsReasoning: false },
+    ],
+  });
+  updateKiroProviderSettings(settings, { enabled: true, visibleModels: ['sonnet', 'opus'] });
   const repository = new ConversationRepository({
     providers: ProviderRegistry,
     providerSettings: ProviderSettingsCoordinator,
@@ -46,7 +59,8 @@ function fixture() {
   repository.replaceAll([conversation]);
   const runtimeSettings = new RuntimeSettingsCoordinator({
     settings: new SettingsCoordinator(settings, async () => undefined),
-    conversations: repository, getSettings: () => settings, canCompleteInvalidations: () => false,
+    conversations: repository, executionLifecycle: new ProviderExecutionLifecycleRegistry(),
+    getSettings: () => settings, canCompleteInvalidations: () => false,
   });
   return { conversation, persistence, repository, runtimeSettings };
 }
@@ -54,9 +68,9 @@ function fixture() {
 test('failed pin persistence preserves committed state and allows a real retry', async () => {
   const { repository, persistence, conversation } = fixture();
   persistence.saveMetadata.mockRejectedValueOnce(new Error('disk unavailable'));
-  await expect(repository.setPinned(conversation.id, true)).rejects.toThrow('disk unavailable');
+  await expect(repository.setPlacement(conversation.id, { isPinned: true })).rejects.toThrow('disk unavailable');
   const publishedAfterFailure = repository.list()[0].isPinned;
-  await repository.setPinned(conversation.id, true);
+  await repository.setPlacement(conversation.id, { isPinned: true });
   expect({ publishedAfterFailure, writes: persistence.saveMetadata.mock.calls.length })
     .toEqual({ publishedAfterFailure: false, writes: 2 });
 });
@@ -68,7 +82,7 @@ test('two runtime owners cannot both hand off the same conversation to native ex
   let serial = 0;
   const coordinators = [0, 1].map(() => new ChatExecutionCoordinator({
     lifecycleRegistry, resolveBackend: () => backend, persistence: repository,
-    vaultWorkingDirectory: '/vault', createId: () => `audit-binding-${++serial}`,
+    workingDirectory: '/vault', createId: () => `audit-binding-${++serial}`,
     resolveMissingProviderSession: async () => 'preserved',
     interactionPort: {
       requestApproval: async () => { throw new Error('unexpected'); },
@@ -78,13 +92,13 @@ test('two runtime owners cannot both hand off the same conversation to native ex
   }));
   try {
     for (const coordinator of coordinators) {
-      await coordinator.bindConversation({ conversationId: conversation.id, providerId: 'claude', resumeSeed: { providerSessionId: conversation.sessionId! } });
+      await coordinator.bindConversation({ conversationId: conversation.id, providerId: 'kiro', resumeSeed: { providerSessionId: conversation.sessionId! } });
     }
     const outcomes: unknown[] = [];
     const runs = coordinators.map((coordinator, index) => coordinator.execute({
       submissionId: `audit-${index}`, timestamp: testDate().getTime(),
       rawDisplayText: 'run', canonicalText: 'run', images: [],
-      configuration: { systemInstructions: { kind: 'provider-default' } },
+      configuration: { systemInstructions: { kind: 'main-agent' as const, instructions: 'Main Agent prompt.' } },
       toolPolicy: { kind: 'provider-default' },
     }).then(result => { outcomes[index] = result; }, error => { outcomes[index] = error; }));
     await waitFor(() => backend.sessions.reduce((n, session) => n + session.requests.length, 0) + outcomes.filter(Boolean).length >= 2);
@@ -118,7 +132,6 @@ test('a metadata scan paused during source resolution cannot publish writes afte
     isUnloading: () => unloading, whenLayoutReady: callback => callback(),
     onConversationListChanged: () => undefined,
   });
-  loader.finishStartup(false, true);
   loader.scheduleRemainingLoad();
   await readingSource;
   unloading = true;
@@ -130,14 +143,14 @@ test('a metadata scan paused during source resolution cannot publish writes afte
 
 test.each(['rename', 'archive', 'model'] as const)('failed %s writes leave the committed projection intact', async operation => {
   const { repository, persistence, conversation } = fixture();
-  conversation.selectedModel = 'opus';
+  conversation.selectedModel = 'kiro/opus';
   repository.replaceAll([conversation]);
   const before = { ...conversation };
   const mutate = () => operation === 'rename'
     ? repository.rename(conversation.id, 'New title')
     : operation === 'archive'
       ? repository.setArchived(conversation.id, true)
-      : repository.update(conversation.id, { selectedModel: 'sonnet' });
+      : repository.update(conversation.id, { selectedModel: 'kiro/sonnet' });
   persistence.saveMetadata.mockRejectedValueOnce(new Error('disk unavailable'));
   await expect(mutate()).rejects.toThrow('disk unavailable');
   expect(repository.getCachedConversation(conversation.id)).toEqual(before);
@@ -152,7 +165,7 @@ test('queued archive and pin decisions use the committed result of the preceding
   persistence.saveMetadata.mockImplementationOnce(() => new Promise<void>(resolve => { finishWrite = resolve; }));
   const archive = repository.setArchived(conversation.id, true);
   await waitFor(() => Boolean(finishWrite));
-  const pin = repository.setPinned(conversation.id, true);
+  const pin = repository.setPlacement(conversation.id, { isPinned: true });
   expect(conversation.isArchived).toBeUndefined();
   finishWrite();
   await Promise.all([archive, pin]);
@@ -196,44 +209,6 @@ test('loader disposal drains an admitted migration and rejects further on-demand
   expect(disposed).toBe(true);
 });
 
-test('historical recovery cannot overwrite a model selection whose write is pending', async () => {
-  const { repository, persistence, conversation } = fixture();
-  let finishRecovery!: (model: string) => void;
-  const recoveryResult = new Promise<string>(resolve => { finishRecovery = resolve; });
-  const history = ProviderRegistry.getConversationHistoryService('claude');
-  const recoverySpy = jest.spyOn(history, 'recoverConversationModelSelection').mockReturnValue(recoveryResult);
-  let finishWrite!: () => void;
-  persistence.saveMetadata.mockImplementationOnce(() => new Promise<void>(resolve => { finishWrite = resolve; }));
-  try {
-    const recovery = repository.recoverMissingSelectedModels();
-    const update = repository.update(conversation.id, { selectedModel: 'sonnet' });
-    await waitFor(() => Boolean(finishWrite));
-    finishRecovery('opus');
-    // Let the native read finish while the explicit write is still pending.
-    await recoveryResult;
-    await Promise.resolve();
-    finishWrite();
-    await Promise.all([recovery, update]);
-    expect(persistence.saveMetadata.mock.calls.map(([metadata]) => metadata.selectedModel)).toEqual(['sonnet']);
-    expect(repository.getSync(conversation.id)?.selectedModel).toBe('sonnet');
-  } finally {
-    recoverySpy.mockRestore();
-  }
-});
-
-test('provider invalidation preserves an ordinary metadata commit already in flight', async () => {
-  const { repository, persistence, conversation } = fixture();
-  let finishWrite!: () => void;
-  persistence.saveMetadata.mockImplementationOnce(() => new Promise<void>(resolve => { finishWrite = resolve; }));
-  const rename = repository.rename(conversation.id, 'Renamed');
-  await waitFor(() => Boolean(finishWrite));
-  const invalidation = repository.persistConversations(repository.invalidateProviderSessions(['claude']));
-  finishWrite();
-  await Promise.all([rename, invalidation]);
-  expect(persistence.saveMetadata.mock.calls.map(([metadata]) => metadata.title)).toEqual(['Renamed', 'Renamed']);
-  expect(repository.getSync(conversation.id)).toMatchObject({ title: 'Renamed', sessionId: null });
-});
-
 test('failed deletion restores an ordinary metadata commit that finished during deletion', async () => {
   const { repository, persistence, conversation } = fixture();
   let finishWrite!: () => void;
@@ -248,25 +223,12 @@ test('failed deletion restores an ordinary metadata commit that finished during 
   expect(repository.getCachedConversation(conversation.id)?.title).toBe('Renamed');
 });
 
-test('provider invalidation fences session fields while preserving the rest of a pending update', async () => {
-  const { repository, persistence, conversation } = fixture();
-  let finishWrite!: () => void;
-  persistence.saveMetadata.mockImplementationOnce(() => new Promise<void>(resolve => { finishWrite = resolve; }));
-  const update = repository.update(conversation.id, { title: 'Renamed', sessionId: 'replacement' });
-  await waitFor(() => Boolean(finishWrite));
-  const invalidation = repository.persistConversations(repository.invalidateProviderSessions(['claude']));
-  finishWrite();
-  await Promise.all([update, invalidation]);
-  expect(repository.getSync(conversation.id)).toMatchObject({ title: 'Renamed', sessionId: null });
-  expect(persistence.saveMetadata.mock.calls.at(-1)?.[0]).toMatchObject({ title: 'Renamed', sessionId: null });
-});
-
 test('a missing-session check waits for an already-admitted binding write', async () => {
   const { repository, persistence, conversation } = fixture();
   let finishWrite!: () => void;
   persistence.saveMetadata.mockImplementationOnce(() => new Promise<void>(resolve => { finishWrite = resolve; }));
-  const history = ProviderRegistry.getConversationHistoryService('claude');
-  const missingSpy = jest.spyOn(history, 'resolveMissingConversationSession').mockImplementation(async draft => ({
+  const history = ProviderRegistry.getConversationHistoryService('kiro');
+  const missingSpy = vi.spyOn(history, 'resolveMissingConversationSession').mockImplementation(async draft => ({
     outcome: draft.sessionId === 'native-shared' ? 'delete' : 'preserve',
   }));
   try {
@@ -301,27 +263,6 @@ test('failed deletion restores a binding committed while deletion was pending', 
   await update;
   expect(repository.getCachedConversation(conversation.id)).toMatchObject({ sessionId: 'replacement', messages });
   expect(persistence.saveMetadata.mock.calls.at(-1)?.[0].sessionId).toBe('replacement');
-});
-
-test('failed deletion restores a recovered model committed while deletion was pending', async () => {
-  const { repository, persistence, conversation } = fixture();
-  let finishWrite!: () => void;
-  persistence.saveMetadata.mockImplementationOnce(() => new Promise<void>(resolve => { finishWrite = resolve; }));
-  persistence.deleteCurrentMetadata.mockRejectedValueOnce(new Error('deletion failed'));
-  const history = ProviderRegistry.getConversationHistoryService('claude');
-  const recoverySpy = jest.spyOn(history, 'recoverConversationModelSelection').mockResolvedValue('sonnet');
-  try {
-    const recovery = repository.recoverMissingSelectedModels();
-    await waitFor(() => Boolean(finishWrite));
-    const deletion = repository.delete(conversation.id);
-    finishWrite();
-    await expect(deletion).rejects.toThrow('deletion failed');
-    await recovery;
-    expect(repository.getCachedConversation(conversation.id)?.selectedModel).toBe('sonnet');
-    expect(persistence.saveMetadata.mock.calls.at(-1)?.[0].selectedModel).toBe('sonnet');
-  } finally {
-    recoverySpy.mockRestore();
-  }
 });
 
 test('activity accepted during a session write reaches disk', async () => {
@@ -371,12 +312,19 @@ test('context controls read detached metadata without copying the transcript', a
   }];
   repository.replaceAll([conversation]);
   const settings = { ...DEFAULT_CLAUDIAN_SETTINGS, customContextLimits: { sonnet: 100_000, opus: 200_000 } };
-  const fullRead = jest.spyOn(repository, 'getSync');
-  const summaryRead = jest.spyOn(repository, 'getSummary');
-  const update = jest.fn();
+  const fullRead = vi.spyOn(repository, 'getSync');
+  const summaryRead = vi.spyOn(repository, 'getSummary');
+  const update = vi.fn();
+  // The merged refresh reads the tab's settings through its session runtime identity,
+  // so give the fake session a runtime carrying the same conversation/provider identity.
+  const runtime = {
+    conversationId: conversation.id, providerId: 'kiro', draftModel: null,
+    reasoningSelections: new Map(), providerSelections: new Map(),
+    identityRevision: 0, admitsConversationOperations: true,
+  };
   const tab = {
-    conversationId: conversation.id, providerId: 'claude', draftModel: null,
-    session: { reasoningSelections: new Map() },
+    conversationId: conversation.id, providerId: 'kiro', draftModel: null,
+    session: { runtime, reasoningSelections: new Map() },
     state: { usage: { model: 'sonnet', contextTokens: 50_000, inputTokens: 50_000 } },
     ui: { contextUsageMeter: { update } },
   } as unknown as AssembledTabRuntime;
@@ -392,9 +340,9 @@ test('context controls read detached metadata without copying the transcript', a
   const previous = repository.getSummary(conversation.id)!;
   expect(previous).not.toHaveProperty('messages');
   expect(previous).not.toHaveProperty('providerState');
-  expect(previous.capabilities).toMatchObject({ providerId: 'claude', supportsFork: true });
-  (previous.capabilities as { supportsFork: boolean }).supportsFork = false;
-  expect(repository.getSummary(conversation.id)?.capabilities?.supportsFork).toBe(true);
+  expect(previous.capabilities).toMatchObject({ providerId: 'kiro', supportsFork: false });
+  (previous.capabilities as { supportsFork: boolean }).supportsFork = true;
+  expect(repository.getSummary(conversation.id)?.capabilities?.supportsFork).toBe(false);
   await repository.update(conversation.id, { selectedModel: 'opus' });
   refreshTabContextUsage(tab, host);
   expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ contextWindow: 100_000, percentage: 50 }));

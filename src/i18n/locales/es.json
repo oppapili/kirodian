@@ -1,5 +1,6 @@
 {
   "common": {
+    "inputSuggestions": "Sugerencias de entrada",
     "save": "Guardar",
     "cancel": "Cancelar",
     "delete": "Eliminar",
@@ -8,11 +9,17 @@
     "clearAll": "Limpiar todo",
     "error": "Error",
     "confirm": "Confirmar",
-    "refresh": "Actualizar"
+    "refresh": "Actualizar",
+    "retry": "Reintentar",
+    "none": "Ninguno"
   },
   "chat": {
+    "errorDetails": {
+      "summary": "Detalles del error"
+    },
     "promptSuggestionHint": "Tab para aceptar",
     "selectAvailableModel": "Selecciona un modelo disponible antes de enviar.",
+    "reloadingHistory": "Este chat cambió fuera de Kirodian y se está recargando. Vuelve a enviar cuando termine.",
     "selectAvailableTitleModel": "Selecciona un modelo de títulos disponible en los ajustes de Kirodian.",
     "rewind": {
       "confirmMessage": "¿Rebobinar a este punto? Los cambios de archivos posteriores a este mensaje podrían sobrescribirse o eliminarse. Esta acción no se puede deshacer.",
@@ -51,9 +58,14 @@
     "quote": {
       "buttonLabel": "Citar"
     },
+    "codeBlock": {
+      "copyAriaLabel": "Copiar código {language}",
+      "copied": "¡Copiado!"
+    },
     "sideChat": {
       "title": "Chat lateral",
       "collapse": "Contraer",
+      "fullHeight": "Altura completa",
       "discard": "Descartar",
       "statusPreparing": "Preparando",
       "statusQueued": "{count} en cola",
@@ -75,7 +87,7 @@
       "busySide": "El chat lateral aún está respondiendo. Espera a que termine."
     },
     "zen": {
-      "regionLabel": "Chat de Claudian",
+      "regionLabel": "Chat de Kirodian",
       "showHistory": "Mostrar conversación",
       "move": "Mover el panel de chat",
       "working": "Trabajando…",
@@ -89,15 +101,330 @@
       "toolCompleted": "{tool} · completado",
       "toolFailed": "{tool} · falló",
       "toolBlocked": "{tool} · bloqueado"
+    },
+    "composer": {
+      "placeholder": "Pide cambios, menciona archivos con @, ejecuta /comandos",
+      "message": "Mensaje",
+      "dropImage": "Suelta una imagen aquí",
+      "moreContext": "Mostrar {count} elementos de contexto más",
+      "showLess": "Mostrar menos",
+      "moreItems": "+{count} más"
+    },
+    "worked": "Trabajo realizado",
+    "taskNotification": "Notificación de tarea",
+    "copyMessage": "Copiar mensaje",
+    "showEarlierMessages": "Mostrar mensajes anteriores",
+    "renderFailed": "No se pudo mostrar el contenido del mensaje.",
+    "interruptedHint": "· ¿Qué debería hacer Kirodian en su lugar?",
+    "sessions": {
+      "empty": "No hay conversaciones",
+      "noMatch": "No hay sesiones coincidentes",
+      "resume": "Reanudar conversación",
+      "loading": "Cargando conversación…",
+      "current": "Sesión actual",
+      "loadFailed": "No se pudo cargar la conversación"
+    },
+    "linkedContent": {
+      "label": "Contenido vinculado:",
+      "choices": "Opciones de contenido vinculado",
+      "noMatch": "No hay archivos o carpetas coincidentes",
+      "missing": "Contenido ausente",
+      "path": "Contenido vinculado: {path}",
+      "missingPath": "Contenido vinculado: {path}. Contenido ausente",
+      "noContent": "Sin contenido vinculado",
+      "missingNotice": "Falta el contenido vinculado: {path}",
+      "openFailed": "No se pudo abrir el contenido vinculado: {error}"
+    },
+    "questions": {
+      "title": "Pregunta",
+      "submit": "Enviar",
+      "review": "Revisa tus respuestas",
+      "ready": "¿Listo para enviar tus respuestas?",
+      "sending": "Enviando…",
+      "submitAnswers": "Enviar respuestas",
+      "notAnswered": "Sin respuesta",
+      "customAnswer": "Escribe tu respuesta…",
+      "secret": "Introduce el valor secreto…",
+      "editAnswer": "Editar respuesta a {question}",
+      "waiting": "Esperando respuesta…",
+      "noOptions": "No hay opciones registradas",
+      "sendFailed": "No se pudo enviar la respuesta. Inténtalo de nuevo.",
+      "answerBelow": "Responde en el panel de preguntas de abajo.",
+      "expired": "La pregunta ha caducado.",
+      "notSent": "La respuesta no se envió. Inténtalo de nuevo.",
+      "unsupportedReply": "Esta pregunta no puede aceptar esa respuesta.",
+      "uncertainDelivery": "No se pudo confirmar la entrega de la respuesta. No se volvió a poner en cola para evitar enviarla dos veces.",
+      "differentConversation": "Esta pregunta pertenece a otra conversación.",
+      "sideUnavailable": "Esta conversación lateral ya no está disponible."
+    },
+    "tools": {
+      "calls": "Llamadas a herramientas",
+      "output": "Salida",
+      "noResult": "Sin resultado",
+      "noMatches": "No se encontraron coincidencias",
+      "tasksUpdated": "Tareas actualizadas",
+      "noChanges": "Sin cambios",
+      "moreLines": "… {count} líneas más",
+      "moreCharacters": "… {count} caracteres más",
+      "running": "En ejecución…",
+      "noOutput": "Sin salida",
+      "status": {
+        "running": "Estado: en ejecución",
+        "completed": "Estado: completado",
+        "error": "Estado: error",
+        "cancelled": "Estado: cancelado",
+        "blocked": "Estado: bloqueado"
+      },
+      "inProgress": "Estado: en curso",
+      "writing": "Escribiendo…",
+      "done": "HECHO",
+      "errorResult": "ERROR",
+      "tasks": "Tareas",
+      "taskProgress": "Tareas {completed}/{total}",
+      "taskProgressLabel": "Tareas ({completed}/{total})",
+      "changes": "Cambios: +{added} -{removed}",
+      "fileDeleted": "Archivo eliminado",
+      "noTextDiff": "No hay diferencias de texto disponibles",
+      "patch": "parche",
+      "files": "{count} archivos",
+      "file": "archivo",
+      "enteringPlan": "Entrando en modo de planificación",
+      "planComplete": "Plan completado",
+      "messageAgent": "Enviar mensaje al agente",
+      "listDestinations": "Listar destinos",
+      "messageSession": "Enviar mensaje a la sesión",
+      "stopSession": "Detener sesión",
+      "readSession": "Leer sesión",
+      "continueAgent": "Continuar agente",
+      "listAgents": "Listar agentes",
+      "interruptAgent": "Interrumpir agente",
+      "allAgents": "Todos los agentes",
+      "commandPlaceholder": "comando",
+      "filesPlaceholder": "archivos",
+      "patternPlaceholder": "patrón",
+      "toolsPlaceholder": "herramientas",
+      "agentCount": "{count} agente",
+      "agentCountPlural": "{count} agentes"
+    },
+    "citations": {
+      "memoryUsed": "Memoria utilizada",
+      "source": "{count} fuente",
+      "sources": "{count} fuentes"
+    },
+    "web": {
+      "findInPage": "Buscar en la página",
+      "openPage": "Abrir página",
+      "urlUnavailable": "URL no disponible",
+      "clickLink": "Hacer clic en el enlace {id}",
+      "pattern": "Patrón: {pattern}",
+      "query": "Consulta: {query}",
+      "altQuery": "Consulta alternativa: {query}",
+      "search": "Buscar en la web",
+      "moreQueries": "… {count} consultas más",
+      "clickInPage": "Hacer clic en el enlace {id} en {url}",
+      "open": "Abrir {url}",
+      "find": "Buscar «{pattern}»",
+      "inPage": "{action} en {url}",
+      "operations": "{count} operaciones web",
+      "searchTerm": "búsqueda"
+    },
+    "permissionMode": {
+      "label": "Modo de permisos",
+      "current": "Modo de permisos: {mode}",
+      "changeFailed": "No se pudo cambiar el modo de permisos",
+      "claude": {},
+      "codex": {}
+    },
+    "thinking": {
+      "active": "Pensando {seconds}s…",
+      "completed": "Pensó durante {seconds}s",
+      "label": "Razonamiento"
+    },
+    "suggestions": {
+      "loading": "Cargando…",
+      "noMatches": "Sin coincidencias",
+      "loadFailed": "No se pudieron cargar las sugerencias",
+      "retryHint": "Escribe de nuevo para reintentar",
+      "providerLoading": "Cargando comandos del proveedor…",
+      "providerRetry": "Reintentar la detección de comandos del proveedor"
+    },
+    "approval": {
+      "title": "Se requiere permiso",
+      "question": "¿Permitir esta acción?",
+      "deny": "Denegar",
+      "allowOnce": "Permitir una vez",
+      "alwaysAllow": "Permitir siempre",
+      "mcpRequest": "Solicitud MCP",
+      "mcpServer": "Servidor MCP: {server}",
+      "decline": "Rechazar",
+      "allow": "Permitir",
+      "cancelRequest": "Cancelar esta solicitud.",
+      "declineRequest": "Rechazar esta solicitud.",
+      "acceptRequest": "Aceptar esta solicitud.",
+      "fileChange": "Cambio de archivo",
+      "fileChangeReason": "Cambio de archivo: {reason}",
+      "permissionRequest": "Solicitud de permiso",
+      "permissionReason": "Solicitud de permiso: {reason}",
+      "networkAccess": "Permitir acceso {protocol} a {host}",
+      "execute": "Ejecutar: {command}",
+      "executeCommand": "Ejecutar comando",
+      "allowSimilar": "Permitir comandos similares",
+      "execPolicy": "Aprobar y guardar un cambio de la política de ejecución.",
+      "host": "host",
+      "allowHost": "Permitir {host} en esta sesión",
+      "denyHost": "Denegar {host} en esta sesión",
+      "allowRule": "Aplicar una regla de permiso para {host}.",
+      "denyRule": "Aplicar una regla de denegación para {host}.",
+      "details": "Detalles de aprobación de {tool}",
+      "unexpectedSelection": "Selección de aprobación inesperada: «{value}»",
+      "runCommand": "Ejecutar comando: {pattern}",
+      "readFile": "Leer archivo: {pattern}",
+      "writeFile": "Escribir en archivo: {pattern}",
+      "editFile": "Editar archivo: {pattern}",
+      "searchFiles": "Buscar archivos que coincidan con: {pattern}",
+      "searchContent": "Buscar contenido que coincida con: {pattern}",
+      "unknownPattern": "(desconocido)"
+    },
+    "disclosure": {
+      "expand": "{label} - haz clic para expandir",
+      "collapse": "{label} - haz clic para contraer"
+    },
+    "removeItem": "Quitar {item}",
+    "agent": "Agente: {agent}",
+    "images": {
+      "unsupportedProvider": "Este proveedor no admite imágenes adjuntas.",
+      "tooLarge": "La imagen supera el límite de {size}.",
+      "unsupportedType": "Tipo de imagen no compatible.",
+      "attachFailed": "No se pudo adjuntar la imagen.",
+      "label": "Imagen",
+      "numbered": "Imagen {number}",
+      "attachment": "Imagen adjunta: {name} · {size}",
+      "fileNotFound": "{message} (Archivo no encontrado)",
+      "permissionDenied": "{message} (Permiso denegado)",
+      "preview": "Vista previa de imagen: {name}",
+      "closePreview": "Cerrar vista previa de imagen"
+    },
+    "pi": {},
+    "sessionMessage": {
+      "undelivered": "No se pudieron entregar los mensajes de {senders}.",
+      "fromLabel": "De la sesión:"
+    },
+    "sessionTools": {
+      "noSessions": "No hay sesiones",
+      "thisSession": "Esta sesión",
+      "truncated": "Hay más sesiones sin mostrar",
+      "recipient": "Destinatario",
+      "model": "Modelo",
+      "reasoning": "Razonamiento",
+      "message": "Mensaje",
+      "openSession": "Abrir la sesión {sessionId}",
+      "openProviderSession": "Abrir la sesión de {provider} {sessionId}",
+      "sessionMissing": "Esa sesión ya no existe.",
+      "openFailed": "No se pudo abrir la sesión: {message}",
+      "openUnavailable": "Las sesiones no se pueden abrir desde aquí.",
+      "providersIncluded": "Se incluyeron los proveedores y modelos disponibles",
+      "newSession": "Nueva sesión",
+      "session": "Sesión",
+      "turns": "Turnos",
+      "turnRange": "{from}–{to} de {total}",
+      "noTurns": "Ninguno aún",
+      "mode": "Entrega",
+      "modeSteer": "Dirigir el turno en curso",
+      "modeInterrupt": "Interrumpir el trabajo actual"
+    },
+    "navigation": {
+      "scrollToTop": "Desplazarse al principio",
+      "previousMessage": "Mensaje anterior",
+      "directory": "Índice de la conversación",
+      "nextMessage": "Mensaje siguiente",
+      "scrollToBottom": "Desplazarse al final",
+      "emptyDirectory": "No hay prompts de usuario en esta conversación"
+    },
+    "projects": {
+      "header": "Proyectos",
+      "options": "Opciones de proyectos",
+      "sortBy": "Ordenar proyectos por",
+      "sort": {
+        "lastActivity": "Última actividad",
+        "created": "Creación"
+      },
+      "noSessions": "Sin sesiones",
+      "newSessionIn": "Nueva sesión en {name}",
+      "actionsFor": "Acciones de {name}",
+      "newProjectAction": "Nuevo proyecto",
+      "chipLabel": "Proyecto: {name}",
+      "noProject": "Sin proyecto",
+      "menu": {
+        "edit": "Editar proyecto",
+        "openMemory": "Abrir memoria del proyecto",
+        "archive": "Archivar proyecto",
+        "restore": "Restaurar proyecto",
+        "pin": "Fijar proyecto",
+        "unpin": "Desfijar proyecto",
+        "delete": "Eliminar proyecto",
+        "moveTo": "Mover a un proyecto…",
+        "moveSelectionTo": "Mover {count} sesiones a un proyecto…",
+        "removeFrom": "Quitar del proyecto",
+        "removeSelectionFrom": "Quitar {count} sesiones del proyecto",
+        "newProject": "Nuevo proyecto…"
+      },
+      "deleteConfirm": "¿Eliminar el proyecto «{name}» y mover su archivo de memoria a la papelera? Las sesiones se mantienen, fuera de cualquier proyecto.",
+      "errors": {
+        "create": "No se pudo crear el proyecto",
+        "update": "No se pudo actualizar el proyecto",
+        "delete": "No se pudo eliminar el proyecto",
+        "archive": "No se pudo archivar el proyecto",
+        "restore": "No se pudo restaurar el proyecto",
+        "pin": "No se pudo cambiar la fijación del proyecto",
+        "reorder": "No se pudieron reordenar los proyectos",
+        "move": "No se pudieron mover las sesiones al proyecto",
+        "remove": "No se pudieron quitar las sesiones del proyecto",
+        "start": "No se pudo iniciar una sesión en este proyecto"
+      },
+      "editor": {
+        "titleNew": "Nuevo proyecto",
+        "titleEdit": "Editar proyecto",
+        "name": "Nombre",
+        "nameDesc": "Se muestra en el gestor de sesiones y en las sesiones miembro.",
+        "namePlaceholder": "Nombre del proyecto",
+        "instructions": "Instrucciones",
+        "instructionsDesc": "Se añaden al prompt del sistema de cada sesión miembro a partir de su siguiente turno.",
+        "memoryPath": "Archivo de memoria",
+        "memoryPathDesc": "Ruta en la bóveda del archivo de memoria del proyecto. Si falta la extensión .md, se añade. Cambiarla mueve el archivo.",
+        "memoryPathPlaceholder": "Carpeta/MEMORY.md",
+        "memoryPathInvalid": "Introduce una ruta de archivo dentro de la bóveda, como Projects/MEMORY.md.",
+        "memoryPathTaken": "{path} ya lo usa un archivo u otro proyecto.",
+        "openMemory": "Abrir",
+        "nameRequired": "Introduce un nombre de proyecto."
+      },
+      "memory": {
+        "title": "Memoria del proyecto: {name}",
+        "reload": "Recargar",
+        "overwrite": "Sobrescribir",
+        "recreate": "Volver a crear desde la plantilla",
+        "edit": "Editar",
+        "preview": "Vista previa",
+        "missing": "Falta el archivo de memoria del proyecto.",
+        "conflict": "El archivo de memoria cambió desde que se cargó. Recarga para descartar tus cambios o sobrescribe para conservarlos.",
+        "loadFailed": "No se pudo cargar la memoria del proyecto",
+        "saveFailed": "No se pudo guardar la memoria del proyecto",
+        "saved": "Memoria del proyecto guardada",
+        "loading": "Cargando…",
+        "updated": "Actualizado {time}",
+        "changedOutside": "El archivo de memoria se actualizó fuera de esta ventana, probablemente por un agente.",
+        "keepMine": "Conservar mis cambios",
+        "discardConfirm": "¿Descartar los cambios sin guardar en la memoria del proyecto?",
+        "discard": "Descartar",
+        "emptyHint": "Los agentes lo completan a medida que avanza el proyecto."
+      }
     }
   },
   "settings": {
-    "title": "Configuración de Kirodian",
     "tabs": {
       "general": "General",
       "providers": "Proveedores",
-      "claude": "Claude",
-      "skills": "Skills"
+      "skills": "Skills",
+      "claude": "Claude"
     },
     "providerSettings": {
       "unavailable": "Los ajustes del proveedor no están disponibles.",
@@ -149,39 +476,14 @@
       "name": "Requerir Command/Ctrl+Enter para enviar",
       "desc": "Cuando está activado, Enter inserta un salto de línea. Command+Enter envía en macOS; Ctrl+Enter envía en Windows y Linux."
     },
-    "hotkeys": "Atajos de teclado",
-    "inlineEditHotkey": {
-      "name": "Edición en línea"
-    },
-    "openChatHotkey": {
-      "name": "Abrir chat"
-    },
-    "newSessionHotkey": {
-      "name": "Reemplazar conversación actual"
-    },
-    "newTabHotkey": {
-      "name": "Nuevo"
-    },
-    "closeTabHotkey": {
-      "name": "Cerrar pestaña"
-    },
-    "slashCommands": {
-      "name": "Comandos y habilidades",
-      "desc": "Administra comandos y habilidades a nivel de vault almacenados en .claude/commands/ y .claude/skills/. Activados por /nombre."
-    },
-    "hiddenSlashCommands": {
-      "name": "Comandos y habilidades ocultos",
-      "desc": "Oculta comandos y habilidades específicos del menú desplegable. Útil para ocultar entradas de Claude Code que no son relevantes para Kirodian. Ingresa los nombres sin la barra inicial, uno por línea.",
-      "placeholder": "commit\nbuild\ntest"
-    },
     "safety": "Seguridad",
     "loadUserSettings": {
       "name": "Cargar configuración de usuario de Claude Code",
       "desc": "Carga la configuración de Claude Code a nivel de usuario desde ~/.claude: settings.json, skills, comandos, agentes y plugins. Si está deshabilitado, solo está disponible la configuración a nivel de bóveda. Si está habilitado, las reglas de permisos del usuario pueden eludir el modo seguro."
     },
-    "claudeSafeMode": {
-      "name": "Modo seguro",
-      "desc": "Modo de permisos usado cuando el interruptor Seguro está activo."
+    "codexSandbox": {
+      "name": "Sandbox",
+      "desc": "Acceso a archivos en los modos Aprobar por mí y Pedir aprobación. Solo lectura pide aprobación antes de cada edición; Acceso completo lo ignora."
     },
     "environment": "Entorno",
     "sharedEnvironment": {
@@ -266,6 +568,10 @@
       "name": "Diferir renderizado matemático durante streaming",
       "desc": "Mostrar LaTeX sin procesar mientras se transmite la respuesta y renderizar las fórmulas una vez al completar cada bloque de texto."
     },
+    "pluginRenderedFenceLanguages": {
+      "name": "Lenguajes de bloques de código renderizados por plugins",
+      "desc": "Lenguajes de bloques de código, uno por línea, que se pasan al plugin que los renderiza en las notas (por ejemplo, vega-lite). Se renderizan cuando termina la respuesta. Los demás bloques de código siempre se muestran como código."
+    },
     "expandFileEditsByDefault": {
       "name": "Expandir ediciones de archivo por defecto",
       "desc": "Mostrar los diffs de Write y Edit expandidos cuando aparecen por primera vez."
@@ -310,9 +616,9 @@
     },
     "providerEnablement": {
       "name": "Activar {provider}",
-      "desc": "Hacer que los modelos de {provider} activados estén disponibles para conversaciones nuevas. Las sesiones existentes se conservan al desactivar el proveedor.",
       "lastProviderWarning": "Debe haber al menos un proveedor habilitado para que Kirodian funcione.",
-      "noModelsWarning": "No hay modelos de {provider} activados. Ve a Modelos más abajo y activa al menos uno."
+      "noModelsWarning": "No hay modelos de {provider} activados. Ve a Modelos más abajo y activa al menos uno.",
+      "desc": "Hacer que los modelos de {provider} activados estén disponibles para conversaciones nuevas. Las sesiones existentes se conservan al desactivar el proveedor."
     },
     "modelPicker": {
       "name": "Modelos visibles",
@@ -344,22 +650,24 @@
       "stale": "El catálogo de modelos de {provider} está desactualizado. Haz clic en Descubrir para actualizarlo."
     },
     "claude": {
-      "promptSuggestions": {
-        "name": "Sugerencias de prompts",
-        "desc": "Mostrar el siguiente prompt predicho por Claude en el campo vacío. Cada sugerencia es una solicitud adicional a Claude tras cada turno y puede agotar tus límites de uso más rápido."
+      "promptSuggestions": {},
+      "responseStyle": {}
+    },
+    "codex": {
+      "installationMethod": {},
+      "cliPath": {
+        "validation": {}
       },
-      "configuration": "Configuración",
-      "responseStyle": {
-        "name": "Estilo de respuesta",
-        "desc": "Estilo de salida de Claude Code para las respuestas, incluidos los estilos personalizados. «Configuración de Claude Code» sigue tu configuración de Claude Code. La lista se actualiza al refrescar los modelos o al iniciar un chat.",
-        "default": "Predeterminado",
-        "inherit": "Configuración de Claude Code"
-      }
+      "wslDistroOverride": {},
+      "safeMode": {},
+      "responseStyle": {},
+      "responseVerbosity": {},
+      "reasoningSummary": {},
+      "ultraEffort": {},
+      "environment": {}
     },
     "agentSkills": {
-      "sectionTitle": "Skills",
       "sharedExpectation": "Manage shared skills in .agents/skills/ for compatible providers.",
-      "sharedExpectationKiro": "Manage Kiro skills in .kiro/skills/ (kiro-cli does not read .agents/skills/).",
       "noSkills": "No shared skills configured. Click + to create one.",
       "skillBadge": "skill",
       "diagnosticsTitle": "Skills que requieren atención",
@@ -393,90 +701,90 @@
         "title": "Eliminar skill compartido",
         "description": "Toda la carpeta del skill, incluidos scripts, referencias y recursos, se moverá a la papelera.",
         "confirm": "Mover a la papelera"
+      },
+      "sectionTitle": "Skills",
+      "sharedExpectationKiro": "Manage Kiro skills in .kiro/skills/ (kiro-cli does not read .agents/skills/)."
+    },
+    "opencode": {
+      "environment": {},
+      "migrationNotice": {}
+    },
+    "pi": {
+      "environment": {},
+      "models": {}
+    },
+    "grok": {
+      "environment": {}
+    },
+    "kiro": {
+      "cliName": "Kiro CLI",
+      "environment": {
+        "name": "Variables de entorno de Kiro",
+        "desc": "Variables de entorno que se pasan solo a Kiro. Los secretos de los modelos personalizados permanecen en el ámbito de este proveedor y se referencian desde la configuración nativa mediante env_key."
       }
     },
+    "deepseek": {
+      "installation": {},
+      "codeMode": {},
+      "presetPlugins": {},
+      "environment": {}
+    },
     "skills": {
-      "subTabs": {
-        "claude": "Claude Code",
-        "shared": "Otros proveedores"
-      },
-      "claudeHelp": "Skills de Claude Code en .claude/skills/ y comandos en .claude/commands/.",
-      "sharedHelp": "Skills compartidos en .agents/skills/ para Codex CLI, OpenCode, Pi y Grok Build.",
-      "status": {
-        "error": "No se pudieron leer las carpetas de skills: {message}"
-      },
-      "synced": "Sincronizado",
-      "actions": {
-        "sync": "Sincronizar",
-        "resync": "Volver a sincronizar"
-      },
-      "commands": {
-        "title": "Comandos de Claude Code",
-        "hint": "Los comandos solo funcionan en Claude Code. Se recomienda convertirlos en skills.",
-        "badge": "comando",
-        "empty": "No hay comandos en .claude/commands.",
-        "convert": "Convertir en skill",
-        "editTitle": "Editar comando",
-        "convertTitle": "Convertir comando en skill",
-        "nameDesc": "Ruta dentro de .claude/commands sin .md; los comandos anidados usan /",
-        "descriptionDesc": "Descripción opcional que se muestra en el menú de comandos",
-        "updated": "Comando \"{name}\" actualizado.",
-        "converted": "Comando convertido en el skill \"{name}\".",
-        "deleted": "Comando \"{name}\" movido a la papelera.",
-        "deleteTitle": "Eliminar comando",
-        "deleteDescription": "El archivo del comando se moverá a la papelera.",
-        "collisionFailed": "Ya existe un comando llamado \"{name}\"."
-      },
+      "subTabs": {},
+      "status": {},
+      "actions": {},
+      "commands": {},
       "droppedFrontmatterWarning": "Al guardar solo se conservan el nombre y la descripción. Se eliminarán estas claves y el comportamiento de los proveedores puede cambiar: {keys}",
-      "hidden": {
-        "name": "Comandos y skills ocultos",
-        "desc": "Oculta comandos y skills del menú de comandos de todos los proveedores. Escribe los nombres exactos sin la barra inicial, uno por línea (los skills de Pi usan skill:nombre).",
-        "placeholder": "commit\ncompact\nskill:review"
-      },
+      "hidden": {},
       "sync": {
-        "title": "Sincronizar skills",
-        "repairTitle": "Reparar el enlace de skills",
-        "loading": "Comprobando las carpetas de skills...",
-        "intro": "La sincronización reúne los skills y comandos de Claude Code en .agents/skills y enlaza .claude/skills allí.",
-        "pros": {
-          "oneList": "Una sola lista para todos los proveedores.",
-          "newSkills": "Los skills nuevos aparecen en todas partes."
-        },
-        "cons": {
-          "dropped": "Solo se conservan el nombre y la descripción; se eliminan los ajustes específicos de cada proveedor y el comportamiento puede cambiar.",
-          "claudeSyntax": "La sintaxis exclusiva de Claude Code no funciona en otros proveedores: {names}"
-        },
-        "attentionTitle": "Requiere atención",
-        "nothingNeedsAttention": "Nada requiere atención.",
-        "nameField": "Nombre",
-        "descriptionField": "Descripción",
-        "ready": "Listo",
-        "problems": {
-          "name": "Nombre no válido. Usa minúsculas, números y guiones.",
-          "description": "Falta la descripción.",
-          "instructions": "Sin instrucciones. Añádelas al archivo y vuelve a sincronizar.",
-          "unreadable": "No se puede leer su frontmatter. Corrige el archivo y vuelve a sincronizar.",
-          "sharedConflict": "Ya existe un skill compartido llamado \"{name}\".",
-          "itemConflict": "Otro elemento también se llama \"{name}\"."
-        },
-        "options": {
-          "fix": "Corregir",
-          "replace": "Reemplazar el skill compartido",
-          "discard": "Descartar (mover a la papelera)",
-          "keep": "Mantener como comando"
-        },
-        "continue": "Continuar",
-        "confirmTitle": "¿Reemplazar .claude/skills por un enlace?",
-        "confirmBody": ".claude/skills se reemplazará por un enlace a .agents/skills. Esta acción no se puede deshacer.",
-        "repairBody": ".claude/skills se reemplazará por un enlace a .agents/skills. La carpeta a la que apunta ahora no se modifica.",
-        "linkBody": "Crea .claude/skills como enlace a .agents/skills para que Claude Code use los skills compartidos. No se mueve ningún archivo.",
-        "linkWithItemsBody": "Los comandos se convierten en skills y luego .claude/skills se crea como enlace a .agents/skills. Esta acción no se puede deshacer.",
-        "devicesWarning": "¿Sincronizas este vault entre dispositivos? Puede que el enlace no se sincronice; sincroniza en cada dispositivo.",
-        "confirm": "Sincronizar y enlazar",
-        "partial": "La sincronización se detuvo antes de enlazar. Corrige los elementos siguientes y vuelve a sincronizar.",
-        "failed": "Error de sincronización: {message}",
-        "summary": "Movidos {moved}, convertidos {converted}, a la papelera {trashed}, {unlinked} enlace(s) eliminado(s)."
+        "pros": {},
+        "cons": {},
+        "problems": {},
+        "options": {}
       }
+    },
+    "title": "Configuración de Kirodian",
+    "hotkeys": "Atajos de teclado",
+    "inlineEditHotkey": {
+      "name": "Edición en línea"
+    },
+    "openChatHotkey": {
+      "name": "Abrir chat"
+    },
+    "newSessionHotkey": {
+      "name": "Reemplazar conversación actual"
+    },
+    "newTabHotkey": {
+      "name": "Nuevo"
+    },
+    "closeTabHotkey": {
+      "name": "Cerrar pestaña"
+    },
+    "slashCommands": {
+      "name": "Comandos y habilidades",
+      "desc": "Administra comandos y habilidades a nivel de vault almacenados en .claude/commands/ y .claude/skills/. Activados por /nombre."
+    },
+    "hiddenSlashCommands": {
+      "name": "Comandos y habilidades ocultos",
+      "desc": "Oculta comandos y habilidades específicos del menú desplegable. Útil para ocultar entradas de Claude Code que no son relevantes para Kirodian. Ingresa los nombres sin la barra inicial, uno por línea.",
+      "placeholder": "commit\nbuild\ntest"
+    },
+    "claudeSafeMode": {
+      "name": "Modo seguro",
+      "desc": "Modo de permisos usado cuando el interruptor Seguro está activo."
+    },
+    "executionTarget": {
+      "installationMethod": {
+        "name": "Método de instalación",
+        "desc": "Cómo debe iniciar Kirodian {provider} en Windows. Windows nativo usa una ruta de ejecutable de Windows. WSL inicia la CLI de Linux dentro de una distribución seleccionada.",
+        "nativeWindows": "Windows nativo",
+        "wsl": "WSL"
+      },
+      "wslDistroOverride": {
+        "name": "Sobrescritura de distribución WSL",
+        "desc": "Sobrescritura avanzada opcional. Déjala vacía para inferir la distribución desde una ruta de espacio de trabajo WSL cuando sea posible; si no, se usa la distribución WSL predeterminada."
+      },
+      "wslWindowsPath": "El modo WSL espera un comando Linux o una ruta absoluta de Linux, no una ruta de ejecutable de Windows."
     }
   }
 }

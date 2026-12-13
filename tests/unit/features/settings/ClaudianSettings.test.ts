@@ -1,24 +1,32 @@
 import '@/providers';
 
+import { partialMock } from '@test/helpers/partialMock';
+import type { App, Plugin } from 'obsidian';
+
+import type { FeatureHost } from '@/features/FeatureHost';
 import { ClaudianSettingTab } from '@/features/settings/ClaudianSettings';
+
+function createSettingTab(host: object): ClaudianSettingTab {
+  return new ClaudianSettingTab(partialMock<App>({}), partialMock<Plugin>({}), partialMock<FeatureHost>(host));
+}
 
 describe('ClaudianSettingTab model option updates', () => {
   it('refreshes provider-scoped chat selectors and the live title model menu together', () => {
-    const refreshModelSelector = jest.fn();
-    const notifyProviderChatOptionsChanged = jest.fn();
+    const refreshModelSelector = vi.fn();
+    const notifyProviderChatOptionsChanged = vi.fn();
     const plugin = {
-      getAllViews: jest.fn(() => [{ refreshModelSelector }]),
+      getAllViews: vi.fn(() => [{ refreshModelSelector }]),
       notifyProviderChatOptionsChanged,
-      notifyAgentSkillsChanged: jest.fn(),
+      notifyAgentSkillsChanged: vi.fn(),
       storage: {
-        getAdapter: jest.fn(() => ({})),
+        getAdapter: vi.fn(() => ({})),
       },
     };
-    const tab = new ClaudianSettingTab({} as any, {} as any, plugin as any);
-    const refreshTitleModelOptions = jest.fn();
-    (tab as any).refreshTitleModelOptions = refreshTitleModelOptions;
+    const tab = createSettingTab(plugin);
+    const refreshTitleModelOptions = vi.fn();
+    tab['refreshTitleModelOptions'] = refreshTitleModelOptions;
 
-    (tab as any).notifyProviderModelOptionsChanged('kiro');
+    tab['notifyProviderModelOptionsChanged']('kiro');
 
     expect(notifyProviderChatOptionsChanged).toHaveBeenCalledWith('kiro');
     expect(refreshModelSelector).not.toHaveBeenCalled();
@@ -26,7 +34,7 @@ describe('ClaudianSettingTab model option updates', () => {
   });
 
   it('invalidates provider executions when prompt settings change', async () => {
-    const runProviderExecutionTransition = jest.fn(async (
+    const runProviderExecutionTransition = vi.fn(async (
       _providerIds: string[],
       mutation: () => Promise<void>,
     ) => mutation());
@@ -34,15 +42,15 @@ describe('ClaudianSettingTab model option updates', () => {
       providerHost: { runProviderExecutionTransition },
       settings: {},
       storage: {
-        getAdapter: jest.fn(() => ({})),
+        getAdapter: vi.fn(() => ({})),
       },
     };
-    const tab = new ClaudianSettingTab({} as any, {} as any, plugin as any);
+    const tab = createSettingTab(plugin);
 
-    await (tab as any).restartServiceForPromptChange();
+    await tab['restartServiceForPromptChange']();
 
     expect(runProviderExecutionTransition).toHaveBeenCalledWith(
-      expect.arrayContaining(['claude', 'kiro']),
+      expect.arrayContaining(['kiro']),
       expect.any(Function),
     );
   });
@@ -51,25 +59,25 @@ describe('ClaudianSettingTab model option updates', () => {
 describe('ClaudianSettingTab agent-skill coordinator selection', () => {
   function makeTab() {
     const plugin = {
-      notifyAgentSkillsChanged: jest.fn(),
-      storage: { getAdapter: jest.fn(() => ({})) },
+      notifyAgentSkillsChanged: vi.fn(),
+      storage: { getAdapter: vi.fn(() => ({})) },
     };
-    return new ClaudianSettingTab({} as any, {} as any, plugin as any);
+    return createSettingTab(plugin);
   }
 
   it('reuses one coordinator per skills root', () => {
-    const tab = makeTab() as any;
-    const first = tab.getAgentSkillCoordinator('.agents/skills');
-    const second = tab.getAgentSkillCoordinator('.agents/skills');
+    const tab = makeTab();
+    const first = tab['getAgentSkillCoordinator']('.agents/skills');
+    const second = tab['getAgentSkillCoordinator']('.agents/skills');
     expect(second).toBe(first);
   });
 
   it('gives the Kiro root a distinct coordinator from the shared default root', () => {
-    const tab = makeTab() as any;
-    const shared = tab.getAgentSkillCoordinator('.agents/skills');
-    const kiro = tab.getAgentSkillCoordinator('.kiro/skills');
+    const tab = makeTab();
+    const shared = tab['getAgentSkillCoordinator']('.agents/skills');
+    const kiro = tab['getAgentSkillCoordinator']('.kiro/skills');
     expect(kiro).not.toBe(shared);
     // Each root is still cached independently.
-    expect(tab.getAgentSkillCoordinator('.kiro/skills')).toBe(kiro);
+    expect(tab['getAgentSkillCoordinator']('.kiro/skills')).toBe(kiro);
   });
 });

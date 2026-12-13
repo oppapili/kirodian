@@ -7,6 +7,7 @@ import { normalizeLinkedContentPath } from '../../core/path/LinkedContentPath';
 import {
   migrateHiddenCommands,
 } from '../../core/providers/commands/hiddenCommands';
+import { decodeModelAliases } from '../../core/providers/models/modelAliases';
 import { decodeProviderModelSelectionId, toProviderRuntimeModelId } from '../../core/providers/modelSelection';
 import {
   getSharedEnvironmentVariables
@@ -25,6 +26,7 @@ import {
   type ProviderConfigMap,
   type SessionManagerOrganization,
   type StoredChatModelSelection,
+  type StoredInlineEditModelSelection,
   type ZenModePosition,
 } from '../../core/types/settings';
 import { DEFAULT_CLAUDIAN_SETTINGS } from './defaultSettings';
@@ -35,12 +37,24 @@ export {
 
 export type StoredClaudianSettings = ClaudianSettings;
 
+/**
+ * Provider ids that were once registered (and hidden) but whose source has
+ * since been removed from the build. A legacy settings file may still name one
+ * as `settingsProvider`, carrying that provider's model in the top-level
+ * `model`. Because the provider is no longer registered, the hidden-flag check
+ * can no longer recognize it, so we keep this explicit set to preserve the
+ * pre-removal coercion contract: a legacy selection on a retired provider is
+ * migrated to the default provider WITHOUT carrying its now-invalid model.
+ */
+const RETIRED_LEGACY_PROVIDER_IDS: ReadonlySet<ProviderId> = new Set(['claude']);
+
 const RETIRED_SHARED_SETTING_FIELDS = [
   'pinnedLinkedNotePaths',
   'enableFilePane',
   'persistentExternalContextPaths',
   'hiddenProviderCommands',
   'maxWarmAgentProcesses',
+  'projectSort',
 ] as const;
 
 function getProviderSettingsAdapters() {
@@ -313,35 +327,10 @@ function normalizeContextLimits(value: unknown): Record<string, number> | undefi
     return undefined;
   }
 
-  const result: Record<string, number> = {};
-  for (const [key, entry] of Object.entries(value)) {
-    if (typeof entry === 'number' && Number.isFinite(entry) && entry > 0) {
-      result[key] = entry;
-    }
-  }
-
-  return Object.keys(result).length > 0 ? result : undefined;
-}
-
-function normalizeModelAliases(value: unknown): Record<string, string> {
-  if (!value || typeof value !== 'object' || Array.isArray(value)) {
-    return {};
-  }
-
-  const result: Record<string, string> = {};
-  for (const [key, alias] of Object.entries(value)) {
-    if (typeof alias !== 'string') {
-      continue;
-    }
-
-    const modelId = key.trim();
-    const normalizedAlias = alias.trim();
-    if (modelId && normalizedAlias) {
-      result[modelId] = normalizedAlias;
-    }
-  }
-
-  return result;
+  const entries = Object.entries(value).filter((entry): entry is [string, number] => (
+    typeof entry[1] === 'number' && Number.isFinite(entry[1]) && entry[1] > 0
+  ));
+  return entries.length > 0 ? Object.fromEntries(entries) : undefined;
 }
 
 function normalizeEnvSnippets(value: unknown): EnvSnippet[] {
@@ -366,7 +355,7 @@ function normalizeEnvSnippets(value: unknown): EnvSnippet[] {
     }
 
     const modelAliases = 'modelAliases' in candidate
-      ? normalizeModelAliases(candidate.modelAliases)
+      ? decodeModelAliases(candidate.modelAliases)
       : undefined;
 
     snippets.push({
@@ -422,13 +411,28 @@ function isHiddenProviderId(providerId: ProviderId): boolean {
     && ProviderRegistry.isHidden(providerId);
 }
 
+function normalizeStoredInlineEditModelSelection(
+  value: unknown,
+): StoredInlineEditModelSelection | null {
+  const selection = normalizeStoredChatModelSelection(value);
+  if (!selection) return null;
+  const reasoning = trimStoredString((value as Record<string, unknown>).reasoning);
+  return reasoning ? { ...selection, reasoning } : selection;
+}
+
 function migrateLegacyChatModelSelection(
   stored: Record<string, unknown>,
 ): StoredChatModelSelection | null {
   const registeredProviderIds = new Set(ProviderRegistry.getRegisteredProviderIds());
   const storedProviderId = trimStoredString(stored.settingsProvider);
   const storedProviderKnown = registeredProviderIds.has(storedProviderId);
-  const storedProviderHidden = storedProviderKnown && isHiddenProviderId(storedProviderId);
+  // A retired legacy provider (e.g. claude after its source was removed) is no
+  // longer registered, so the hidden-flag check can't see it. Treat it as the
+  // post-migration hidden case so its now-invalid top-level model is dropped
+  // rather than mislabeled under the default provider.
+  const storedProviderRetired = RETIRED_LEGACY_PROVIDER_IDS.has(storedProviderId);
+  const storedProviderHidden =
+    (storedProviderKnown && isHiddenProviderId(storedProviderId)) || storedProviderRetired;
   const providerId = storedProviderKnown && !storedProviderHidden
     ? storedProviderId
     : DEFAULT_CHAT_PROVIDER_ID;
@@ -443,7 +447,7 @@ function migrateLegacyChatModelSelection(
     ? trimStoredString((savedProviderModels as Record<string, unknown>)[providerId])
     : '';
   // The top-level `model` belongs to the stored provider. When that provider is
-  // a known HIDDEN one (e.g. claude post-migration), the model is a claude
+  // a hidden or retired one (e.g. claude post-removal), the model is a claude
   // model that would be mislabeled under the default provider, so drop it and
   // use the target provider's own saved model. For an unknown source the model
   // has no known owner; keep the legacy carry so runtime resolution can handle it.
@@ -532,6 +536,7 @@ export class ClaudianSettingsStorage {
       sessionManagerOrganization,
       pinnedLinkedContentPaths,
       lastSelectedChatModel,
+      inlineEditModel: normalizeStoredInlineEditModelSelection(stored.inlineEditModel),
     };
 
     const merged = {

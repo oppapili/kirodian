@@ -1,14 +1,49 @@
 import '@/providers';
 
-import { createMockEl } from '@test/helpers/MockElement';
-import { MarkdownRenderer, Notice } from 'obsidian';
+import type { EditorView } from '@codemirror/view';
+import { createMockEl, type MockEl } from '@test/helpers/MockElement';
+import { partialMock } from '@test/helpers/partialMock';
+import { type App, Component, type Editor, MarkdownRenderer, type MarkdownView, Notice, type TFolder } from 'obsidian';
+import type { Mock } from 'vitest';
 
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import { ProviderWorkspaceRegistry } from '@/core/providers/ProviderWorkspaceRegistry';
+import type { FeatureHost } from '@/features/FeatureHost';
 import { InlineEditSessionOwner } from '@/features/inline-edit/InlineEditSessionOwner';
 import { type InlineEditContext, InlineEditModal } from '@/features/inline-edit/ui/InlineEditModal';
 import { VaultFolderCache } from '@/shared/mention/VaultMentionCache';
 import * as obsidianCompat from '@/utils/obsidianCompat';
+
+type InlineEditService = ReturnType<typeof ProviderRegistry.createInlineEditService>;
+
+/** The session members these tests reach into; they are private in production. */
+interface SessionProbe {
+  inputEl: MockEl;
+  agentReplyEl: MockEl;
+  createInputDOM(): void;
+  createDiffPreviewDOM(diffOps: Array<{ type: string; text: string }>): MockEl;
+  generate(): Promise<void>;
+  reject(): void;
+  accept(): void;
+  showAgentReply(message: string): void;
+}
+
+interface DispatchedEffect {
+  value?: {
+    widget?: SessionProbe;
+    diffOps?: Array<{ type: string; text: string }>;
+    previewText?: string;
+  };
+}
+
+interface DispatchedTransaction {
+  effects?: DispatchedEffect | DispatchedEffect[];
+}
+
+function requireWidget(widget: SessionProbe | null): SessionProbe {
+  if (!widget) throw new Error('Expected the inline edit widget to have been dispatched');
+  return widget;
+}
 
 function createDeferred(): { promise: Promise<void>; resolve: () => void } {
   let resolve!: () => void;
@@ -20,41 +55,43 @@ function createDeferred(): { promise: Promise<void>; resolve: () => void } {
 
 function createInertInlineEditService() {
   return {
-    cancel: jest.fn(),
-    continueConversation: jest.fn(),
-    editText: jest.fn(),
-    resetConversation: jest.fn(),
-    setModelOverride: jest.fn(),
+    send: vi.fn().mockResolvedValue({ success: true }),
+    end: vi.fn(),
+    isConversing: false,
   };
 }
 
 describe('InlineEditModal - openAndWait', () => {
   let owner: InlineEditSessionOwner;
+  let component: Component;
   beforeEach(() => {
     owner = new InlineEditSessionOwner();
-    jest.clearAllMocks();
-    jest.spyOn(ProviderWorkspaceRegistry, 'ensureInitialized').mockResolvedValue(undefined);
-    jest
+    component = new Component();
+    component.load();
+    vi.clearAllMocks();
+    vi.spyOn(ProviderWorkspaceRegistry, 'ensureInitialized').mockResolvedValue(undefined);
+    vi
       .spyOn(ProviderRegistry, 'createInlineEditService')
-      .mockReturnValue(createInertInlineEditService() as any);
+      .mockReturnValue(partialMock<InlineEditService>(createInertInlineEditService()));
   });
 
   afterEach(() => {
+    component.unload();
     owner.dispose();
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('uses editorCallback references first and falls back to view.editor before rejecting', async () => {
-    const callbackEditor = {} as any;
-    const fallbackEditor = {} as any;
+    const callbackEditor = {} as Editor;
+    const fallbackEditor = {} as Editor;
 
-    const app = {
+    const app = partialMock<App>({
       workspace: {
-        getActiveViewOfType: jest.fn(),
+        getActiveViewOfType: vi.fn(),
       },
-    } as any;
-    const plugin = {} as any;
-    const view = { editor: fallbackEditor } as any;
+    });
+    const plugin = partialMock<FeatureHost>({});
+    const view = partialMock<MarkdownView>({ editor: fallbackEditor });
 
     const editContext: InlineEditContext = {
       mode: 'cursor',
@@ -67,12 +104,12 @@ describe('InlineEditModal - openAndWait', () => {
       },
     };
 
-    const getEditorViewSpy = jest
+    const getEditorViewSpy = vi
       .spyOn(obsidianCompat, 'getEditorView')
       .mockReturnValueOnce(undefined)
       .mockReturnValueOnce(undefined);
 
-    const modal = new InlineEditModal(app, plugin, plugin, callbackEditor, view, editContext, 'note.md', owner);
+    const modal = new InlineEditModal(app, plugin, component, callbackEditor, view, editContext, 'note.md', owner);
     const result = await modal.openAndWait();
 
     expect(result).toEqual({ decision: 'reject' });
@@ -80,16 +117,16 @@ describe('InlineEditModal - openAndWait', () => {
     expect(getEditorViewSpy).toHaveBeenNthCalledWith(2, fallbackEditor);
     expect(app.workspace.getActiveViewOfType).not.toHaveBeenCalled();
 
-    const noticeMock = Notice as unknown as jest.Mock;
+    const noticeMock = Notice as unknown as Mock;
     expect(noticeMock).toHaveBeenCalledWith(
       'Inline edit unavailable: could not access the active editor. Try reopening the note.'
     );
   });
 
   it('uses an enabled settings provider when no chat tab is open', async () => {
-    const editor = {} as any;
-    const app = {} as any;
-    const plugin = {
+    const editor = {} as Editor;
+    const app = partialMock<App>({});
+    const plugin = partialMock<FeatureHost>({
       settings: {
         settingsProvider: 'claude',
         providerConfigs: {
@@ -97,10 +134,10 @@ describe('InlineEditModal - openAndWait', () => {
           kiro: { enabled: true },
         },
       },
-      getView: jest.fn().mockReturnValue(null),
-    } as any;
-    plugin.providerHost = plugin;
-    const view = { editor } as any;
+      getView: vi.fn().mockReturnValue(null),
+    });
+    Object.assign(plugin, { providerHost: plugin });
+    const view = partialMock<MarkdownView>({ editor });
     const editContext: InlineEditContext = {
       mode: 'cursor',
       cursorContext: {
@@ -112,11 +149,11 @@ describe('InlineEditModal - openAndWait', () => {
       },
     };
 
-    jest.spyOn(obsidianCompat, 'getEditorView').mockReturnValue({ dispatch: jest.fn() } as any);
-    jest.spyOn(ProviderWorkspaceRegistry, 'ensureInitialized')
+    vi.spyOn(obsidianCompat, 'getEditorView').mockReturnValue(partialMock<EditorView>({ state: { doc: {} }, dispatch: vi.fn() }));
+    vi.spyOn(ProviderWorkspaceRegistry, 'ensureInitialized')
       .mockRejectedValue(new Error('stop after provider resolution'));
 
-    const modal = new InlineEditModal(app, plugin, plugin, editor, view, editContext, 'note.md', owner);
+    const modal = new InlineEditModal(app, plugin, component, editor, view, editContext, 'note.md', owner);
 
     await expect(modal.openAndWait()).resolves.toEqual({ decision: 'reject' });
     expect(ProviderWorkspaceRegistry.ensureInitialized).toHaveBeenCalledWith(
@@ -127,9 +164,9 @@ describe('InlineEditModal - openAndWait', () => {
   });
 
   it('uses an enabled settings provider when the active conversation provider is disabled', async () => {
-    const editor = {} as any;
-    const app = {} as any;
-    const plugin = {
+    const editor = {} as Editor;
+    const app = partialMock<App>({});
+    const plugin = partialMock<FeatureHost>({
       settings: {
         settingsProvider: 'kiro',
         providerConfigs: {
@@ -137,21 +174,21 @@ describe('InlineEditModal - openAndWait', () => {
           kiro: { enabled: true },
         },
       },
-      getConversationSync: jest.fn().mockReturnValue({
+      getConversationSync: vi.fn().mockReturnValue({
         id: 'claude-conversation',
         providerId: 'claude',
         selectedModel: 'sonnet',
       }),
-      getView: jest.fn().mockReturnValue({
-        getActiveTab: jest.fn().mockReturnValue({
+      getView: vi.fn().mockReturnValue({
+        getActiveTab: vi.fn().mockReturnValue({
           conversationId: 'claude-conversation',
           providerId: 'claude',
           selectedModel: 'sonnet',
         }),
       }),
-    } as any;
-    plugin.providerHost = plugin;
-    const view = { editor } as any;
+    });
+    Object.assign(plugin, { providerHost: plugin });
+    const view = partialMock<MarkdownView>({ editor });
     const editContext: InlineEditContext = {
       mode: 'cursor',
       cursorContext: {
@@ -163,11 +200,11 @@ describe('InlineEditModal - openAndWait', () => {
       },
     };
 
-    jest.spyOn(obsidianCompat, 'getEditorView').mockReturnValue({ dispatch: jest.fn() } as any);
-    jest.spyOn(ProviderWorkspaceRegistry, 'ensureInitialized')
+    vi.spyOn(obsidianCompat, 'getEditorView').mockReturnValue(partialMock<EditorView>({ state: { doc: {} }, dispatch: vi.fn() }));
+    vi.spyOn(ProviderWorkspaceRegistry, 'ensureInitialized')
       .mockRejectedValue(new Error('stop after provider resolution'));
 
-    const modal = new InlineEditModal(app, plugin, plugin, editor, view, editContext, 'note.md', owner);
+    const modal = new InlineEditModal(app, plugin, component, editor, view, editContext, 'note.md', owner);
 
     await expect(modal.openAndWait()).resolves.toEqual({ decision: 'reject' });
     expect(ProviderWorkspaceRegistry.ensureInitialized).toHaveBeenCalledWith(
@@ -178,36 +215,42 @@ describe('InlineEditModal - openAndWait', () => {
   });
 
   it('debounces Inline Edit Vault mention loading through the shared dropdown', async () => {
-    jest.useFakeTimers();
-    const originalDocument = (global as any).document;
-    (global as any).document = {
+    vi.useFakeTimers();
+    vi.stubGlobal('document', {
       body: createMockEl('body'),
       createElement: (tagName: string) => createMockEl(tagName),
-      addEventListener: jest.fn(),
-      removeEventListener: jest.fn(),
-    };
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      // The merged composer installs its accept/reject key handler on the document's
+      // defaultView, so the fake document exposes one with the window listener API.
+      defaultView: {
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      },
+    });
 
     try {
-      const app = {
+      const app = partialMock<App>({
         vault: {
-          getFiles: jest.fn().mockReturnValue([]),
-          getAllLoadedFiles: jest.fn().mockReturnValue([]),
+          getFiles: vi.fn().mockReturnValue([]),
+          getAllLoadedFiles: vi.fn().mockReturnValue([]),
         },
         workspace: {
-          getActiveViewOfType: jest.fn(),
+          getActiveViewOfType: vi.fn(),
         },
-      } as any;
-      const plugin = {
+      });
+      const plugin = partialMock<FeatureHost>({
         settings: {
           hiddenCommands: [],
         },
-      } as any;
-      plugin.providerHost = plugin;
-      const editor = {} as any;
-      const view = { editor } as any;
+        getActiveEnvironmentVariables: () => ({}),
+      });
+      Object.assign(plugin, { providerHost: plugin });
+      const editor = {} as Editor;
+      const view = partialMock<MarkdownView>({ editor });
 
-      let widgetRef: any = null;
-      const dispatch = jest.fn((transaction: any) => {
+      let widgetRef = null as SessionProbe | null;
+      const dispatch = vi.fn((transaction: DispatchedTransaction) => {
         const effects = Array.isArray(transaction?.effects)
           ? transaction.effects
           : transaction?.effects
@@ -221,28 +264,29 @@ describe('InlineEditModal - openAndWait', () => {
           }
         }
       });
-      const editorView = {
+      const editorView = partialMock<EditorView>({
         state: {
-          field: jest.fn(() => undefined),
+          field: vi.fn(() => undefined),
           doc: {
-            line: jest.fn(() => ({ from: 0 })),
-            lineAt: jest.fn(() => ({ from: 0 })),
+            line: vi.fn(() => ({ from: 0 })),
+            lineAt: vi.fn(() => ({ from: 0 })),
           },
         },
         dispatch,
+        focus: vi.fn(),
         dom: {
-          ownerDocument: (global as any).document,
-          addEventListener: jest.fn(),
-          removeEventListener: jest.fn(),
+          ownerDocument: document,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
         },
-      } as any;
+      });
 
-      const getEditorViewSpy = jest
+      const getEditorViewSpy = vi
         .spyOn(obsidianCompat, 'getEditorView')
         .mockReturnValue(editorView);
-      const getFoldersSpy = jest
+      const getFoldersSpy = vi
         .spyOn(VaultFolderCache.prototype, 'getFolders')
-        .mockReturnValue([{ name: 'src', path: 'src' } as any]);
+        .mockReturnValue([partialMock<TFolder>({ name: 'src', path: 'src' })]);
 
       const editContext: InlineEditContext = {
         mode: 'cursor',
@@ -255,24 +299,24 @@ describe('InlineEditModal - openAndWait', () => {
         },
       };
 
-      const modal = new InlineEditModal(app, plugin, plugin, editor, view, editContext, 'note.md', owner);
+      const modal = new InlineEditModal(app, plugin, component, editor, view, editContext, 'note.md', owner);
       const resultPromise = modal.openAndWait();
       await Promise.resolve();
 
-      const inputEl = widgetRef?.inputEl;
+      const inputEl = requireWidget(widgetRef).inputEl;
       inputEl.value = '@s';
       inputEl.selectionStart = inputEl.selectionEnd = 2;
+      // Upstream #1815 removed the mention-load debounce (reduce lookup latency),
+      // so the shared dropdown resolves folders promptly on input.
       inputEl.dispatchEvent({ type: 'input' });
-      jest.advanceTimersByTime(199);
-      expect(getFoldersSpy).not.toHaveBeenCalled();
-
-      jest.advanceTimersByTime(1);
+      vi.advanceTimersByTime(1);
       await Promise.resolve();
 
-      expect(getFoldersSpy).toHaveBeenCalledTimes(1);
-      const labels = (global as any).document.body
-        .querySelectorAll('.claudian-composer-dropdown-label')
-        .map((element: { textContent: string }) => element.textContent);
+      expect(getFoldersSpy).toHaveBeenCalled();
+      const labels = Array.from(
+        document.body.querySelectorAll('.claudian-composer-dropdown-label'),
+        element => element.textContent,
+      );
       expect(labels).toEqual(['@src/']);
 
       widgetRef?.reject();
@@ -281,42 +325,44 @@ describe('InlineEditModal - openAndWait', () => {
       getEditorViewSpy.mockRestore();
       getFoldersSpy.mockRestore();
     } finally {
-      (global as any).document = originalDocument;
-      jest.useRealTimers();
+      vi.unstubAllGlobals();
+      vi.useRealTimers();
     }
   });
 
 
   it('passes the active blank tab draft model into inline edit services', async () => {
-    const originalDocument = (global as any).document;
-    (global as any).document = {
+    vi.stubGlobal('document', {
       body: createMockEl('body'),
       createElement: (tagName: string) => createMockEl(tagName),
-      addEventListener: jest.fn(),
-      removeEventListener: jest.fn(),
-    };
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      // The merged composer installs its accept/reject key handler on the document's
+      // defaultView, so the fake document exposes one with the window listener API.
+      defaultView: {
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      },
+    });
 
     try {
-      const app = {
+      const app = partialMock<App>({
         vault: {
-          getFiles: jest.fn().mockReturnValue([]),
-          getAllLoadedFiles: jest.fn().mockReturnValue([]),
+          getFiles: vi.fn().mockReturnValue([]),
+          getAllLoadedFiles: vi.fn().mockReturnValue([]),
         },
         workspace: {
-          getActiveViewOfType: jest.fn(),
+          getActiveViewOfType: vi.fn(),
         },
-      } as any;
-      const inlineEditService = {
-        cancel: jest.fn(),
-        continueConversation: jest.fn(),
-        editText: jest.fn(),
-        resetConversation: jest.fn(),
-        setModelOverride: jest.fn(),
-      };
-      const providerSpy = jest
+      });
+      const inlineEditService = partialMock<InlineEditService>({
+        send: vi.fn().mockResolvedValue({ success: true, editedText: 'done' }),
+        end: vi.fn(),
+      });
+      const providerSpy = vi
         .spyOn(ProviderRegistry, 'createInlineEditService')
-        .mockReturnValue(inlineEditService as any);
-      const plugin = {
+        .mockReturnValue(inlineEditService);
+      const plugin = partialMock<FeatureHost>({
         settings: {
           hiddenCommands: [],
           providerConfigs: {
@@ -327,21 +373,22 @@ describe('InlineEditModal - openAndWait', () => {
           },
         },
         getActiveModelSelection: () => ({ providerId: 'kiro', model: 'kiro:claude-sonnet-4' }),
-        getConversationSync: jest.fn().mockReturnValue(null),
-        getView: jest.fn().mockReturnValue({
-          getActiveTab: jest.fn().mockReturnValue({
+        getActiveEnvironmentVariables: () => ({}),
+        getConversationSync: vi.fn().mockReturnValue(null),
+        getView: vi.fn().mockReturnValue({
+          getActiveTab: vi.fn().mockReturnValue({
             conversationId: null,
             draftModel: 'kiro:claude-sonnet-4',
             providerId: 'kiro',
           }),
         }),
-      } as any;
-      plugin.providerHost = plugin;
-      const editor = {} as any;
-      const view = { editor } as any;
+      });
+      Object.assign(plugin, { providerHost: plugin });
+      const editor = {} as Editor;
+      const view = partialMock<MarkdownView>({ editor });
 
-      let widgetRef: any = null;
-      const dispatch = jest.fn((transaction: any) => {
+      let widgetRef = null as SessionProbe | null;
+      const dispatch = vi.fn((transaction: DispatchedTransaction) => {
         const effects = Array.isArray(transaction?.effects)
           ? transaction.effects
           : transaction?.effects
@@ -355,23 +402,24 @@ describe('InlineEditModal - openAndWait', () => {
           }
         }
       });
-      const editorView = {
+      const editorView = partialMock<EditorView>({
         state: {
-          field: jest.fn(() => undefined),
+          field: vi.fn(() => undefined),
           doc: {
-            line: jest.fn(() => ({ from: 0 })),
-            lineAt: jest.fn(() => ({ from: 0 })),
+            line: vi.fn(() => ({ from: 0 })),
+            lineAt: vi.fn(() => ({ from: 0 })),
           },
         },
         dispatch,
+        focus: vi.fn(),
         dom: {
-          ownerDocument: (global as any).document,
-          addEventListener: jest.fn(),
-          removeEventListener: jest.fn(),
+          ownerDocument: document,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
         },
-      } as any;
+      });
 
-      const getEditorViewSpy = jest
+      const getEditorViewSpy = vi
         .spyOn(obsidianCompat, 'getEditorView')
         .mockReturnValue(editorView);
 
@@ -386,57 +434,65 @@ describe('InlineEditModal - openAndWait', () => {
         },
       };
 
-      const modal = new InlineEditModal(app, plugin, plugin, editor, view, editContext, 'note.md', owner);
+      const modal = new InlineEditModal(app, plugin, component, editor, view, editContext, 'note.md', owner);
       const resultPromise = modal.openAndWait();
       await Promise.resolve();
 
       expect(providerSpy).toHaveBeenCalledWith(plugin, 'kiro');
-      expect(inlineEditService.setModelOverride).toHaveBeenCalledWith('kiro:claude-sonnet-4');
 
-      widgetRef.reject();
+      // The merged service applies the model per request via send(request, { model }),
+      // so the active blank-tab draft model reaches it when the edit runs.
+      requireWidget(widgetRef).inputEl.value = 'Improve the statement';
+      await requireWidget(widgetRef).generate();
+      expect(inlineEditService.send).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(inlineEditService.send).mock.calls[0][1]?.model).toBe('kiro:claude-sonnet-4');
+
+      requireWidget(widgetRef).reject();
       await expect(resultPromise).resolves.toEqual({ decision: 'reject' });
       getEditorViewSpy.mockRestore();
       providerSpy.mockRestore();
     } finally {
-      (global as any).document = originalDocument;
+      vi.unstubAllGlobals();
     }
   });
 
   it('passes the bound conversation model into inline edit services before runtime initialization', async () => {
-    const originalDocument = (global as any).document;
-    (global as any).document = {
+    vi.stubGlobal('document', {
       body: createMockEl('body'),
       createElement: (tagName: string) => createMockEl(tagName),
-      addEventListener: jest.fn(),
-      removeEventListener: jest.fn(),
-    };
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      // The merged composer installs its accept/reject key handler on the document's
+      // defaultView, so the fake document exposes one with the window listener API.
+      defaultView: {
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      },
+    });
 
     try {
-      const app = {
+      const app = partialMock<App>({
         vault: {
-          getFiles: jest.fn().mockReturnValue([]),
-          getAllLoadedFiles: jest.fn().mockReturnValue([]),
+          getFiles: vi.fn().mockReturnValue([]),
+          getAllLoadedFiles: vi.fn().mockReturnValue([]),
         },
         workspace: {
-          getActiveViewOfType: jest.fn(),
+          getActiveViewOfType: vi.fn(),
         },
-      } as any;
-      const inlineEditService = {
-        cancel: jest.fn(),
-        continueConversation: jest.fn(),
-        editText: jest.fn(),
-        resetConversation: jest.fn(),
-        setModelOverride: jest.fn(),
-      };
-      const providerSpy = jest
+      });
+      const inlineEditService = partialMock<InlineEditService>({
+        send: vi.fn().mockResolvedValue({ success: true, editedText: 'done' }),
+        end: vi.fn(),
+      });
+      const providerSpy = vi
         .spyOn(ProviderRegistry, 'createInlineEditService')
-        .mockReturnValue(inlineEditService as any);
+        .mockReturnValue(inlineEditService);
       const conversation = {
         id: 'conv-1',
         providerId: 'kiro',
         selectedModel: 'kiro:claude-sonnet-4',
       };
-      const plugin = {
+      const plugin = partialMock<FeatureHost>({
         settings: {
           hiddenCommands: [],
           providerConfigs: {
@@ -444,21 +500,22 @@ describe('InlineEditModal - openAndWait', () => {
           },
         },
         getActiveModelSelection: () => ({ providerId: 'kiro', model: conversation.selectedModel }),
-        getConversationSync: jest.fn().mockReturnValue(conversation),
-        getView: jest.fn().mockReturnValue({
-          getActiveTab: jest.fn().mockReturnValue({
+        getActiveEnvironmentVariables: () => ({}),
+        getConversationSync: vi.fn().mockReturnValue(conversation),
+        getView: vi.fn().mockReturnValue({
+          getActiveTab: vi.fn().mockReturnValue({
             conversationId: 'conv-1',
             draftModel: null,
             providerId: 'kiro',
           }),
         }),
-      } as any;
-      plugin.providerHost = plugin;
-      const editor = {} as any;
-      const view = { editor } as any;
+      });
+      Object.assign(plugin, { providerHost: plugin });
+      const editor = {} as Editor;
+      const view = partialMock<MarkdownView>({ editor });
 
-      let widgetRef: any = null;
-      const dispatch = jest.fn((transaction: any) => {
+      let widgetRef = null as SessionProbe | null;
+      const dispatch = vi.fn((transaction: DispatchedTransaction) => {
         const effects = Array.isArray(transaction?.effects)
           ? transaction.effects
           : transaction?.effects
@@ -472,23 +529,24 @@ describe('InlineEditModal - openAndWait', () => {
           }
         }
       });
-      const editorView = {
+      const editorView = partialMock<EditorView>({
         state: {
-          field: jest.fn(() => undefined),
+          field: vi.fn(() => undefined),
           doc: {
-            line: jest.fn(() => ({ from: 0 })),
-            lineAt: jest.fn(() => ({ from: 0 })),
+            line: vi.fn(() => ({ from: 0 })),
+            lineAt: vi.fn(() => ({ from: 0 })),
           },
         },
         dispatch,
+        focus: vi.fn(),
         dom: {
-          ownerDocument: (global as any).document,
-          addEventListener: jest.fn(),
-          removeEventListener: jest.fn(),
+          ownerDocument: document,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
         },
-      } as any;
+      });
 
-      const getEditorViewSpy = jest
+      const getEditorViewSpy = vi
         .spyOn(obsidianCompat, 'getEditorView')
         .mockReturnValue(editorView);
 
@@ -503,57 +561,69 @@ describe('InlineEditModal - openAndWait', () => {
         },
       };
 
-      const modal = new InlineEditModal(app, plugin, plugin, editor, view, editContext, 'note.md', owner);
+      const modal = new InlineEditModal(app, plugin, component, editor, view, editContext, 'note.md', owner);
       const resultPromise = modal.openAndWait();
       await Promise.resolve();
 
       expect(providerSpy).toHaveBeenCalledWith(plugin, 'kiro');
-      expect(inlineEditService.setModelOverride).toHaveBeenCalledWith('kiro:claude-sonnet-4');
 
-      widgetRef.reject();
+      // The merged service applies the model per request via send(request, { model }),
+      // so the bound conversation model reaches it when the edit runs.
+      requireWidget(widgetRef).inputEl.value = 'Improve the statement';
+      await requireWidget(widgetRef).generate();
+      expect(inlineEditService.send).toHaveBeenCalledTimes(1);
+      expect(vi.mocked(inlineEditService.send).mock.calls[0][1]?.model).toBe('kiro:claude-sonnet-4');
+
+      requireWidget(widgetRef).reject();
       await expect(resultPromise).resolves.toEqual({ decision: 'reject' });
       getEditorViewSpy.mockRestore();
       providerSpy.mockRestore();
     } finally {
-      (global as any).document = originalDocument;
+      vi.unstubAllGlobals();
     }
   });
 
 
   it('parses @mentions into contextFiles at send time without dropdown attachment state', async () => {
-    const originalDocument = (global as any).document;
-    (global as any).document = {
+    vi.stubGlobal('document', {
       body: createMockEl('body'),
       createElement: (tagName: string) => createMockEl(tagName),
-      addEventListener: jest.fn(),
-      removeEventListener: jest.fn(),
-    };
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      // The merged composer installs its accept/reject key handler on the document's
+      // defaultView, so the fake document exposes one with the window listener API.
+      defaultView: {
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      },
+    });
 
     try {
-      const app = {
+      const app = partialMock<App>({
         vault: {
           adapter: { basePath: '/vault' },
-          getFiles: jest.fn().mockReturnValue([
+          getFiles: vi.fn().mockReturnValue([
             { path: 'notes/a.md' },
             { path: 'notes/b.md' },
           ]),
-          getAllLoadedFiles: jest.fn().mockReturnValue([]),
+          getAllLoadedFiles: vi.fn().mockReturnValue([]),
         },
         workspace: {
-          getActiveViewOfType: jest.fn(),
+          getActiveViewOfType: vi.fn(),
         },
-      } as any;
-      const plugin = {
+      });
+      const plugin = partialMock<FeatureHost>({
         settings: {
           hiddenCommands: [],
         },
-      } as any;
-      plugin.providerHost = plugin;
-      const editor = {} as any;
-      const view = { editor } as any;
+        getActiveEnvironmentVariables: () => ({}),
+      });
+      Object.assign(plugin, { providerHost: plugin });
+      const editor = {} as Editor;
+      const view = partialMock<MarkdownView>({ editor });
 
-      let widgetRef: any = null;
-      const dispatch = jest.fn((transaction: any) => {
+      let widgetRef = null as SessionProbe | null;
+      const dispatch = vi.fn((transaction: DispatchedTransaction) => {
         const effects = Array.isArray(transaction?.effects)
           ? transaction.effects
           : transaction?.effects
@@ -567,23 +637,24 @@ describe('InlineEditModal - openAndWait', () => {
           }
         }
       });
-      const editorView = {
+      const editorView = partialMock<EditorView>({
         state: {
-          field: jest.fn(() => undefined),
+          field: vi.fn(() => undefined),
           doc: {
-            line: jest.fn(() => ({ from: 0 })),
-            lineAt: jest.fn(() => ({ from: 0, number: 1 })),
+            line: vi.fn(() => ({ from: 0 })),
+            lineAt: vi.fn(() => ({ from: 0, number: 1 })),
           },
         },
         dispatch,
+        focus: vi.fn(),
         dom: {
-          ownerDocument: (global as any).document,
-          addEventListener: jest.fn(),
-          removeEventListener: jest.fn(),
+          ownerDocument: document,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
         },
-      } as any;
+      });
 
-      const getEditorViewSpy = jest
+      const getEditorViewSpy = vi
         .spyOn(obsidianCompat, 'getEditorView')
         .mockReturnValue(editorView);
 
@@ -598,68 +669,71 @@ describe('InlineEditModal - openAndWait', () => {
         },
       };
 
-      const modal = new InlineEditModal(app, plugin, plugin, editor, view, editContext, 'note.md', owner);
-      const resultPromise = modal.openAndWait();
-      await Promise.resolve();
-
-      const editTextMock = jest.fn().mockResolvedValue({
+      const sendMock = vi.fn().mockResolvedValue({
         success: true,
         clarification: 'Need more detail',
       });
-      widgetRef.inlineEditService = {
-        editText: editTextMock,
-        continueConversation: jest.fn(),
-        cancel: jest.fn(),
-        resetConversation: jest.fn(),
-      };
+      vi
+        .spyOn(ProviderRegistry, 'createInlineEditService')
+        .mockReturnValue(partialMock<InlineEditService>({ send: sendMock, end: vi.fn(), isConversing: false }));
 
-      widgetRef.inputEl.value = 'Please check @notes/a.md and @notes/a.md.';
-      await widgetRef.generate();
+      const modal = new InlineEditModal(app, plugin, component, editor, view, editContext, 'note.md', owner);
+      const resultPromise = modal.openAndWait();
+      await Promise.resolve();
 
-      expect(editTextMock).toHaveBeenCalledTimes(1);
-      expect(editTextMock.mock.calls[0][0].contextFiles).toEqual(['notes/a.md']);
+      requireWidget(widgetRef).inputEl.value = 'Please check @notes/a.md and @notes/a.md.';
+      await requireWidget(widgetRef).generate();
 
-      widgetRef.reject();
+      expect(sendMock).toHaveBeenCalledTimes(1);
+      expect(sendMock.mock.calls[0][0].contextFiles).toEqual(['notes/a.md']);
+
+      requireWidget(widgetRef).reject();
       await expect(resultPromise).resolves.toEqual({ decision: 'reject' });
       getEditorViewSpy.mockRestore();
     } finally {
-      (global as any).document = originalDocument;
+      vi.unstubAllGlobals();
     }
   });
 
   it('parses vault @mentions with spaces into contextFiles at send time', async () => {
-    const originalDocument = (global as any).document;
-    (global as any).document = {
+    vi.stubGlobal('document', {
       body: createMockEl('body'),
       createElement: (tagName: string) => createMockEl(tagName),
-      addEventListener: jest.fn(),
-      removeEventListener: jest.fn(),
-    };
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      // The merged composer installs its accept/reject key handler on the document's
+      // defaultView, so the fake document exposes one with the window listener API.
+      defaultView: {
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      },
+    });
 
     try {
-      const app = {
+      const app = partialMock<App>({
         vault: {
           adapter: { basePath: '/vault' },
-          getFiles: jest.fn().mockReturnValue([
+          getFiles: vi.fn().mockReturnValue([
             { path: 'notes/my note.md' },
           ]),
-          getAllLoadedFiles: jest.fn().mockReturnValue([]),
+          getAllLoadedFiles: vi.fn().mockReturnValue([]),
         },
         workspace: {
-          getActiveViewOfType: jest.fn(),
+          getActiveViewOfType: vi.fn(),
         },
-      } as any;
-      const plugin = {
+      });
+      const plugin = partialMock<FeatureHost>({
         settings: {
           hiddenCommands: [],
         },
-      } as any;
-      plugin.providerHost = plugin;
-      const editor = {} as any;
-      const view = { editor } as any;
+        getActiveEnvironmentVariables: () => ({}),
+      });
+      Object.assign(plugin, { providerHost: plugin });
+      const editor = {} as Editor;
+      const view = partialMock<MarkdownView>({ editor });
 
-      let widgetRef: any = null;
-      const dispatch = jest.fn((transaction: any) => {
+      let widgetRef = null as SessionProbe | null;
+      const dispatch = vi.fn((transaction: DispatchedTransaction) => {
         const effects = Array.isArray(transaction?.effects)
           ? transaction.effects
           : transaction?.effects
@@ -673,23 +747,24 @@ describe('InlineEditModal - openAndWait', () => {
           }
         }
       });
-      const editorView = {
+      const editorView = partialMock<EditorView>({
         state: {
-          field: jest.fn(() => undefined),
+          field: vi.fn(() => undefined),
           doc: {
-            line: jest.fn(() => ({ from: 0 })),
-            lineAt: jest.fn(() => ({ from: 0, number: 1 })),
+            line: vi.fn(() => ({ from: 0 })),
+            lineAt: vi.fn(() => ({ from: 0, number: 1 })),
           },
         },
         dispatch,
+        focus: vi.fn(),
         dom: {
-          ownerDocument: (global as any).document,
-          addEventListener: jest.fn(),
-          removeEventListener: jest.fn(),
+          ownerDocument: document,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
         },
-      } as any;
+      });
 
-      const getEditorViewSpy = jest
+      const getEditorViewSpy = vi
         .spyOn(obsidianCompat, 'getEditorView')
         .mockReturnValue(editorView);
 
@@ -704,66 +779,69 @@ describe('InlineEditModal - openAndWait', () => {
         },
       };
 
-      const modal = new InlineEditModal(app, plugin, plugin, editor, view, editContext, 'note.md', owner);
-      const resultPromise = modal.openAndWait();
-      await Promise.resolve();
-
-      const editTextMock = jest.fn().mockResolvedValue({
+      const sendMock = vi.fn().mockResolvedValue({
         success: true,
         clarification: 'Need more detail',
       });
-      widgetRef.inlineEditService = {
-        editText: editTextMock,
-        continueConversation: jest.fn(),
-        cancel: jest.fn(),
-        resetConversation: jest.fn(),
-      };
+      vi
+        .spyOn(ProviderRegistry, 'createInlineEditService')
+        .mockReturnValue(partialMock<InlineEditService>({ send: sendMock, end: vi.fn(), isConversing: false }));
 
-      widgetRef.inputEl.value = 'Please check @notes/my note.md.';
-      await widgetRef.generate();
+      const modal = new InlineEditModal(app, plugin, component, editor, view, editContext, 'note.md', owner);
+      const resultPromise = modal.openAndWait();
+      await Promise.resolve();
 
-      expect(editTextMock).toHaveBeenCalledTimes(1);
-      expect(editTextMock.mock.calls[0][0].contextFiles).toEqual(['notes/my note.md']);
+      requireWidget(widgetRef).inputEl.value = 'Please check @notes/my note.md.';
+      await requireWidget(widgetRef).generate();
 
-      widgetRef.reject();
+      expect(sendMock).toHaveBeenCalledTimes(1);
+      expect(sendMock.mock.calls[0][0].contextFiles).toEqual(['notes/my note.md']);
+
+      requireWidget(widgetRef).reject();
       await expect(resultPromise).resolves.toEqual({ decision: 'reject' });
       getEditorViewSpy.mockRestore();
     } finally {
-      (global as any).document = originalDocument;
+      vi.unstubAllGlobals();
     }
   });
 
   it('does not let stale clarification markdown renders overwrite newer replies', async () => {
-    const originalDocument = (global as any).document;
-    (global as any).document = {
+    vi.stubGlobal('document', {
       body: createMockEl('body'),
       createElement: (tagName: string) => createMockEl(tagName),
-      addEventListener: jest.fn(),
-      removeEventListener: jest.fn(),
-    };
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      // The merged composer installs its accept/reject key handler on the document's
+      // defaultView, so the fake document exposes one with the window listener API.
+      defaultView: {
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      },
+    });
 
     try {
-      const app = {
+      const app = partialMock<App>({
         vault: {
-          getFiles: jest.fn().mockReturnValue([]),
-          getAllLoadedFiles: jest.fn().mockReturnValue([]),
+          getFiles: vi.fn().mockReturnValue([]),
+          getAllLoadedFiles: vi.fn().mockReturnValue([]),
         },
         workspace: {
-          getActiveViewOfType: jest.fn(),
+          getActiveViewOfType: vi.fn(),
         },
-      } as any;
-      const plugin = {
+      });
+      const plugin = partialMock<FeatureHost>({
         settings: {
           hiddenCommands: [],
           mediaFolder: '',
         },
-      } as any;
-      plugin.providerHost = plugin;
-      const editor = {} as any;
-      const view = { editor } as any;
+        getActiveEnvironmentVariables: () => ({}),
+      });
+      Object.assign(plugin, { providerHost: plugin });
+      const editor = {} as Editor;
+      const view = partialMock<MarkdownView>({ editor });
 
-      let widgetRef: any = null;
-      const dispatch = jest.fn((transaction: any) => {
+      let widgetRef = null as SessionProbe | null;
+      const dispatch = vi.fn((transaction: DispatchedTransaction) => {
         const effects = Array.isArray(transaction?.effects)
           ? transaction.effects
           : transaction?.effects
@@ -777,34 +855,35 @@ describe('InlineEditModal - openAndWait', () => {
           }
         }
       });
-      const editorView = {
+      const editorView = partialMock<EditorView>({
         state: {
-          field: jest.fn(() => undefined),
+          field: vi.fn(() => undefined),
           doc: {
-            line: jest.fn(() => ({ from: 0 })),
-            lineAt: jest.fn(() => ({ from: 0, number: 1 })),
+            line: vi.fn(() => ({ from: 0 })),
+            lineAt: vi.fn(() => ({ from: 0, number: 1 })),
           },
         },
         dispatch,
+        focus: vi.fn(),
         dom: {
-          ownerDocument: (global as any).document,
-          addEventListener: jest.fn(),
-          removeEventListener: jest.fn(),
+          ownerDocument: document,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
         },
-      } as any;
+      });
 
-      const getEditorViewSpy = jest
+      const getEditorViewSpy = vi
         .spyOn(obsidianCompat, 'getEditorView')
         .mockReturnValue(editorView);
 
       const firstRender = createDeferred();
       const secondRender = createDeferred();
-      (MarkdownRenderer.renderMarkdown as jest.Mock)
-        .mockImplementationOnce((markdown: string, container: any) => {
+      (MarkdownRenderer.renderMarkdown as Mock)
+        .mockImplementationOnce((markdown: string, container: MockEl) => {
           container.createDiv({ text: markdown });
           return firstRender.promise;
         })
-        .mockImplementationOnce((markdown: string, container: any) => {
+        .mockImplementationOnce((markdown: string, container: MockEl) => {
           container.createDiv({ text: markdown });
           return secondRender.promise;
         });
@@ -820,75 +899,81 @@ describe('InlineEditModal - openAndWait', () => {
         },
       };
 
-      const modal = new InlineEditModal(app, plugin, plugin, editor, view, editContext, 'math/note.md', owner);
+      const modal = new InlineEditModal(app, plugin, component, editor, view, editContext, 'math/note.md', owner);
       const resultPromise = modal.openAndWait();
       await Promise.resolve();
 
-      (MarkdownRenderer.renderMarkdown as jest.Mock).mockClear();
-      widgetRef.showAgentReply('Should this use $Z(f)$?');
+      (MarkdownRenderer.renderMarkdown as Mock).mockClear();
+      requireWidget(widgetRef).showAgentReply('Should this use $Z(f)$?');
       expect(MarkdownRenderer.renderMarkdown).toHaveBeenCalledWith(
         'Should this use $Z(f)$?',
         expect.anything(),
         'math/note.md',
-        plugin,
+        expect.any(Component),
       );
-      widgetRef.showAgentReply('Second clarification');
+      requireWidget(widgetRef).showAgentReply('Second clarification');
 
       secondRender.resolve();
       await secondRender.promise;
       await Promise.resolve();
       await Promise.resolve();
 
-      expect(widgetRef.agentReplyEl.children).toHaveLength(1);
-      expect(widgetRef.agentReplyEl.children[0].textContent).toBe('Second clarification');
+      expect(requireWidget(widgetRef).agentReplyEl.children).toHaveLength(1);
+      expect(requireWidget(widgetRef).agentReplyEl.children[0].textContent).toBe('Second clarification');
 
       firstRender.resolve();
       await firstRender.promise;
       await Promise.resolve();
       await Promise.resolve();
 
-      expect(widgetRef.agentReplyEl.children).toHaveLength(1);
-      expect(widgetRef.agentReplyEl.children[0].textContent).toBe('Second clarification');
+      expect(requireWidget(widgetRef).agentReplyEl.children).toHaveLength(1);
+      expect(requireWidget(widgetRef).agentReplyEl.children[0].textContent).toBe('Second clarification');
 
-      widgetRef.reject();
+      requireWidget(widgetRef).reject();
       await expect(resultPromise).resolves.toEqual({ decision: 'reject' });
       getEditorViewSpy.mockRestore();
     } finally {
-      (global as any).document = originalDocument;
+      vi.unstubAllGlobals();
     }
   });
 
   it('renders accept and reject controls in the block preview', async () => {
-    const originalDocument = (global as any).document;
-    (global as any).document = {
+    vi.stubGlobal('document', {
       body: createMockEl('body'),
       createElement: (tagName: string) => createMockEl(tagName),
-      addEventListener: jest.fn(),
-      removeEventListener: jest.fn(),
-    };
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      // The merged composer installs its accept/reject key handler on the document's
+      // defaultView, so the fake document exposes one with the window listener API.
+      defaultView: {
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      },
+    });
 
     try {
-      const app = {
+      const app = partialMock<App>({
         vault: {
-          getFiles: jest.fn().mockReturnValue([]),
-          getAllLoadedFiles: jest.fn().mockReturnValue([]),
+          getFiles: vi.fn().mockReturnValue([]),
+          getAllLoadedFiles: vi.fn().mockReturnValue([]),
         },
         workspace: {
-          getActiveViewOfType: jest.fn(),
+          getActiveViewOfType: vi.fn(),
         },
-      } as any;
-      const plugin = {
+      });
+      const plugin = partialMock<FeatureHost>({
         settings: {
           hiddenCommands: [],
           mediaFolder: '',
         },
-      } as any;
-      plugin.providerHost = plugin;
-      const editor = {} as any;
-      const view = { editor } as any;
+        getActiveEnvironmentVariables: () => ({}),
+      });
+      Object.assign(plugin, { providerHost: plugin });
+      const editor = {} as Editor;
+      const view = partialMock<MarkdownView>({ editor });
 
-      let widgetRef: any = null;
-      const dispatch = jest.fn((transaction: any) => {
+      let widgetRef = null as SessionProbe | null;
+      const dispatch = vi.fn((transaction: DispatchedTransaction) => {
         const effects = Array.isArray(transaction?.effects)
           ? transaction.effects
           : transaction?.effects
@@ -902,23 +987,24 @@ describe('InlineEditModal - openAndWait', () => {
           }
         }
       });
-      const editorView = {
+      const editorView = partialMock<EditorView>({
         state: {
-          field: jest.fn(() => undefined),
+          field: vi.fn(() => undefined),
           doc: {
-            line: jest.fn(() => ({ from: 0 })),
-            lineAt: jest.fn(() => ({ from: 0, number: 1 })),
+            line: vi.fn(() => ({ from: 0 })),
+            lineAt: vi.fn(() => ({ from: 0, number: 1 })),
           },
         },
         dispatch,
+        focus: vi.fn(),
         dom: {
-          ownerDocument: (global as any).document,
-          addEventListener: jest.fn(),
-          removeEventListener: jest.fn(),
+          ownerDocument: document,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
         },
-      } as any;
+      });
 
-      const getEditorViewSpy = jest
+      const getEditorViewSpy = vi
         .spyOn(obsidianCompat, 'getEditorView')
         .mockReturnValue(editorView);
 
@@ -933,14 +1019,14 @@ describe('InlineEditModal - openAndWait', () => {
         },
       };
 
-      const modal = new InlineEditModal(app, plugin, plugin, editor, view, editContext, 'math/note.md', owner);
+      const modal = new InlineEditModal(app, plugin, component, editor, view, editContext, 'math/note.md', owner);
       const resultPromise = modal.openAndWait();
       await Promise.resolve();
 
-      const rejectSpy = jest.spyOn(widgetRef, 'reject').mockImplementation(() => {});
-      const acceptSpy = jest.spyOn(widgetRef, 'accept').mockImplementation(() => {});
+      const rejectSpy = vi.spyOn(requireWidget(widgetRef), 'reject').mockImplementation(() => {});
+      const acceptSpy = vi.spyOn(requireWidget(widgetRef), 'accept').mockImplementation(() => {});
 
-      const previewEl = widgetRef.createDiffPreviewDOM([
+      const previewEl = requireWidget(widgetRef).createDiffPreviewDOM([
         { type: 'insert', text: 'Updated text' },
       ]);
       const actionBar = previewEl.querySelector('.claudian-inline-preview-actions');
@@ -959,11 +1045,11 @@ describe('InlineEditModal - openAndWait', () => {
 
       rejectSpy.mockRestore();
       acceptSpy.mockRestore();
-      widgetRef.reject();
+      requireWidget(widgetRef).reject();
       await expect(resultPromise).resolves.toEqual({ decision: 'reject' });
       getEditorViewSpy.mockRestore();
     } finally {
-      (global as any).document = originalDocument;
+      vi.unstubAllGlobals();
     }
   });
 
@@ -1060,43 +1146,49 @@ describe('InlineEditModal - openAndWait', () => {
       expectedKinds: ['del', 'ins'],
     },
   ])('renders markdown diff documents for $name', async ({ oldMarkdown, newMarkdown, expectedKinds, expectedDiffOps }) => {
-    const originalDocument = (global as any).document;
-    (global as any).document = {
+    vi.stubGlobal('document', {
       body: createMockEl('body'),
       createElement: (tagName: string) => createMockEl(tagName),
-      addEventListener: jest.fn(),
-      removeEventListener: jest.fn(),
-    };
+      addEventListener: vi.fn(),
+      removeEventListener: vi.fn(),
+      // The merged composer installs its accept/reject key handler on the document's
+      // defaultView, so the fake document exposes one with the window listener API.
+      defaultView: {
+        addEventListener: vi.fn(),
+        removeEventListener: vi.fn(),
+      },
+    });
 
     try {
-      const app = {
+      const app = partialMock<App>({
         vault: {
-          getFiles: jest.fn().mockReturnValue([]),
-          getAllLoadedFiles: jest.fn().mockReturnValue([]),
+          getFiles: vi.fn().mockReturnValue([]),
+          getAllLoadedFiles: vi.fn().mockReturnValue([]),
         },
         workspace: {
-          getActiveViewOfType: jest.fn(),
+          getActiveViewOfType: vi.fn(),
         },
-      } as any;
-      const plugin = {
+      });
+      const plugin = partialMock<FeatureHost>({
         settings: {
           hiddenCommands: [],
           mediaFolder: '',
         },
-      } as any;
-      plugin.providerHost = plugin;
-      const editor = {
-        getCursor: jest.fn((which: string) => which === 'from'
+        getActiveEnvironmentVariables: () => ({}),
+      });
+      Object.assign(plugin, { providerHost: plugin });
+      const editor = partialMock<Editor>({
+        getCursor: vi.fn((which: string) => which === 'from'
           ? { line: 0, ch: 0 }
           : { line: 0, ch: 3 }),
-        getSelection: jest.fn().mockReturnValue(oldMarkdown),
-      } as any;
-      const view = { editor } as any;
+        getSelection: vi.fn().mockReturnValue(oldMarkdown),
+      });
+      const view = partialMock<MarkdownView>({ editor });
 
-      let widgetRef: any = null;
+      let widgetRef = null as SessionProbe | null;
       let diffOps: Array<{ type: string; text: string }> | undefined;
       let hasPreviewText = false;
-      const dispatch = jest.fn((transaction: any) => {
+      const dispatch = vi.fn((transaction: DispatchedTransaction) => {
         const effects = Array.isArray(transaction?.effects)
           ? transaction.effects
           : transaction?.effects
@@ -1117,23 +1209,24 @@ describe('InlineEditModal - openAndWait', () => {
           }
         }
       });
-      const editorView = {
+      const editorView = partialMock<EditorView>({
         state: {
-          field: jest.fn(() => undefined),
+          field: vi.fn(() => undefined),
           doc: {
-            line: jest.fn(() => ({ from: 0 })),
-            lineAt: jest.fn(() => ({ from: 0, number: 1 })),
+            line: vi.fn(() => ({ from: 0 })),
+            lineAt: vi.fn(() => ({ from: 0, number: 1 })),
           },
         },
         dispatch,
+        focus: vi.fn(),
         dom: {
-          ownerDocument: (global as any).document,
-          addEventListener: jest.fn(),
-          removeEventListener: jest.fn(),
+          ownerDocument: document,
+          addEventListener: vi.fn(),
+          removeEventListener: vi.fn(),
         },
-      } as any;
+      });
 
-      const getEditorViewSpy = jest
+      const getEditorViewSpy = vi
         .spyOn(obsidianCompat, 'getEditorView')
         .mockReturnValue(editorView);
 
@@ -1142,28 +1235,28 @@ describe('InlineEditModal - openAndWait', () => {
         selectedText: oldMarkdown,
       };
 
-      const modal = new InlineEditModal(app, plugin, plugin, editor, view, editContext, 'math/note.md', owner);
+      vi
+        .spyOn(ProviderRegistry, 'createInlineEditService')
+        .mockReturnValue(partialMock<InlineEditService>({
+          send: vi.fn().mockResolvedValue({ success: true, editedText: newMarkdown }),
+          end: vi.fn(),
+          isConversing: false,
+        }));
+
+      const modal = new InlineEditModal(app, plugin, component, editor, view, editContext, 'math/note.md', owner);
       const resultPromise = modal.openAndWait();
       await Promise.resolve();
-      widgetRef.inlineEditService = {
-        editText: jest.fn().mockResolvedValue({
-          success: true,
-          editedText: newMarkdown,
-        }),
-        continueConversation: jest.fn(),
-        cancel: jest.fn(),
-        resetConversation: jest.fn(),
-      };
 
-      widgetRef.inputEl.value = 'Improve the statement';
-      await widgetRef.generate();
+      requireWidget(widgetRef).inputEl.value = 'Improve the statement';
+      await requireWidget(widgetRef).generate();
 
       expect(diffOps).toEqual(expectedDiffOps);
       expect(hasPreviewText).toBe(false);
 
-      (MarkdownRenderer.renderMarkdown as jest.Mock).mockClear();
-      const previewEl = widgetRef.createDiffPreviewDOM(diffOps);
-      for (let i = 0; i < 5 && (MarkdownRenderer.renderMarkdown as jest.Mock).mock.calls.length < expectedKinds.length; i++) {
+      (MarkdownRenderer.renderMarkdown as Mock).mockClear();
+      if (!diffOps) throw new Error('Expected diff ops to have been dispatched');
+      const previewEl = requireWidget(widgetRef).createDiffPreviewDOM(diffOps);
+      for (let i = 0; i < 5 && (MarkdownRenderer.renderMarkdown as Mock).mock.calls.length < expectedKinds.length; i++) {
         await Promise.resolve();
       }
 
@@ -1176,16 +1269,16 @@ describe('InlineEditModal - openAndWait', () => {
           kind === 'del' ? oldMarkdown : newMarkdown,
           expect.anything(),
           'math/note.md',
-          plugin
+          expect.any(Component)
         );
         expect(diffBlocks[index].hasClass(`claudian-diff-${kind}`)).toBe(true);
       });
 
-      widgetRef.reject();
+      requireWidget(widgetRef).reject();
       await expect(resultPromise).resolves.toEqual({ decision: 'reject' });
       getEditorViewSpy.mockRestore();
     } finally {
-      (global as any).document = originalDocument;
+      vi.unstubAllGlobals();
     }
   });
 });

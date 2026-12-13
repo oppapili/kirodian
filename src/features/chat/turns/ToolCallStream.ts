@@ -11,9 +11,8 @@ import { extractToolResultContent } from '@/core/tools/toolResultContent';
 import { applyToolResultPresentation } from '@/core/tools/toolResultDetails';
 import type { ChatMessage, StreamChunk, ToolCallInfo } from '@/core/types';
 import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
-import { updateToolCallResult } from '@/features/chat/rendering/tools/ToolCallRenderer';
+import { refreshToolCallHeader, updateToolCallResult } from '@/features/chat/rendering/tools/ToolCallRenderer';
 import { isSilentWriteStdinTool, renderToolCard } from '@/features/chat/rendering/tools/toolCardDispatch';
-import { getToolName, getToolSummary } from '@/features/chat/rendering/tools/toolPresentation';
 import { finalizeWriteEditBlock, updateWriteEditWithDiff } from '@/features/chat/rendering/tools/WriteEditRenderer';
 import type { ChatState } from '@/features/chat/state/ChatState';
 import type { ThinkingIndicator } from '@/features/chat/turns/ThinkingIndicator';
@@ -98,7 +97,7 @@ export interface ToolCallStreamDeps {
   plugin: Pick<ChatFeatureHost, 'app' | 'settings'>;
   state: ChatState;
   indicator: Pick<ThinkingIndicator, 'show'>;
-  getMessagesEl: () => HTMLElement;
+  getMessagesEl: () => HTMLElement | null;
   scrollToBottom: () => void;
   onQuestionToolChanged?: (tool: ToolCallInfo) => void;
 }
@@ -134,12 +133,9 @@ export class ToolCallStream {
         // A pending tool already renders from the updated tool call; a rendered one refreshes its header.
         const toolEl = rendererRebuilt ? null : state.toolCallElements.get(chunk.id);
         if (toolEl) {
-          const nameEl = toolEl.querySelector('.claudian-tool-name')
-            ?? toolEl.querySelector('.claudian-write-edit-name');
-          nameEl?.setText(getToolName(existing.name, existing.input));
-          const summaryEl = toolEl.querySelector('.claudian-tool-summary')
-            ?? toolEl.querySelector('.claudian-write-edit-summary');
-          summaryEl?.setText(getToolSummary(existing.name, existing.input));
+          const writeEditState = state.writeEditStates.get(chunk.id);
+          if (writeEditState) writeEditState.refreshHeader();
+          else refreshToolCallHeader(toolEl);
         }
       }
       this.deps.onQuestionToolChanged?.(existing);
@@ -189,15 +185,12 @@ export class ToolCallStream {
         this.deps.onQuestionToolChanged?.(existing);
       }
 
+      if (succeeded && isWriteEditTool(existing.name)) {
+        existing.diffData = resolveToolDiffData(chunk.resultDetails?.diff, existing) ?? existing.diffData;
+      }
       const writeEditState = state.writeEditStates.get(chunk.id);
       if (writeEditState && isWriteEditTool(existing.name)) {
-        if (succeeded) {
-          const diffData = resolveToolDiffData(chunk.resultDetails?.diff, existing);
-          if (diffData) {
-            existing.diffData = diffData;
-            updateWriteEditWithDiff(writeEditState, diffData);
-          }
-        }
+        if (succeeded && existing.diffData) updateWriteEditWithDiff(writeEditState, existing.diffData);
         finalizeWriteEditBlock(writeEditState, !succeeded);
       } else {
         this.#cancelOutputRender(chunk.id);
@@ -320,13 +313,13 @@ export class ToolCallStream {
   }
 
   #scheduleOutputRender(toolId: string, toolCall: ToolCallInfo): void {
-    if (this.#outputFrames.has(toolId)) return;
+    if (this.#outputFrames.has(toolId) || !this.deps.getMessagesEl()) return;
 
     const frame = scheduleAnimationFrame(() => {
       this.#outputFrames.delete(toolId);
       updateToolCallResult(this.deps.state.toolCallElements.get(toolId), toolCall);
       this.deps.scrollToBottom();
-    }, this.deps.getMessagesEl().ownerDocument.defaultView ?? null);
+    }, this.deps.getMessagesEl()?.ownerDocument.defaultView ?? null);
     this.#outputFrames.set(toolId, frame);
   }
 

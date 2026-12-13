@@ -11,6 +11,7 @@ import type {
   ToolCallInfo,
   ToolResultDetails,
 } from '../../../core/types';
+import { readFileRevision } from '../../../utils/fileRevision';
 import { extractACPDiffResultDetails } from '../../acp/ACPToolResultNormalization';
 import {
   type KiroRawToolNameResolution,
@@ -390,6 +391,18 @@ export async function loadKiroPromptIndexAfterAssistant(
   return resolveKiroPromptIndexAfterAssistant(file.content, sessionId, resumeAt);
 }
 
+/**
+ * Cheap change token for the file hydration reads (v2 `<sessionId>.jsonl`, else v1 `updates.jsonl`);
+ * null when it cannot be observed.
+ */
+export async function readKiroHistoryRevision(
+  sessionDirectory: string,
+  sessionId: string,
+): Promise<string | null> {
+  return await readFileRevision(path.join(sessionDirectory, `${sessionId}.jsonl`))
+    ?? await readFileRevision(path.join(sessionDirectory, 'updates.jsonl'));
+}
+
 function createPendingTurn(
   turnIndex: number,
   timestamp: number,
@@ -424,9 +437,11 @@ function reconcileToolUpdate(turn: PendingTurn, update: Record<string, unknown>)
     title: readString(update.title),
   });
   const rawName = rawNameResolution.rawName;
-  const rawInput = update.rawInput !== undefined ? update.rawInput : current?.rawInput;
+  // ACP v1 treats null raw fields like omitted updates; an initial null remains native payload.
+  const rawInput = update.rawInput !== undefined && (update.rawInput !== null || !current)
+    ? update.rawInput : current?.rawInput;
   const renderedContent = renderToolContent(update.content);
-  const rawOutput = update.rawOutput !== undefined
+  const rawOutput = update.rawOutput !== undefined && (update.rawOutput !== null || !current)
     ? update.rawOutput
     : current?.rawOutput;
   const normalized = normalizeKiroToolCall({

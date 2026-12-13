@@ -1,9 +1,10 @@
 import { Notice } from 'obsidian';
 
-import { getRuntimeEnvironmentVariables } from '@/core/providers/providerEnvironment';
+import { createProviderHistoryPathContext } from '@/core/providers/historyPathContext';
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 import type { ForkContext } from '@/features/chat/conversation/forkSourceTypes';
+import type { ChatSessionRuntime } from '@/features/chat/sessions/ChatSessionRuntime';
 import type { TabId } from '@/features/chat/tabs/ChatTab';
 import { chooseForkTarget } from '@/features/chat/tabs/forking/ForkTargetModal';
 import type { AssembledTabRuntime, TabMembershipView } from '@/features/chat/tabs/types';
@@ -15,14 +16,26 @@ export interface ForkTargetHost {
   readonly plugin: ChatFeatureHost;
   readonly membership: TabMembershipView;
   createTab(conversationId: string): Promise<AssembledTabRuntime | null>;
+  /**
+   * Shows the session in the wide viewer slot while `isValid` holds through its hydration;
+   * resolves to the tab showing it, if any.
+   */
+  showInViewer(
+    conversationId: string,
+    sourceTab: AssembledTabRuntime,
+    isValid: () => boolean,
+  ): Promise<AssembledTabRuntime | null>;
   discardTab(tabId: TabId): Promise<boolean>;
-  shouldForkToNewTab(): boolean;
+  /** `viewer` when the layout shows forks in its viewer slot, skipping the target prompt. */
+  forkTarget(): 'ask' | 'viewer';
+  rebind(tab: AssembledTabRuntime, conversationId: string, isCurrent: () => boolean): Promise<AssembledTabRuntime | null>;
 }
 
 type ForkSourceLease = {
-  readonly latestMessageId?: string | null;
   readonly conversationId: string | null;
-  readonly tab: AssembledTabRuntime;
+  readonly session: ChatSessionRuntime;
+  readonly identityRevision: number;
+  readonly requestTab: AssembledTabRuntime;
 };
 
 function captureForkSourceLease(
@@ -31,18 +44,20 @@ function captureForkSourceLease(
 ): ForkSourceLease {
   return {
     conversationId: context.sourceConversationId,
-    latestMessageId: context.forkMode === 'full-session' ? context.messages.at(-1)?.id ?? null : undefined,
-    tab: sourceTab,
+    session: sourceTab.session.runtime,
+    identityRevision: sourceTab.session.runtime.identityRevision,
+    requestTab: sourceTab,
   };
 }
 
-function isForkSourceCurrent(host: ForkTargetHost, sourceLease: ForkSourceLease): boolean {
-  return host.membership.isTabAlive(sourceLease.tab)
-    && sourceLease.tab.conversationId === sourceLease.conversationId
-    && (sourceLease.latestMessageId === undefined || (
-      !sourceLease.tab.state.isStreaming
-      && sourceLease.tab.state.messages.at(-1)?.id === sourceLease.latestMessageId
-    ));
+function isForkSourceCurrent(source: ForkSourceLease): boolean {
+  return !source.session.isDisposed
+    && source.session.identityRevision === source.identityRevision
+    && source.session.conversationId === source.conversationId;
+}
+
+function isForkRequestCurrent(host: ForkTargetHost, source: ForkSourceLease): boolean {
+  return isForkSourceCurrent(source) && host.membership.isTabAlive(source.requestTab);
 }
 
 async function deleteForkConversation(host: ForkTargetHost, conversationId: string): Promise<void> {
@@ -56,22 +71,21 @@ export async function openForkTarget(
   context: ForkContext,
 ): Promise<void> {
   const sourceLease = captureForkSourceLease(context, sourceTab);
-  if (!isForkSourceCurrent(host, sourceLease)) return;
+  if (!isForkRequestCurrent(host, sourceLease)) return;
 
-  const shouldForkToNewTab = host.shouldForkToNewTab();
-  const target = shouldForkToNewTab
-    ? 'new-tab'
-    : await chooseForkTarget(host.plugin.app);
-  if (!target || !isForkSourceCurrent(host, sourceLease)) return;
+  if (host.forkTarget() === 'viewer') {
+    await forkToViewer(host, context, sourceLease);
+    return;
+  }
+  const target = await chooseForkTarget(host.plugin.app);
+  if (!target || !isForkRequestCurrent(host, sourceLease)) return;
 
   if (target === 'new-tab') {
-    const tab = await forkToNewTab(host, context, sourceTab);
+    const tab = await forkToNewTab(host, context, sourceLease);
     if (!tab) return;
-    if (!shouldForkToNewTab) {
-      new Notice(t('chat.fork.notice'));
-    }
+    new Notice(t('chat.fork.notice'));
   } else {
-    const success = await forkInCurrentTab(host, context, sourceTab);
+    const success = await forkInCurrentTab(host, context, sourceLease);
     if (!success) {
       new Notice(t('chat.fork.failed', { error: t('chat.fork.errorNoActiveTab') }));
       return;
@@ -80,16 +94,36 @@ export async function openForkTarget(
   }
 }
 
+/** Shows the fork in the viewer slot; showing it may replace the source preview, which is intended. */
+async function forkToViewer(
+  host: ForkTargetHost,
+  context: ForkContext,
+  sourceLease: ForkSourceLease,
+): Promise<void> {
+  const conversationId = await createForkConversation(host, context, sourceLease);
+  if (!conversationId) return;
+  if (!isForkRequestCurrent(host, sourceLease)) {
+    await deleteForkConversation(host, conversationId);
+    return;
+  }
+  let shown: AssembledTabRuntime | null = null;
+  try {
+    // The source session must stay current until the fork is shown; the source tab itself may
+    // be the preview the fork replaces, so its liveness is not part of that check.
+    shown = await host.showInViewer(conversationId, sourceLease.requestTab, () => isForkSourceCurrent(sourceLease));
+  } finally {
+    if (!shown) await deleteForkConversation(host, conversationId);
+  }
+}
+
 async function forkToNewTab(
   host: ForkTargetHost,
   context: ForkContext,
-  sourceTab: AssembledTabRuntime,
+  sourceLease: ForkSourceLease,
 ): Promise<AssembledTabRuntime | null> {
-  const sourceLease = captureForkSourceLease(context, sourceTab);
-  if (!isForkSourceCurrent(host, sourceLease)) return null;
   const conversationId = await createForkConversation(host, context, sourceLease);
   if (!conversationId) return null;
-  if (!isForkSourceCurrent(host, sourceLease)) {
+  if (!isForkRequestCurrent(host, sourceLease)) {
     await deleteForkConversation(host, conversationId);
     return null;
   }
@@ -100,10 +134,10 @@ async function forkToNewTab(
       await deleteForkConversation(host, conversationId);
       return null;
     }
-    if (!isForkSourceCurrent(host, sourceLease)) {
+    if (!isForkRequestCurrent(host, sourceLease)) {
       if (
         host.membership.getTab(tab.id) === tab
-        && tab.session.userOwnershipRevision !== 0
+        && tab.session.isUserClaimed
       ) {
         return tab;
       }
@@ -126,32 +160,26 @@ async function forkToNewTab(
 async function forkInCurrentTab(
   host: ForkTargetHost,
   context: ForkContext,
-  sourceTab: AssembledTabRuntime,
+  sourceLease: ForkSourceLease,
 ): Promise<boolean> {
-  const sourceLease = captureForkSourceLease(context, sourceTab);
-  if (!isForkSourceCurrent(host, sourceLease)) return false;
   const conversationId = await createForkConversation(host, context, sourceLease);
   if (!conversationId) return false;
-  if (!isForkSourceCurrent(host, sourceLease)) {
+  if (!isForkRequestCurrent(host, sourceLease)) {
     await deleteForkConversation(host, conversationId);
     return false;
   }
   try {
-    await sourceTab.controllers.conversationController.switchTo(conversationId);
+    const target = await host.rebind(sourceLease.requestTab, conversationId, () => isForkRequestCurrent(host, sourceLease));
+    if (target?.conversationId === conversationId && host.membership.isTabStateMutable(target)) return true;
   } catch (error) {
     await deleteForkConversation(host, conversationId);
     throw error;
   }
-  if (
-    !host.membership.isTabStateMutable(sourceTab)
-    || sourceTab.conversationId !== conversationId
-  ) {
-    await deleteForkConversation(host, conversationId);
-    return false;
-  }
-  return true;
+  await deleteForkConversation(host, conversationId);
+  return false;
 }
 
+/** Creates the fork conversation; callers revalidate the lease once it resolves. */
 async function createForkConversation(
   host: ForkTargetHost,
   context: ForkContext,
@@ -162,9 +190,11 @@ async function createForkConversation(
     providerId: context.providerId,
     ...(context.sourceSelectedModel ? { selectedModel: context.sourceSelectedModel } : {}),
     ...(context.linkedContentPath ? { linkedContentPath: context.linkedContentPath } : {}),
+    // Creation keeps it only while the project is live.
+    ...(context.projectId ? { projectId: context.projectId } : {}),
   });
 
-  if (!isForkSourceCurrent(host, sourceLease)) {
+  if (!isForkRequestCurrent(host, sourceLease)) {
     await deleteForkConversation(host, conversation.id);
     return null;
   }
@@ -182,17 +212,9 @@ async function createForkConversation(
         context.resumeAt,
         context.sourceProviderState,
         vaultPath,
-        {
-          environment: {
-            ...process.env,
-            ...getRuntimeEnvironmentVariables(plugin.settings, conversation.providerId),
-          },
-          hostPlatform: process.platform,
-          settings: plugin.settings,
-          vaultPath,
-        },
+        createProviderHistoryPathContext(plugin.settings, conversation.providerId, vaultPath),
       );
-    if (!isForkSourceCurrent(host, sourceLease)) {
+    if (!isForkRequestCurrent(host, sourceLease)) {
       await deleteForkConversation(host, conversation.id);
       return null;
     }
@@ -201,10 +223,6 @@ async function createForkConversation(
       providerState: forkProviderState,
       ...(title && { title }),
     });
-    if (!isForkSourceCurrent(host, sourceLease)) {
-      await deleteForkConversation(host, conversation.id);
-      return null;
-    }
   } catch (error) {
     await deleteForkConversation(host, conversation.id);
     throw error;

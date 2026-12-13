@@ -1,5 +1,5 @@
 import type { App, WorkspaceLeaf } from 'obsidian';
-import { MarkdownView } from 'obsidian';
+import { FileView, MarkdownView, TextFileView } from 'obsidian';
 
 import type { EditorSelectionContext } from '@/core/prompt/editorContext';
 import type { ComposerContextTray } from '@/features/chat/composer/ComposerContextTray';
@@ -9,6 +9,9 @@ import { getEditorView } from '@/utils/obsidianCompat';
 
 const INPUT_HANDOFF_GRACE_MS = 1500;
 const HIGHLIGHT_KEY = 'claudian-selection';
+// Gates the ::highlight() rule while the highlight is registered: an ungated rule makes Chromium
+// resolve a highlight style for every element on every restyle, even with no highlight registered.
+const HIGHLIGHT_ACTIVE_CLASS = 'claudian-selection-highlight-active';
 
 type CustomHighlightRegistry = {
   delete: (name: string) => boolean;
@@ -27,6 +30,7 @@ export class SelectionController {
   private storedSelection: StoredSelection | null = null;
   private inputHandoffGraceUntil: number | null = null;
   private started = false;
+  private highlightGateEl: HTMLElement | null = null;
   private readonly focusScopePointerDownHandler = () => {
     if (!this.storedSelection) return;
     this.inputHandoffGraceUntil = Date.now() + INPUT_HANDOFF_GRACE_MS;
@@ -90,22 +94,28 @@ export class SelectionController {
   poll(): void {
     const view = this.app.workspace.getActiveViewOfType(MarkdownView);
     if (!view) {
+      // Other file views (source viewers, PDFs, plugin views) expose their text through the DOM.
+      const fileView = this.app.workspace.getActiveViewOfType(FileView);
+      if (fileView) {
+        this.#pollDOMSelection(fileView);
+        return;
+      }
       // Keep the captured selection only while focus is transitioning into
       // the chat UI; any other leaf switch should drop stale prompt context.
-      this.#clearWhenMarkdownContextIsUnavailable();
+      this.#clearWhenFileContextIsUnavailable();
       return;
     }
 
     // Reading/preview mode has no usable CM6 selection — use DOM selection instead
     if (view.getMode() === 'preview') {
-      this.#pollReadingMode(view);
+      this.#pollDOMSelection(view);
       return;
     }
 
     const editor = view.editor;
     const editorView = getEditorView(editor);
     if (!editorView) {
-      this.#clearWhenMarkdownContextIsUnavailable();
+      this.#clearWhenFileContextIsUnavailable();
       return;
     }
 
@@ -146,10 +156,10 @@ export class SelectionController {
     }
   }
 
-  #pollReadingMode(view: MarkdownView): void {
+  #pollDOMSelection(view: FileView): void {
     const containerEl = view.containerEl;
     if (!containerEl) {
-      this.#clearWhenMarkdownContextIsUnavailable();
+      this.#clearWhenFileContextIsUnavailable();
       return;
     }
 
@@ -181,13 +191,42 @@ export class SelectionController {
 
       if (!unchanged) {
         this.#clearHighlight();
-        this.storedSelection = { notePath, selectedText, lineCount, domRanges };
+        const startLine = this.#findSourceLine(view, selection);
+        this.storedSelection = {
+          notePath,
+          selectedText,
+          lineCount,
+          domRanges,
+          ...(startLine !== undefined && { startLine }),
+        };
         this.updateIndicator();
         this.onUserSelectionChanged?.();
       }
     } else {
       this.#handleDeselection();
     }
+  }
+
+  /** Maps a selection to its 1-indexed source line only where the view renders its source verbatim. */
+  #findSourceLine(view: FileView, selection: Selection | null): number | undefined {
+    if (!(view instanceof TextFileView) || selection?.rangeCount !== 1) return undefined;
+
+    const source = view.getViewData();
+    const range = selection.getRangeAt(0);
+    let node: Node | null = range.commonAncestorContainer;
+    while (node && view.containerEl.contains(node)) {
+      const text = node.textContent ?? '';
+      // Ancestors only gain text, so none further up can match.
+      if (text.length > source.length) return undefined;
+      if (text === source) {
+        const prefix = view.containerEl.ownerDocument.createRange();
+        prefix.selectNodeContents(node);
+        prefix.setEnd(range.startContainer, range.startOffset);
+        return source.slice(0, prefix.toString().length).split(/\r?\n/).length;
+      }
+      node = node.parentNode;
+    }
+    return undefined;
   }
 
   private get cssHighlights(): CustomHighlightRegistry | null {
@@ -305,7 +344,7 @@ export class SelectionController {
     return this.#selectionMatchesRanges(this.#getDocumentSelection(this.#getFocusScopeOwnerDocument()), ranges);
   }
 
-  #clearWhenMarkdownContextIsUnavailable(): void {
+  #clearWhenFileContextIsUnavailable(): void {
     if (!this.storedSelection) return;
     if (this.#isFocusWithinChatSidebar()) {
       this.inputHandoffGraceUntil = null;
@@ -364,23 +403,33 @@ export class SelectionController {
     if (sel.domRanges?.length) {
       if (this.#isNativePreviewSelectionVisible(sel.domRanges)) {
         // Native is showing — clear any stale mock
-        this.cssHighlights?.delete(HIGHLIGHT_KEY);
+        this.#deletePreviewHighlight();
         return;
       }
       // Native selection not visible (e.g., input has focus) — show mock
       const validRanges = sel.domRanges.filter(r => r.startContainer.isConnected);
       const HighlightCtor = this.highlightConstructor;
-      if (validRanges.length && HighlightCtor) {
-        this.cssHighlights?.set(HIGHLIGHT_KEY, new HighlightCtor(...validRanges));
+      const highlights = this.cssHighlights;
+      if (validRanges.length && HighlightCtor && highlights) {
+        highlights.set(HIGHLIGHT_KEY, new HighlightCtor(...validRanges));
+        this.highlightGateEl?.removeClass(HIGHLIGHT_ACTIVE_CLASS);
+        this.highlightGateEl = validRanges[0].startContainer.ownerDocument?.body ?? null;
+        this.highlightGateEl?.addClass(HIGHLIGHT_ACTIVE_CLASS);
       }
     }
+  }
+
+  #deletePreviewHighlight(): void {
+    this.cssHighlights?.delete(HIGHLIGHT_KEY);
+    this.highlightGateEl?.removeClass(HIGHLIGHT_ACTIVE_CLASS);
+    this.highlightGateEl = null;
   }
 
   #clearHighlight(): void {
     if (this.storedSelection?.editorView) {
       hideSelectionHighlight(this.storedSelection.editorView);
     }
-    this.cssHighlights?.delete(HIGHLIGHT_KEY);
+    this.#deletePreviewHighlight();
   }
 
   // ============================================

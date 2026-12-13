@@ -1,5 +1,6 @@
 {
   "common": {
+    "inputSuggestions": "Подсказки ввода",
     "save": "Сохранить",
     "cancel": "Отмена",
     "delete": "Удалить",
@@ -8,11 +9,17 @@
     "clearAll": "Очистить всё",
     "error": "Ошибка",
     "confirm": "Подтвердить",
-    "refresh": "Обновить"
+    "refresh": "Обновить",
+    "retry": "Повторить",
+    "none": "Нет"
   },
   "chat": {
+    "errorDetails": {
+      "summary": "Сведения об ошибке"
+    },
     "promptSuggestionHint": "Tab для принятия",
     "selectAvailableModel": "Перед отправкой выберите доступную модель.",
+    "reloadingHistory": "Этот чат изменился вне Kirodian и перезагружается. Отправьте снова, когда загрузка завершится.",
     "selectAvailableTitleModel": "Выберите доступную модель для заголовков в настройках Kirodian.",
     "rewind": {
       "confirmMessage": "Откатить до этой точки? Изменения файлов после этого сообщения могут быть перезаписаны или удалены. Это действие нельзя отменить.",
@@ -51,9 +58,14 @@
     "quote": {
       "buttonLabel": "Цитировать"
     },
+    "codeBlock": {
+      "copyAriaLabel": "Копировать код {language}",
+      "copied": "Скопировано!"
+    },
     "sideChat": {
       "title": "Побочный чат",
       "collapse": "Свернуть",
+      "fullHeight": "Во всю высоту",
       "discard": "Отменить",
       "statusPreparing": "Подготовка",
       "statusQueued": "В очереди: {count}",
@@ -75,7 +87,7 @@
       "busySide": "Побочный чат ещё отвечает. Дождитесь завершения."
     },
     "zen": {
-      "regionLabel": "Чат Claudian",
+      "regionLabel": "Чат Kirodian",
       "showHistory": "Показать разговор",
       "move": "Переместить панель чата",
       "working": "Выполняется…",
@@ -89,15 +101,330 @@
       "toolCompleted": "{tool} · готово",
       "toolFailed": "{tool} · ошибка",
       "toolBlocked": "{tool} · заблокировано"
+    },
+    "composer": {
+      "placeholder": "Запросите изменения, укажите файлы через @, выполните /команды",
+      "message": "Сообщение",
+      "dropImage": "Перетащите изображение сюда",
+      "moreContext": "Показать ещё элементов контекста: {count}",
+      "showLess": "Показать меньше",
+      "moreItems": "Ещё {count}"
+    },
+    "worked": "Работа выполнена",
+    "taskNotification": "Уведомление о задаче",
+    "copyMessage": "Копировать сообщение",
+    "showEarlierMessages": "Показать предыдущие сообщения",
+    "renderFailed": "Не удалось отобразить содержимое сообщения.",
+    "interruptedHint": "· Что Kirodian следует сделать вместо этого?",
+    "sessions": {
+      "empty": "Нет разговоров",
+      "noMatch": "Нет подходящих сессий",
+      "resume": "Продолжить разговор",
+      "loading": "Загрузка разговора…",
+      "current": "Текущая сессия",
+      "loadFailed": "Не удалось загрузить разговор"
+    },
+    "linkedContent": {
+      "label": "Связанное содержимое:",
+      "choices": "Варианты связанного содержимого",
+      "noMatch": "Нет подходящих файлов или папок",
+      "missing": "Содержимое отсутствует",
+      "path": "Связанное содержимое: {path}",
+      "missingPath": "Связанное содержимое: {path}. Содержимое отсутствует",
+      "noContent": "Нет связанного содержимого",
+      "missingNotice": "Связанное содержимое отсутствует: {path}",
+      "openFailed": "Не удалось открыть связанное содержимое: {error}"
+    },
+    "questions": {
+      "title": "Вопрос",
+      "submit": "Отправить",
+      "review": "Проверьте ответы",
+      "ready": "Готовы отправить ответы?",
+      "sending": "Отправка…",
+      "submitAnswers": "Отправить ответы",
+      "notAnswered": "Нет ответа",
+      "customAnswer": "Введите свой ответ…",
+      "secret": "Введите секретное значение…",
+      "editAnswer": "Изменить ответ на {question}",
+      "waiting": "Ожидание ответа…",
+      "noOptions": "Варианты не записаны",
+      "sendFailed": "Не удалось отправить ответ. Повторите попытку.",
+      "answerBelow": "Ответьте в панели вопросов ниже.",
+      "expired": "Вопрос устарел.",
+      "notSent": "Ответ не отправлен. Повторите попытку.",
+      "unsupportedReply": "Этот вопрос не может принять такой ответ.",
+      "uncertainDelivery": "Доставку ответа не удалось подтвердить. Он не поставлен в очередь повторно, чтобы избежать двойной отправки.",
+      "differentConversation": "Этот вопрос относится к другому разговору.",
+      "sideUnavailable": "Этот дополнительный чат больше недоступен."
+    },
+    "tools": {
+      "calls": "Вызовы инструментов",
+      "output": "Вывод",
+      "noResult": "Нет результата",
+      "noMatches": "Совпадений не найдено",
+      "tasksUpdated": "Задачи обновлены",
+      "noChanges": "Нет изменений",
+      "moreLines": "…ещё строк: {count}",
+      "moreCharacters": "…ещё символов: {count}",
+      "running": "Выполняется…",
+      "noOutput": "Нет вывода",
+      "status": {
+        "running": "Статус: выполняется",
+        "completed": "Статус: завершено",
+        "error": "Статус: ошибка",
+        "cancelled": "Статус: отменено",
+        "blocked": "Статус: заблокировано"
+      },
+      "inProgress": "Статус: в процессе",
+      "writing": "Запись…",
+      "done": "ГОТОВО",
+      "errorResult": "ОШИБКА",
+      "tasks": "Задачи",
+      "taskProgress": "Задачи {completed}/{total}",
+      "taskProgressLabel": "Задачи ({completed}/{total})",
+      "changes": "Изменения: +{added} -{removed}",
+      "fileDeleted": "Файл удалён",
+      "noTextDiff": "Текстовые изменения недоступны",
+      "patch": "патч",
+      "files": "Файлов: {count}",
+      "file": "файл",
+      "enteringPlan": "Переход в режим планирования",
+      "planComplete": "План готов",
+      "messageAgent": "Отправить сообщение агенту",
+      "listDestinations": "Список адресатов",
+      "messageSession": "Отправить сообщение сеансу",
+      "stopSession": "Остановить сеанс",
+      "readSession": "Прочитать сеанс",
+      "continueAgent": "Продолжить работу агента",
+      "listAgents": "Список агентов",
+      "interruptAgent": "Прервать агента",
+      "allAgents": "Все агенты",
+      "commandPlaceholder": "команда",
+      "filesPlaceholder": "файлы",
+      "patternPlaceholder": "шаблон",
+      "toolsPlaceholder": "инструменты",
+      "agentCount": "{count} агент",
+      "agentCountPlural": "Агенты: {count}"
+    },
+    "citations": {
+      "memoryUsed": "Использованная память",
+      "source": "{count} источник",
+      "sources": "Источников: {count}"
+    },
+    "web": {
+      "findInPage": "Найти на странице",
+      "openPage": "Открыть страницу",
+      "urlUnavailable": "URL недоступен",
+      "clickLink": "Нажать ссылку {id}",
+      "pattern": "Шаблон: {pattern}",
+      "query": "Запрос: {query}",
+      "altQuery": "Другой запрос: {query}",
+      "search": "Поиск в интернете",
+      "moreQueries": "…ещё запросов: {count}",
+      "clickInPage": "Нажать ссылку {id} на {url}",
+      "open": "Открыть {url}",
+      "find": "Найти «{pattern}»",
+      "inPage": "{action} на {url}",
+      "operations": "Веб-операций: {count}",
+      "searchTerm": "поиск"
+    },
+    "permissionMode": {
+      "label": "Режим разрешений",
+      "current": "Режим разрешений: {mode}",
+      "changeFailed": "Не удалось изменить режим разрешений",
+      "claude": {},
+      "codex": {}
+    },
+    "thinking": {
+      "active": "Размышление: {seconds}с…",
+      "completed": "Размышлял {seconds}с",
+      "label": "Размышления"
+    },
+    "suggestions": {
+      "loading": "Загрузка…",
+      "noMatches": "Нет совпадений",
+      "loadFailed": "Не удалось загрузить подсказки",
+      "retryHint": "Введите снова для повторной попытки",
+      "providerLoading": "Загрузка команд провайдера…",
+      "providerRetry": "Повторить поиск команд провайдера"
+    },
+    "approval": {
+      "title": "Требуется разрешение",
+      "question": "Разрешить это действие?",
+      "deny": "Отклонить",
+      "allowOnce": "Разрешить один раз",
+      "alwaysAllow": "Всегда разрешать",
+      "mcpRequest": "Запрос MCP",
+      "mcpServer": "Сервер MCP: {server}",
+      "decline": "Отклонить",
+      "allow": "Разрешить",
+      "cancelRequest": "Отменить этот запрос.",
+      "declineRequest": "Отклонить этот запрос.",
+      "acceptRequest": "Принять этот запрос.",
+      "fileChange": "Изменение файла",
+      "fileChangeReason": "Изменение файла: {reason}",
+      "permissionRequest": "Запрос разрешения",
+      "permissionReason": "Запрос разрешения: {reason}",
+      "networkAccess": "Разрешить доступ по {protocol} к {host}",
+      "execute": "Выполнить: {command}",
+      "executeCommand": "Выполнить команду",
+      "allowSimilar": "Разрешить похожие команды",
+      "execPolicy": "Одобрить и сохранить изменение политики выполнения.",
+      "host": "узел",
+      "allowHost": "Разрешить {host} для этой сессии",
+      "denyHost": "Запретить {host} для этой сессии",
+      "allowRule": "Применить разрешающее правило для {host}.",
+      "denyRule": "Применить запрещающее правило для {host}.",
+      "details": "Подробности разрешения для {tool}",
+      "unexpectedSelection": "Неожиданный выбор разрешения: «{value}»",
+      "runCommand": "Выполнить команду: {pattern}",
+      "readFile": "Прочитать файл: {pattern}",
+      "writeFile": "Записать в файл: {pattern}",
+      "editFile": "Изменить файл: {pattern}",
+      "searchFiles": "Найти файлы по шаблону: {pattern}",
+      "searchContent": "Найти содержимое по шаблону: {pattern}",
+      "unknownPattern": "(неизвестно)"
+    },
+    "disclosure": {
+      "expand": "{label} - нажмите, чтобы развернуть",
+      "collapse": "{label} - нажмите, чтобы свернуть"
+    },
+    "removeItem": "Удалить {item}",
+    "agent": "Агент: {agent}",
+    "images": {
+      "unsupportedProvider": "Этот провайдер не поддерживает вложения изображений.",
+      "tooLarge": "Изображение превышает ограничение {size}.",
+      "unsupportedType": "Неподдерживаемый формат изображения.",
+      "attachFailed": "Не удалось прикрепить изображение.",
+      "label": "Изображение",
+      "numbered": "Изображение {number}",
+      "attachment": "Вложенное изображение: {name} · {size}",
+      "fileNotFound": "{message} (Файл не найден)",
+      "permissionDenied": "{message} (Доступ запрещён)",
+      "preview": "Предпросмотр изображения: {name}",
+      "closePreview": "Закрыть предпросмотр изображения"
+    },
+    "pi": {},
+    "sessionMessage": {
+      "undelivered": "Не удалось доставить сообщения от {senders}.",
+      "fromLabel": "Из сеанса:"
+    },
+    "sessionTools": {
+      "noSessions": "Нет сеансов",
+      "thisSession": "Этот сеанс",
+      "truncated": "Показаны не все сеансы",
+      "recipient": "Получатель",
+      "model": "Модель",
+      "reasoning": "Рассуждение",
+      "message": "Сообщение",
+      "openSession": "Открыть сеанс {sessionId}",
+      "openProviderSession": "Открыть сеанс {provider} {sessionId}",
+      "sessionMissing": "Этот сеанс больше не существует.",
+      "openFailed": "Не удалось открыть сеанс: {message}",
+      "openUnavailable": "Отсюда нельзя открывать сеансы.",
+      "providersIncluded": "Включены доступные провайдеры и модели",
+      "newSession": "Новый сеанс",
+      "session": "Сеанс",
+      "turns": "Ходы",
+      "turnRange": "{from}–{to} из {total}",
+      "noTurns": "Пока нет",
+      "mode": "Доставка",
+      "modeSteer": "Добавить в текущий ход",
+      "modeInterrupt": "Прервать текущую работу"
+    },
+    "navigation": {
+      "scrollToTop": "Прокрутить вверх",
+      "previousMessage": "Предыдущее сообщение",
+      "directory": "Содержание разговора",
+      "nextMessage": "Следующее сообщение",
+      "scrollToBottom": "Прокрутить вниз",
+      "emptyDirectory": "В этом разговоре нет пользовательских запросов"
+    },
+    "projects": {
+      "header": "Проекты",
+      "options": "Параметры проектов",
+      "sortBy": "Сортировать проекты по",
+      "sort": {
+        "lastActivity": "Последней активности",
+        "created": "Дате создания"
+      },
+      "noSessions": "Нет сеансов",
+      "newSessionIn": "Новый сеанс в {name}",
+      "actionsFor": "Действия для {name}",
+      "newProjectAction": "Новый проект",
+      "chipLabel": "Проект: {name}",
+      "noProject": "Без проекта",
+      "menu": {
+        "edit": "Изменить проект",
+        "openMemory": "Открыть память проекта",
+        "archive": "Архивировать проект",
+        "restore": "Восстановить проект",
+        "pin": "Закрепить проект",
+        "unpin": "Открепить проект",
+        "delete": "Удалить проект",
+        "moveTo": "Переместить в проект…",
+        "moveSelectionTo": "Переместить сеансы ({count}) в проект…",
+        "removeFrom": "Убрать из проекта",
+        "removeSelectionFrom": "Убрать сеансы ({count}) из проекта",
+        "newProject": "Новый проект…"
+      },
+      "deleteConfirm": "Удалить проект «{name}» и переместить его файл памяти в корзину? Сеансы останутся, вне какого-либо проекта.",
+      "errors": {
+        "create": "Не удалось создать проект",
+        "update": "Не удалось обновить проект",
+        "delete": "Не удалось удалить проект",
+        "archive": "Не удалось архивировать проект",
+        "restore": "Не удалось восстановить проект",
+        "pin": "Не удалось изменить закрепление проекта",
+        "reorder": "Не удалось изменить порядок проектов",
+        "move": "Не удалось переместить сеансы в проект",
+        "remove": "Не удалось убрать сеансы из проекта",
+        "start": "Не удалось начать сеанс в этом проекте"
+      },
+      "editor": {
+        "titleNew": "Новый проект",
+        "titleEdit": "Изменить проект",
+        "name": "Название",
+        "nameDesc": "Отображается в менеджере сеансов и в сеансах участников.",
+        "namePlaceholder": "Название проекта",
+        "instructions": "Инструкции",
+        "instructionsDesc": "Добавляются в системный промпт каждого сеанса-участника начиная со следующего хода.",
+        "memoryPath": "Файл памяти",
+        "memoryPathDesc": "Путь к файлу памяти проекта в хранилище. Отсутствующее расширение .md будет добавлено. Изменение перемещает файл.",
+        "memoryPathPlaceholder": "Папка/MEMORY.md",
+        "memoryPathInvalid": "Укажите путь к файлу внутри хранилища, например Projects/MEMORY.md.",
+        "memoryPathTaken": "Путь {path} уже занят файлом или другим проектом.",
+        "openMemory": "Открыть",
+        "nameRequired": "Введите название проекта."
+      },
+      "memory": {
+        "title": "Память проекта: {name}",
+        "reload": "Перезагрузить",
+        "overwrite": "Перезаписать",
+        "recreate": "Создать заново из шаблона",
+        "edit": "Редактировать",
+        "preview": "Предпросмотр",
+        "missing": "Файл памяти проекта отсутствует.",
+        "conflict": "Файл памяти изменился после загрузки. Перезагрузите, чтобы отменить свои правки, или перезапишите, чтобы сохранить их.",
+        "loadFailed": "Не удалось загрузить память проекта",
+        "saveFailed": "Не удалось сохранить память проекта",
+        "saved": "Память проекта сохранена",
+        "loading": "Загрузка…",
+        "updated": "Обновлено {time}",
+        "changedOutside": "Файл памяти был изменён вне этого окна — вероятно, агентом.",
+        "keepMine": "Сохранить мои правки",
+        "discardConfirm": "Отменить несохранённые изменения памяти проекта?",
+        "discard": "Отменить",
+        "emptyHint": "Агенты заполняют это по ходу проекта."
+      }
     }
   },
   "settings": {
-    "title": "Настройки Kirodian",
     "tabs": {
       "general": "Общие",
       "providers": "Провайдеры",
-      "claude": "Claude",
-      "skills": "Навыки"
+      "skills": "Навыки",
+      "claude": "Claude"
     },
     "providerSettings": {
       "unavailable": "Настройки провайдера недоступны.",
@@ -149,39 +476,14 @@
       "name": "Требовать Command/Ctrl+Enter для отправки",
       "desc": "Если включено, Enter вставляет новую строку. Command+Enter отправляет на macOS; Ctrl+Enter отправляет на Windows и Linux."
     },
-    "hotkeys": "Горячие клавиши",
-    "inlineEditHotkey": {
-      "name": "Инлайн-редактирование"
-    },
-    "openChatHotkey": {
-      "name": "Открыть чат"
-    },
-    "newSessionHotkey": {
-      "name": "Заменить текущий диалог"
-    },
-    "newTabHotkey": {
-      "name": "Новое"
-    },
-    "closeTabHotkey": {
-      "name": "Закрыть вкладку"
-    },
-    "slashCommands": {
-      "name": "Команды и навыки",
-      "desc": "Управление командами и навыками на уровне хранилища, расположенными в .claude/commands/ и .claude/skills/. Запускаются через /имя."
-    },
-    "hiddenSlashCommands": {
-      "name": "Скрытые команды и навыки",
-      "desc": "Скрыть определённые команды и навыки из выпадающего списка. Полезно для скрытия записей Claude Code, которые не актуальны для Kirodian. Вводите имена без начального слэша, по одному на строку.",
-      "placeholder": "commit\nbuild\ntest"
-    },
     "safety": "Безопасность",
     "loadUserSettings": {
       "name": "Загружать пользовательские настройки Claude Code",
       "desc": "Загружает пользовательскую конфигурацию Claude Code из ~/.claude: settings.json, навыки, команды, агенты и плагины. При отключении доступна только конфигурация уровня хранилища. При включении пользовательские правила разрешений могут обходить безопасный режим."
     },
-    "claudeSafeMode": {
-      "name": "Безопасный режим",
-      "desc": "Режим разрешений, используемый, когда переключатель Safe активен."
+    "codexSandbox": {
+      "name": "Песочница",
+      "desc": "Доступ к файлам в режимах Одобрять за меня и Запрашивать одобрение. «Только чтение» запрашивает подтверждение перед каждым изменением; Полный доступ игнорирует эту настройку."
     },
     "environment": "Окружение",
     "sharedEnvironment": {
@@ -266,6 +568,10 @@
       "name": "Отложить рендеринг формул во время потока",
       "desc": "Показывать исходный LaTeX во время потоковой передачи и рендерить формулы один раз после завершения каждого текстового блока."
     },
+    "pluginRenderedFenceLanguages": {
+      "name": "Языки блоков кода, отображаемые плагинами",
+      "desc": "Языки блоков кода, по одному в строке, которые передаются плагину, отображающему их в заметках (например, vega-lite). Они отображаются после завершения ответа. Остальные блоки кода всегда показываются как код."
+    },
     "expandFileEditsByDefault": {
       "name": "Раскрывать правки файлов по умолчанию",
       "desc": "Показывать diff для Write и Edit раскрытым при первом появлении."
@@ -310,9 +616,9 @@
     },
     "providerEnablement": {
       "name": "Включить {provider}",
-      "desc": "Сделать включённые модели {provider} доступными для новых бесед. Существующие сеансы сохраняются после отключения.",
       "lastProviderWarning": "Для работы Kirodian должен быть включён хотя бы один провайдер.",
-      "noModelsWarning": "Нет включённых моделей {provider}. В разделе «Модели» ниже включите хотя бы одну модель."
+      "noModelsWarning": "Нет включённых моделей {provider}. В разделе «Модели» ниже включите хотя бы одну модель.",
+      "desc": "Сделать включённые модели {provider} доступными для новых бесед. Существующие сеансы сохраняются после отключения."
     },
     "modelPicker": {
       "name": "Видимые модели",
@@ -344,22 +650,24 @@
       "stale": "Каталог моделей {provider} устарел. Нажмите «Обнаружить», чтобы обновить его."
     },
     "claude": {
-      "promptSuggestions": {
-        "name": "Подсказки запросов",
-        "desc": "Показывать предсказанный Claude следующий запрос в пустом поле ввода. Каждая подсказка — это дополнительный запрос к Claude после каждого хода, который может быстрее расходовать ваши лимиты."
+      "promptSuggestions": {},
+      "responseStyle": {}
+    },
+    "codex": {
+      "installationMethod": {},
+      "cliPath": {
+        "validation": {}
       },
-      "configuration": "Конфигурация",
-      "responseStyle": {
-        "name": "Стиль ответа",
-        "desc": "Стиль вывода Claude Code для ответов, включая пользовательские стили. «Настройка Claude Code» следует вашей конфигурации Claude Code. Список обновляется при обновлении моделей или запуске чата.",
-        "default": "По умолчанию",
-        "inherit": "Настройка Claude Code"
-      }
+      "wslDistroOverride": {},
+      "safeMode": {},
+      "responseStyle": {},
+      "responseVerbosity": {},
+      "reasoningSummary": {},
+      "ultraEffort": {},
+      "environment": {}
     },
     "agentSkills": {
-      "sectionTitle": "Skills",
       "sharedExpectation": "Manage shared skills in .agents/skills/ for compatible providers.",
-      "sharedExpectationKiro": "Manage Kiro skills in .kiro/skills/ (kiro-cli does not read .agents/skills/).",
       "noSkills": "No shared skills configured. Click + to create one.",
       "skillBadge": "skill",
       "diagnosticsTitle": "Skills needing attention",
@@ -393,90 +701,90 @@
         "title": "Удалить общий навык",
         "description": "Вся папка навыка, включая скрипты, справочные материалы и ресурсы, будет перемещена в корзину.",
         "confirm": "Переместить в корзину"
+      },
+      "sectionTitle": "Skills",
+      "sharedExpectationKiro": "Manage Kiro skills in .kiro/skills/ (kiro-cli does not read .agents/skills/)."
+    },
+    "opencode": {
+      "environment": {},
+      "migrationNotice": {}
+    },
+    "pi": {
+      "environment": {},
+      "models": {}
+    },
+    "grok": {
+      "environment": {}
+    },
+    "kiro": {
+      "cliName": "Kiro CLI",
+      "environment": {
+        "name": "Переменные окружения Kiro",
+        "desc": "Переменные окружения, передаваемые только Kiro. Секреты пользовательских моделей остаются в области этого провайдера и указываются в нативной конфигурации через env_key."
       }
     },
+    "deepseek": {
+      "installation": {},
+      "codeMode": {},
+      "presetPlugins": {},
+      "environment": {}
+    },
     "skills": {
-      "subTabs": {
-        "claude": "Claude Code",
-        "shared": "Другие провайдеры"
-      },
-      "claudeHelp": "Навыки Claude Code в .claude/skills/ и команды в .claude/commands/.",
-      "sharedHelp": "Общие навыки в .agents/skills/ для Codex CLI, OpenCode, Pi и Grok Build.",
-      "status": {
-        "error": "Не удалось прочитать папки навыков: {message}"
-      },
-      "synced": "Синхронизировано",
-      "actions": {
-        "sync": "Синхронизировать",
-        "resync": "Синхронизировать снова"
-      },
-      "commands": {
-        "title": "Команды Claude Code",
-        "hint": "Команды работают только в Claude Code. Рекомендуется преобразовать их в навыки.",
-        "badge": "команда",
-        "empty": "В .claude/commands нет команд.",
-        "convert": "Преобразовать в навык",
-        "editTitle": "Изменить команду",
-        "convertTitle": "Преобразовать команду в навык",
-        "nameDesc": "Путь внутри .claude/commands без .md; вложенные команды используют /",
-        "descriptionDesc": "Необязательное описание в меню команд",
-        "updated": "Команда «{name}» обновлена.",
-        "converted": "Команда преобразована в навык «{name}».",
-        "deleted": "Команда «{name}» перемещена в корзину.",
-        "deleteTitle": "Удалить команду",
-        "deleteDescription": "Файл команды будет перемещён в корзину.",
-        "collisionFailed": "Команда «{name}» уже существует."
-      },
+      "subTabs": {},
+      "status": {},
+      "actions": {},
+      "commands": {},
       "droppedFrontmatterWarning": "При сохранении остаются только имя и описание. Эти ключи будут удалены, и поведение провайдеров может измениться: {keys}",
-      "hidden": {
-        "name": "Скрытые команды и навыки",
-        "desc": "Скрывает команды и навыки в меню команд всех провайдеров. Вводите точные имена без начальной косой черты, по одному в строке (навыки Pi используют skill:имя).",
-        "placeholder": "commit\ncompact\nskill:review"
-      },
+      "hidden": {},
       "sync": {
-        "title": "Синхронизация навыков",
-        "repairTitle": "Исправление ссылки навыков",
-        "loading": "Проверка папок навыков...",
-        "intro": "Синхронизация объединяет навыки и команды Claude Code в .agents/skills и делает .claude/skills ссылкой на эту папку.",
-        "pros": {
-          "oneList": "Один список для всех провайдеров.",
-          "newSkills": "Новые навыки появляются везде."
-        },
-        "cons": {
-          "dropped": "Сохраняются только имя и описание; настройки конкретных провайдеров удаляются, и поведение может измениться.",
-          "claudeSyntax": "Синтаксис только для Claude Code не работает у других провайдеров: {names}"
-        },
-        "attentionTitle": "Требует внимания",
-        "nothingNeedsAttention": "Ничего не требует внимания.",
-        "nameField": "Имя",
-        "descriptionField": "Описание",
-        "ready": "Готово",
-        "problems": {
-          "name": "Недопустимое имя. Используйте строчные буквы, цифры и дефисы.",
-          "description": "Нет описания.",
-          "instructions": "Нет инструкций. Добавьте их в файл и синхронизируйте снова.",
-          "unreadable": "Не удаётся прочитать frontmatter. Исправьте файл и синхронизируйте снова.",
-          "sharedConflict": "Общий навык «{name}» уже существует.",
-          "itemConflict": "Другой элемент тоже называется «{name}»."
-        },
-        "options": {
-          "fix": "Исправить",
-          "replace": "Заменить общий навык",
-          "discard": "Отбросить (в корзину)",
-          "keep": "Оставить командой"
-        },
-        "continue": "Продолжить",
-        "confirmTitle": "Заменить .claude/skills ссылкой?",
-        "confirmBody": ".claude/skills будет заменена ссылкой на .agents/skills. Это действие нельзя отменить.",
-        "repairBody": ".claude/skills будет заменена ссылкой на .agents/skills. Папка, на которую она сейчас указывает, не изменится.",
-        "linkBody": "Создаёт .claude/skills как ссылку на .agents/skills, чтобы Claude Code использовал общие навыки. Файлы не перемещаются.",
-        "linkWithItemsBody": "Команды станут навыками, затем .claude/skills будет создана как ссылка на .agents/skills. Это действие нельзя отменить.",
-        "devicesWarning": "Хранилище синхронизируется между устройствами? Ссылка может не синхронизироваться; выполните синхронизацию на каждом устройстве.",
-        "confirm": "Синхронизировать и связать",
-        "partial": "Синхронизация остановлена до создания ссылки. Исправьте элементы ниже и запустите синхронизацию снова.",
-        "failed": "Ошибка синхронизации: {message}",
-        "summary": "Перемещено {moved}, преобразовано {converted}, в корзине {trashed}, удалено ссылок: {unlinked}."
+        "pros": {},
+        "cons": {},
+        "problems": {},
+        "options": {}
       }
+    },
+    "title": "Настройки Kirodian",
+    "hotkeys": "Горячие клавиши",
+    "inlineEditHotkey": {
+      "name": "Инлайн-редактирование"
+    },
+    "openChatHotkey": {
+      "name": "Открыть чат"
+    },
+    "newSessionHotkey": {
+      "name": "Заменить текущий диалог"
+    },
+    "newTabHotkey": {
+      "name": "Новое"
+    },
+    "closeTabHotkey": {
+      "name": "Закрыть вкладку"
+    },
+    "slashCommands": {
+      "name": "Команды и навыки",
+      "desc": "Управление командами и навыками на уровне хранилища, расположенными в .claude/commands/ и .claude/skills/. Запускаются через /имя."
+    },
+    "hiddenSlashCommands": {
+      "name": "Скрытые команды и навыки",
+      "desc": "Скрыть определённые команды и навыки из выпадающего списка. Полезно для скрытия записей Claude Code, которые не актуальны для Kirodian. Вводите имена без начального слэша, по одному на строку.",
+      "placeholder": "commit\nbuild\ntest"
+    },
+    "claudeSafeMode": {
+      "name": "Безопасный режим",
+      "desc": "Режим разрешений, используемый, когда переключатель Safe активен."
+    },
+    "executionTarget": {
+      "installationMethod": {
+        "name": "Способ установки",
+        "desc": "Как Kirodian должен запускать {provider} в Windows. Нативный Windows использует путь к Windows-исполняемому файлу. WSL запускает Linux CLI внутри выбранного дистрибутива.",
+        "nativeWindows": "Нативный Windows",
+        "wsl": "WSL"
+      },
+      "wslDistroOverride": {
+        "name": "Переопределение дистрибутива WSL",
+        "desc": "Необязательное расширенное переопределение. Оставьте пустым, чтобы по возможности определить дистрибутив из пути рабочей области WSL, иначе будет использован дистрибутив WSL по умолчанию."
+      },
+      "wslWindowsPath": "В режиме WSL ожидается Linux-команда или абсолютный Linux-путь, а не путь к Windows-исполняемому файлу."
     }
   }
 }

@@ -1,31 +1,38 @@
-/** @jest-environment jsdom */
+/** @vitest-environment jsdom */
 import '@/providers';
 
 import { deserialize, serialize } from 'node:v8';
 
+import { axe } from '@test/helpers/accessibility';
 import { createClaudianView } from '@test/helpers/features/chat/ClaudianViewHarness';
+import { createSessionRuntimePool } from '@test/helpers/features/chat/SessionRuntimePoolHarness';
 import { createHarness, releaseSideChatHarnesses } from '@test/helpers/features/chat/SideChatDOMHarness';
 import { FakeSideSession } from '@test/helpers/features/chat/SideChatSessionHarness';
 import { modelCatalogCases } from '@test/helpers/providerModelCatalogs';
-import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
-import { axe } from 'jest-axe';
-import { App, Component, Scope, setIcon } from 'obsidian';
+import { testDate } from '@test/helpers/testClock';
+import { fireEvent, screen, waitFor as waitForDOM, within } from '@testing-library/dom';
+import { App, Component, Events, Scope, setIcon } from 'obsidian';
 
 import { ChatModelSelectionCoordinator } from '@/app/settings/ChatModelSelectionCoordinator';
 import { DEFAULT_CLAUDIAN_SETTINGS } from '@/app/settings/defaultSettings';
 import { SettingsCoordinator } from '@/app/settings/SettingsCoordinator';
 import { ClaudianViews } from '@/composition/ClaudianViews';
+import { BUILT_IN_COMMANDS } from '@/core/commands/builtInCommands';
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import { ProviderWorkspaceRegistry } from '@/core/providers/ProviderWorkspaceRegistry';
+import type { ProviderCapabilities } from '@/core/providers/types';
 import { getToolIcon } from '@/core/tools/toolIcons';
 import type { ClaudianSettings, Conversation } from '@/core/types';
 import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
+import { ChatState } from '@/features/chat/state/ChatState';
 import { destroyTab } from '@/features/chat/tabs/TabLifecycle';
 import { createTabRuntime } from '@/features/chat/tabs/TabRuntimeFactory';
 import type { AssembledTabRuntime } from '@/features/chat/tabs/types';
 import { FLAVOR_TEXTS } from '@/features/chat/turns/flavorTexts';
 import { createChatFocusCommand } from '@/features/chat/workspace/ChatFocusCommand';
+import type { ZenPresentationPort } from '@/features/chat/zen/types';
 import { ZenModeController } from '@/features/chat/zen/ZenModeController';
+import { ZenModePanel } from '@/features/chat/zen/ZenModePanel';
 import { VaultMentionDataProvider } from '@/shared/mention/VaultMentionDataProvider';
 
 const originalResizeObserver = globalThis.ResizeObserver;
@@ -42,25 +49,51 @@ afterEach(async () => {
   globalThis.ResizeObserver = originalResizeObserver;
   globalThis.structuredClone = originalStructuredClone;
   ProviderWorkspaceRegistry.clear();
-  jest.restoreAllMocks();
+  vi.restoreAllMocks();
   await releaseSideChatHarnesses();
+  vi.useRealTimers();
 });
 
-type Split = { collapsed: boolean; containerEl: HTMLElement };
-type Leaf = { view: unknown; getRoot: () => unknown; isDeferred?: boolean; loadIfDeferred?: () => Promise<void> };
+// Drive the same DOM assertions and their timeout with virtual time in clock-only cases.
+async function waitFor<T>(callback: () => T | Promise<T>, options?: Parameters<typeof waitForDOM>[1]): Promise<T> {
+  if (!vi.isFakeTimers()) return waitForDOM(callback, options);
+  let settled = false;
+  const result = waitForDOM(callback, options);
+  void result.then(() => { settled = true; }, () => { settled = true; });
+  while (!settled) await vi.advanceTimersByTimeAsync(50);
+  return result;
+}
+
+type Split = { collapsed: boolean; containerEl: HTMLElement; collapse: () => void };
+type Tabs = { selected: Leaf | null };
+type Leaf = {
+  view: unknown;
+  getRoot: () => unknown;
+  parent?: Tabs;
+  isDeferred?: boolean;
+  loadIfDeferred?: () => Promise<void>;
+};
 
 /** Narrow stand-in for Obsidian's desktop workspace layout, events and keymap. */
 function createWorkspace() {
   const containerEl = document.body.createDiv({ cls: 'workspace' });
-  const leftSplit: Split = { collapsed: false, containerEl: containerEl.createDiv({ cls: 'workspace-split mod-left-split' }) };
+  const createSplit = (cls: string): Split => {
+    const split: Split = { collapsed: false, containerEl: containerEl.createDiv({ cls }), collapse: () => setCollapsed(split, true) };
+    return split;
+  };
+  const leftSplit = createSplit('workspace-split mod-left-split');
   const rootEl = containerEl.createDiv({ cls: 'workspace-split mod-vertical mod-root' });
-  const rightSplit: Split = { collapsed: false, containerEl: containerEl.createDiv({ cls: 'workspace-split mod-right-split' }) };
+  const rightSplit = createSplit('workspace-split mod-right-split');
   const rootSplit = {};
   const noteEditor = rootEl.createDiv({ cls: 'workspace-leaf' }).createEl('textarea', {
     attr: { 'aria-label': 'Note editor' },
   }) as HTMLTextAreaElement;
-  const listeners = new Map<string, Set<(...args: unknown[]) => void>>();
+  // Back the workspace with a real Events instance so `on` returns valid Obsidian
+  // EventRefs that `Component.registerEvent` accepts and `offref` decrements.
+  const events = new Events();
   const leaves: Leaf[] = [];
+  // Non-chat leaves sharing a sidebar's tab group, such as Outline.
+  const otherLeaves: Leaf[] = [];
   const workspace = {
     containerEl,
     leftSplit,
@@ -68,24 +101,19 @@ function createWorkspace() {
     rootSplit,
     layoutReady: true,
     onLayoutReady: (callback: () => void) => callback(),
-    on(name: string, callback: (...args: unknown[]) => void) {
-      if (!listeners.has(name)) listeners.set(name, new Set());
-      listeners.get(name)!.add(callback);
-      return { name, callback };
-    },
-    offref(ref: { name: string; callback: (...args: unknown[]) => void }) {
-      listeners.get(ref.name)?.delete(ref.callback);
-    },
-    trigger(name: string, ...args: unknown[]) {
-      for (const listener of [...(listeners.get(name) ?? [])]) listener(...args);
-    },
-    listenerCount: () => [...listeners.values()].reduce((total, set) => total + set.size, 0),
+    requestSaveLayout: () => undefined,
+    on: (name: string, callback: (...args: unknown[]) => void) => events.on(name, callback),
+    offref: (ref: Parameters<Events['offref']>[0]) => events.offref(ref),
+    trigger: (name: string, ...args: unknown[]) => events.trigger(name, ...args),
+    listenerCount: () => (events as unknown as { listenerCount: () => number }).listenerCount(),
     getLeavesOfType: () => leaves,
-    getActiveViewOfType: jest.fn(),
+    iterateAllLeaves: (callback: (leaf: Leaf) => void) => [...leaves, ...otherLeaves].forEach(callback),
+    getActiveViewOfType: vi.fn(),
     getActiveFile: () => null,
-    revealLeaf: jest.fn(async (leaf: Leaf) => {
+    revealLeaf: vi.fn(async (leaf: Leaf) => {
       const root = leaf.getRoot() as Split;
       root.collapsed = false;
+      if (leaf.parent) leaf.parent.selected = leaf;
       workspace.trigger('resize');
     }),
   };
@@ -99,11 +127,11 @@ function createWorkspace() {
     split.containerEl.hidden = collapsed;
     workspace.trigger('resize');
   };
-  return { workspace, keymap, scopes, rootEl, rootSplit, leftSplit, rightSplit, noteEditor, leaves, setCollapsed };
+  return { workspace, keymap, scopes, rootEl, rootSplit, leftSplit, rightSplit, noteEditor, leaves, otherLeaves, setCollapsed };
 }
 
 function createSettings(enabled: boolean): ClaudianSettings {
-  const entry = modelCatalogCases.find(candidate => candidate.id === 'claude')!;
+  const entry = modelCatalogCases.find(candidate => candidate.id === 'kiro')!;
   const settings = JSON.parse(JSON.stringify(DEFAULT_CLAUDIAN_SETTINGS)) as ClaudianSettings;
   entry.populate(settings);
   settings.enableZenMode = enabled;
@@ -113,14 +141,14 @@ function createSettings(enabled: boolean): ClaudianSettings {
 async function createZenFixture(options: { enabled?: boolean; ready?: boolean } = {}) {
   const settings = createSettings(options.enabled ?? true);
   const harness = createHarness({ settings: settings as unknown as Record<string, unknown> });
-  ProviderWorkspaceRegistry.setServices('claude', {});
+  ProviderWorkspaceRegistry.setServices('kiro', {});
   const app = new App();
   Object.assign(app.vault.adapter, { basePath: '/vault' });
   Object.assign(app.vault, { on: () => ({}), offref: () => undefined });
   const layout = createWorkspace();
   Object.assign(app, { workspace: layout.workspace, keymap: layout.keymap, scope: new Scope() });
   const sessions: FakeSideSession[] = [];
-  jest.spyOn(ProviderRegistry, 'createExecutionBackend').mockImplementation((_host, providerId = 'claude') => ({
+  vi.spyOn(ProviderRegistry, 'createExecutionBackend').mockImplementation((_host, providerId = 'kiro') => ({
     providerId,
     createSession: config => {
       const session = new FakeSideSession(config);
@@ -165,19 +193,35 @@ async function createZenFixture(options: { enabled?: boolean; ready?: boolean } 
     registerZenModeSource: (source: Parameters<ZenModeController['register']>[0]) => zen.register(source),
   } as unknown as ChatFeatureHost;
 
+  Object.assign(plugin, { sessionRuntimes: createSessionRuntimePool(() => plugin) });
+
+  const tabGroups: Record<'left' | 'right' | 'main', Tabs> = {
+    left: { selected: null }, right: { selected: null }, main: { selected: null },
+  };
+  const addSiblingLeaf = (placement: 'left' | 'right') => {
+    const split = placement === 'left' ? layout.leftSplit : layout.rightSplit;
+    const leaf: Leaf = { view: {}, getRoot: () => split, parent: tabGroups[placement] };
+    layout.otherLeaves.push(leaf);
+    return leaf;
+  };
+
   const addView = async (placement: 'left' | 'right' | 'main', ready = true) => {
     const conversation = {
       id: `conversation-${conversations.length + 1}`,
-      providerId: 'claude',
-      selectedModel: modelCatalogCases.find(candidate => candidate.id === 'claude')!.selected,
+      providerId: 'kiro',
+      selectedModel: modelCatalogCases.find(candidate => candidate.id === 'kiro')!.selected,
       messages: [],
       sessionId: `session-${conversations.length + 1}`,
     } as unknown as Conversation;
     conversations.push(conversation);
     const split = placement === 'left' ? layout.leftSplit : placement === 'right' ? layout.rightSplit : null;
     const viewContainerEl = (split?.containerEl ?? layout.rootEl).createDiv({ cls: 'claudian-container' });
-    const leaf: Leaf = { getRoot: () => split ?? layout.rootSplit, view: null };
-    const view = createClaudianView({
+    const parent = tabGroups[placement];
+    const leaf: Leaf = { getRoot: () => split ?? layout.rootSplit, parent, view: null };
+    parent.selected ??= leaf;
+    // Obsidian hides unselected tabs of a group.
+    viewContainerEl.isShown = () => parent.selected === leaf;
+    const view = await createClaudianView({
       host: plugin,
       app,
       leaf,
@@ -185,18 +229,19 @@ async function createZenFixture(options: { enabled?: boolean; ready?: boolean } 
       contentEl: viewContainerEl,
     });
     // The view-owned footer and tab container that onOpen builds.
-    view.viewContainerEl = viewContainerEl;
-    view.buildViewLayout(viewContainerEl);
+    view['viewContainerEl'] = viewContainerEl;
+    view['buildViewLayout'](viewContainerEl);
     const activeInputSlotEl = viewContainerEl.querySelector<HTMLElement>('.claudian-active-input-slot')!;
     const sideChatChipHostEl = viewContainerEl.querySelector<HTMLElement>('.claudian-side-chat-chip-slot')!;
     const tab: AssembledTabRuntime = await createTabRuntime({
       plugin,
       component: Object.assign(new Component(), { registerDomEvent: () => undefined, registerEvent: () => undefined }) as never,
-      containerEl: view.tabContentEl,
+      containerEl: view['tabContentEl']!,
       mentionDataProvider: new VaultMentionDataProvider(plugin.app),
       conversation, getProviderCatalogConfig: () => null, isRuntimeLive: () => true,
+    openConversation: async () => {}, startNewConversation: async () => {},
     });
-    tab.state.currentConversationId = conversation.id;
+    await tab.session.runtime.model.hydrate();
     // jsdom has no layout engine; model the native visibility query at the browser boundary.
     tab.dom.inputEl.checkVisibility = () => {
       if (!tab.dom.inputEl.isConnected) return false;
@@ -209,18 +254,21 @@ async function createZenFixture(options: { enabled?: boolean; ready?: boolean } 
     };
     tab.dom.contentEl.removeClass('claudian-hidden');
     cleanups.push(() => destroyTab(tab));
-    view.tabManager = {
+    view['tabManager'] = {
       getActiveTab: () => tab,
       getTab: (id: string) => id === tab.id ? tab : null,
       getTabCount: () => 1,
-    };
+    } as never;
 
-    Object.assign(view.tabWorkspace, { lifecycleRevision: 1, initializedRevision: ready ? 1 : -1 });
+    Object.assign(view['tabWorkspace'], { lifecycleRevision: 1, initializedRevision: ready ? 1 : -1 });
     leaf.view = view;
     layout.leaves.push(leaf);
-    view.presentation.update();
-    view.startZenModeSource();
-    cleanups.push(() => view.stopZenModeSource());
+    view['presentation'].update();
+    view['startZenModeSource']();
+    cleanups.push(() => {
+      view['stopZenModeSource']();
+      view['sessions'].dispose();
+    });
     return { view, tab, leaf, activeInputSlotEl, sideChatChipHostEl };
   };
 
@@ -231,7 +279,10 @@ async function createZenFixture(options: { enabled?: boolean; ready?: boolean } 
   const focusCommand = createChatFocusCommand(
     () => views.getInputFocusView(zen.getActiveLeaf())?.getActiveTab()?.composer ?? null,
   );
-  return { ...layout, ...primary, app, zen, focusCommand, sessions, settingsCoordinator, addView };
+  return {
+    ...layout, ...primary, app, zen, views, focusCommand, sessions, settingsCoordinator, addView, addSiblingLeaf,
+    toggleChat: () => views.toggleView(zen),
+  };
 }
 
 function zenPanel(): HTMLElement | null {
@@ -282,14 +333,15 @@ it('moves the existing composer and transcript into the central workspace while 
 it('follows the view brand provider after it changes while zen is open', async () => {
   const { view, tab, rightSplit, setCollapsed } = await createZenFixture();
   setCollapsed(rightSplit, true);
-  view.syncProviderBrandColor();
-  expect(zenPanel()!.dataset.provider).toBe('claude');
+  view['syncProviderBrandColor']();
+  expect(zenPanel()!.dataset.provider).toBe('kiro');
 
   // The tab switches to another provider's model from the zen composer.
-  view.plugin.getConversationSummary(tab.conversationId).providerId = 'kiro';
-  view.syncProviderBrandColor();
+  const conversation = view['plugin'].getConversationSummary(tab.conversationId!);
+  (conversation as { providerId: string }).providerId = 'kiro';
+  view['syncProviderBrandColor']();
 
-  expect(view.viewContainerEl.dataset.provider).toBe('kiro');
+  expect(view['viewContainerEl']!.dataset.provider).toBe('kiro');
   expect(zenPanel()!.dataset.provider).toBe('kiro');
 });
 
@@ -318,8 +370,8 @@ it('waits for ordinary restoration before presenting an already collapsed sideba
   expect(zenPanel()).toBeNull();
   expect(fixture.sessions).toHaveLength(0);
 
-  fixture.view.tabWorkspace.initializedRevision = 1;
-  fixture.view.notifyZenPresentationChanged();
+  fixture.view['tabWorkspace']['initializedRevision'] = 1;
+  fixture.view['notifyZenPresentationChanged']();
 
   expect(zenPanel()!.contains(fixture.tab.dom.inputComposerEl)).toBe(true);
   expect(fixture.sessions).toHaveLength(0);
@@ -332,7 +384,7 @@ it('loads a chat that Obsidian deferred in an already collapsed sidebar', async 
     view: {},
     getRoot: () => fixture.leftSplit,
     isDeferred: true,
-    loadIfDeferred: jest.fn(async () => {
+    loadIfDeferred: vi.fn(async () => {
       fixture.leaves.splice(fixture.leaves.indexOf(deferred), 1);
       loaded = await fixture.addView('left');
     }),
@@ -360,7 +412,7 @@ it('prefers a loaded chat over loading a deferred one', async () => {
     view: {},
     getRoot: () => fixture.leftSplit,
     isDeferred: true,
-    loadIfDeferred: jest.fn(async () => undefined),
+    loadIfDeferred: vi.fn(async () => undefined),
   };
   fixture.leaves.push(deferred);
   fixture.setCollapsed(fixture.rightSplit, true);
@@ -389,6 +441,25 @@ it('applies committed setting changes without reopening the sidebar or touching 
   expect(sessions).toHaveLength(1);
   expect(session.cancelCalls).toBe(0);
   session.complete();
+});
+
+it.each([
+  ['display crossing pair', 'A'.repeat(238) + '\uD83D\uDE00X', 'A'.repeat(238) + '…'],
+  ['display fitting pair', 'A'.repeat(237) + '\uD83D\uDE00XX', 'A'.repeat(237) + '\uD83D\uDE00…'],
+  ['display exact limit', 'A'.repeat(238) + '\uD83D\uDE00', 'A'.repeat(238) + '\uD83D\uDE00'],
+  ['scan crossing pair', ' '.repeat(3761) + 'A'.repeat(238) + '\uD83D\uDE00X', 'A'.repeat(238)],
+])('renders %s in the live preview and its accessible description', async (_name, input, expected) => {
+  const { tab, sessions, rightSplit, setCollapsed } = await createZenFixture();
+  setCollapsed(rightSplit, true);
+  const session = await sendFromZen(tab, sessions, 'Summarize the note');
+  await waitFor(() => expect(preview()).toBe('Summarize the note'));
+  session.emitText(input);
+  await waitFor(() => expect(preview()).toBe(expected));
+
+  const panel = screen.getByRole('region', { name: 'Kirodian chat' });
+  const show = within(panel).getByRole('button', { name: 'Show conversation', description: expected });
+  expect(document.getElementById(show.getAttribute('aria-describedby')!)?.textContent).toBe(expected);
+  expect(await axe(panel.querySelector<HTMLElement>('.claudian-zen-bar')!)).toHaveNoViolations();
 });
 
 it('keeps one live turn, draft and node identity across repeated presentation changes', async () => {
@@ -466,6 +537,7 @@ it.each([
 });
 
 it('shares one status across waiting, thinking, tools, text and silent pauses, then clears it', async () => {
+  vi.useFakeTimers({ now: testDate() });
   const { tab, sessions, rightSplit, setCollapsed } = await createZenFixture();
   setCollapsed(rightSplit, true);
   const transcript = within(tab.dom.messagesEl);
@@ -500,11 +572,14 @@ it('shares one status across waiting, thinking, tools, text and silent pauses, t
   await waitFor(() => expect(tab.state.isStreaming).toBe(false));
   await waitFor(() => expect(preview()).toMatch(/^Worked for \d{2}:\d{2} · Here is the answer\.$/));
   expect(waitingIndicatorText(tab)).toBeNull();
+  // The accessibility engine runs on real timers after the clock-dependent assertions.
+  vi.useRealTimers();
   // The drawer holds the moved transcript, its navigation and the preview line.
   expect(await axe(zenPanel()!.querySelector<HTMLElement>('.claudian-zen-drawer')!)).toHaveNoViolations();
 });
 
 it('gives a pending approval priority over the waiting status and resumes it afterwards', async () => {
+  vi.useFakeTimers({ now: testDate() });
   const { tab, sessions, rightSplit, setCollapsed } = await createZenFixture();
   setCollapsed(rightSplit, true);
   const session = await sendFromZen(tab, sessions, 'Write a note');
@@ -522,7 +597,7 @@ it('gives a pending approval priority over the waiting status and resumes it aft
     type: 'tool_started', toolCallId: 'tool-1', name: 'Write', input: { file_path: 'note.md' },
     toolScope: { kind: 'main' },
   } as never);
-  await new Promise(resolve => setTimeout(resolve, 600));
+  await vi.advanceTimersByTimeAsync(600);
   expect(waitingIndicatorText(tab)).toBeNull();
   expect(preview()).toBe('Needs your input');
 
@@ -537,6 +612,7 @@ it('gives a pending approval priority over the waiting status and resumes it aft
 });
 
 it('keeps explicit compaction status across a prompt', async () => {
+  vi.useFakeTimers({ now: testDate() });
   const { tab, sessions, rightSplit, setCollapsed } = await createZenFixture();
   setCollapsed(rightSplit, true);
   const session = await sendFromZen(tab, sessions, '/compact');
@@ -558,22 +634,24 @@ it('keeps explicit compaction status across a prompt', async () => {
 });
 
 it('clears a pending waiting status when provider invalidation ends the turn', async () => {
+  vi.useFakeTimers({ now: testDate() });
   const { tab, view, sessions, rightSplit, setCollapsed } = await createZenFixture();
   setCollapsed(rightSplit, true);
   const session = await sendFromZen(tab, sessions, 'Invalidate during text');
   session.emitText('Partial response');
   await waitFor(() => expect(preview()).toBe('Partial response'));
-  await view.plugin.providerHost.executionLifecycleRegistry.runTransition(['claude'], async () => undefined);
+  await view['plugin'].providerHost.executionLifecycleRegistry.runTransition(['kiro'], async () => undefined);
   await tab.session.turns.drain();
   expect(session.cancelCalls).toBeGreaterThan(0);
 
   // Past the text-pause delay, the ended turn must not bring its indicator back.
-  await new Promise(resolve => setTimeout(resolve, 1_700));
+  await vi.advanceTimersByTimeAsync(1_700);
   expect(waitingIndicatorText(tab)).toBeNull();
   expect(tab.state.waitingStatus).toBeNull();
 });
 
-it('leaves no waiting indicator behind when a forced new chat dismisses a pending approval', async () => {
+it('leaves no waiting indicator behind when plugin shutdown dismisses a pending approval', async () => {
+  vi.useFakeTimers({ now: testDate() });
   const { tab, sessions, rightSplit, setCollapsed } = await createZenFixture();
   setCollapsed(rightSplit, true);
   const session = await sendFromZen(tab, sessions, 'Write a note');
@@ -588,11 +666,12 @@ it('leaves no waiting indicator behind when a forced new chat dismisses a pendin
   // Persistence that outlasts the indicator delay leaves time for a stale resume to fire.
   const { conversationController } = tab.controllers;
   const save = conversationController.save.bind(conversationController);
-  jest.spyOn(conversationController, 'save').mockImplementation(async (...args) => {
+  vi.spyOn(conversationController, 'save').mockImplementation(async (...args) => {
     await new Promise(resolve => setTimeout(resolve, 600));
     return save(...args);
   });
-  await conversationController.createNew({ force: true });
+  const disposal = tab.session.runtime.dispose();
+  await waitFor(() => disposal);
   await approval;
 
   expect(tab.state.isStreaming).toBe(false);
@@ -616,6 +695,7 @@ it('reports a provider failure after streamed output as an error', async () => {
 });
 
 it('leaves sending and stopping to the moved composer', async () => {
+  vi.useFakeTimers({ now: testDate() });
   const { tab, sessions, rightSplit, setCollapsed } = await createZenFixture();
   setCollapsed(rightSplit, true);
   const panel = zenPanel()!;
@@ -630,7 +710,7 @@ it('leaves sending and stopping to the moved composer', async () => {
   expect(session.cancelCalls).toBe(1);
   await waitFor(() => expect(preview()).toBe('Interrupted'));
   // A cancelled turn leaves no waiting indicator behind, even after a text pause would have elapsed.
-  await new Promise(resolve => setTimeout(resolve, 1_500));
+  await vi.advanceTimersByTimeAsync(1_500);
   expect(waitingIndicatorText(tab)).toBeNull();
   expect(preview()).toBe('Interrupted');
 });
@@ -676,7 +756,7 @@ it('moves the composer controls to their own row only once the typed text would 
   // jsdom has no layout: a 400px input row, a 180px control group, and 8px per typed character.
   Object.defineProperty(tab.dom.inputWrapper, 'clientWidth', { configurable: true, value: 400 });
   let toolbarWidth = 180;
-  jest.spyOn(toolbar, 'getBoundingClientRect').mockImplementation(() => ({ width: toolbarWidth } as DOMRect));
+  vi.spyOn(toolbar, 'getBoundingClientRect').mockImplementation(() => ({ width: toolbarWidth } as DOMRect));
   Object.defineProperty(Range.prototype, 'getBoundingClientRect', {
     configurable: true,
     value(this: Range) {
@@ -801,7 +881,7 @@ it('leaves focus alone when there is no existing composer or its sidebar is coll
   expect(rightSplit.collapsed).toBe(true);
   setCollapsed(rightSplit, false);
   expect(focusCommand.checkCallback!(true)).toBe(true);
-  view.tabManager = null;
+  view['tabManager'] = null;
   expect(focusCommand.checkCallback!(true)).toBe(false);
   leaves.splice(0);
   expect(focusCommand.checkCallback!(false)).toBe(false);
@@ -813,10 +893,10 @@ it.each(['display', 'visibility', 'opacity', 'detached'])('skips a composer hidd
   const other = await addView('left');
   noteEditor.focus();
   expect(focusCommand.checkCallback!(true)).toBe(true);
-  if (reason === 'display') view.viewContainerEl.style.display = 'none';
-  else if (reason === 'visibility') view.viewContainerEl.style.visibility = 'hidden';
-  else if (reason === 'opacity') view.viewContainerEl.style.opacity = '0';
-  else view.viewContainerEl.remove();
+  if (reason === 'display') view['viewContainerEl']!.style.display = 'none';
+  else if (reason === 'visibility') view['viewContainerEl']!.style.visibility = 'hidden';
+  else if (reason === 'opacity') view['viewContainerEl']!.style.opacity = '0';
+  else view['viewContainerEl']!.remove();
 
   expect(focusCommand.checkCallback!(false)).toBe(true);
   expect(document.activeElement).toBe(within(other.tab.dom.inputComposerEl).getByRole('textbox', { name: 'Message' }));
@@ -841,7 +921,7 @@ it('toggles focus between the attached zen composer and the previous control wit
   expect(command.checkCallback!(true)).toBe(true);
   expect(document.activeElement).toBe(noteEditor);
   expect(command.checkCallback!(false)).toBe(true);
-  const input = within(screen.getByRole('region', { name: 'Claudian chat' })).getByRole('textbox', { name: 'Message' });
+  const input = within(screen.getByRole('region', { name: 'Kirodian chat' })).getByRole('textbox', { name: 'Message' });
   expect(document.activeElement).toBe(input);
   expect(scopes).toHaveLength(1);
   expect(tab.dom.inputEl.value).toBe('Unsent draft');
@@ -877,7 +957,7 @@ it('ignores removed focus targets and retains the return target across normal an
   setCollapsed(rightSplit, true);
   noteEditor.focus();
   command.checkCallback!(false);
-  const input = within(screen.getByRole('region', { name: 'Claudian chat' })).getByRole('textbox', { name: 'Message' });
+  const input = within(screen.getByRole('region', { name: 'Kirodian chat' })).getByRole('textbox', { name: 'Message' });
   noteEditor.remove();
   command.checkCallback!(false);
   expect(document.activeElement).toBe(input);
@@ -893,6 +973,47 @@ it('ignores removed focus targets and retains the return target across normal an
   setCollapsed(rightSplit, true);
   command.checkCallback!(false);
   expect(document.activeElement).toBe(noteEditor);
+});
+
+it('closes the resume picker with Escape through the Obsidian keymap', async () => {
+  const { app, view, tab, rightSplit, setCollapsed, scopes } = await createZenFixture();
+  view['wireEventHandlers']();
+  // Obsidian answers Escape at the app scope when no nearer scope consumes it.
+  const appEscape = vi.fn(() => false);
+  app.scope.register([], 'Escape', appEscape);
+  // The keymap resolves unmodified keys through the active scope chain during window capture and
+  // stops a key a handler consumes before it reaches the focused element.
+  type MockKeyScope = {
+    parent?: MockKeyScope;
+    handlers: Array<{ key: string | null; modifiers: string[] | null; func: (event: KeyboardEvent) => unknown }>;
+  };
+  const dispatch = (event: KeyboardEvent) => {
+    for (let scope = (scopes.at(-1) ?? app.scope) as MockKeyScope | undefined; scope; scope = scope.parent) {
+      const handler = scope.handlers.find(entry => entry.key === event.key && !entry.modifiers?.length);
+      if (handler?.func(event) === false) {
+        event.preventDefault();
+        event.stopPropagation();
+        return;
+      }
+    }
+  };
+  window.addEventListener('keydown', dispatch, true);
+  cleanups.push(() => window.removeEventListener('keydown', dispatch, true));
+  setCollapsed(rightSplit, true);
+  const input = tab.dom.inputEl as unknown as HTMLElement;
+  input.focus();
+  // Command detection is covered elsewhere; this opens the picker the command opens.
+  const sessionsCommand = BUILT_IN_COMMANDS.find(command => command.name === 'sessions')!;
+  await tab.controllers.builtInCommandController.execute(
+    sessionsCommand, { supportsNativeHistory: true } as ProviderCapabilities,
+  );
+  const picker = screen.getByRole('listbox', { name: 'Resume conversation' });
+  expect(zenPanel()!.contains(picker)).toBe(true);
+
+  fireEvent.keyDown(input, { key: 'Escape' });
+
+  expect(screen.queryByRole('listbox', { name: 'Resume conversation' })).toBeNull();
+  expect(appEscape).not.toHaveBeenCalled();
 });
 
 it('sends with the existing keyboard rules and leaves note input alone', async () => {
@@ -935,7 +1056,7 @@ it('toggles history through its hotkey command while preserving focus and the ac
   setCollapsed(rightSplit, false);
   seedHistory(tab);
   setCollapsed(rightSplit, true);
-  const panel = screen.getByRole('region', { name: 'Claudian chat' });
+  const panel = screen.getByRole('region', { name: 'Kirodian chat' });
   const show = within(panel).getByRole('button', { name: 'Show conversation' });
   const history = document.getElementById(show.getAttribute('aria-controls')!)!;
   tab.dom.inputEl.value = 'Unsent draft';
@@ -976,7 +1097,7 @@ it('discloses the existing transcript accessibly and remembers the choice for th
   expect(show.getAttribute('aria-expanded')).toBe('false');
   expect(history.classList.contains('claudian-hidden')).toBe(true);
   expect(history.contains(tab.dom.messagesWrapperEl)).toBe(true);
-  expect(screen.getByRole('region', { name: 'Claudian chat' })).toBe(panel);
+  expect(screen.getByRole('region', { name: 'Kirodian chat' })).toBe(panel);
 
   // Moved chat nodes keep their own coverage; this checks the zen chrome.
   expect(await axe(panel.querySelector<HTMLElement>('.claudian-zen-bar')!)).toHaveNoViolations();
@@ -1070,18 +1191,18 @@ it('moves the panel by its grip, docks it magnetically, and remembers where it w
   // drawer, when shown, sits on it, 526px wide.
   Object.defineProperty(rootEl, 'clientWidth', { configurable: true, value: 1000 });
   Object.defineProperty(rootEl, 'clientHeight', { configurable: true, value: 800 });
-  jest.spyOn(rootEl, 'getBoundingClientRect').mockImplementation(() => ({ left: 0, right: 1000, width: 1000, top: 0, bottom: 800, height: 800 } as DOMRect));
+  vi.spyOn(rootEl, 'getBoundingClientRect').mockImplementation(() => ({ left: 0, right: 1000, width: 1000, top: 0, bottom: 800, height: 800 } as DOMRect));
   let panelHeight = 100;
   let drawerHeight = 0;
   const stubPanel = (panel: HTMLElement) => {
     const composerBottom = () => 800 - Number.parseFloat(panel.style.getPropertyValue('--claudian-zen-offset-y') || '0');
-    jest.spyOn(panel, 'getBoundingClientRect').mockImplementation(() => ({
+    vi.spyOn(panel, 'getBoundingClientRect').mockImplementation(() => ({
       left: 200, right: 800, top: composerBottom() + 8 - panelHeight, bottom: composerBottom() + 8,
       width: 600, height: panelHeight,
     } as DOMRect));
-    jest.spyOn(panel.querySelector<HTMLElement>('.claudian-zen-composer')!, 'getBoundingClientRect')
+    vi.spyOn(panel.querySelector<HTMLElement>('.claudian-zen-composer')!, 'getBoundingClientRect')
       .mockImplementation(() => ({ left: 208, right: 792, top: composerBottom() - 60, bottom: composerBottom() } as DOMRect));
-    jest.spyOn(panel.querySelector<HTMLElement>('.claudian-zen-drawer')!, 'getBoundingClientRect')
+    vi.spyOn(panel.querySelector<HTMLElement>('.claudian-zen-drawer')!, 'getBoundingClientRect')
       .mockImplementation(() => ({
         left: 237, right: 763, top: composerBottom() - 60 - drawerHeight, bottom: composerBottom() - 60,
         height: drawerHeight,
@@ -1217,7 +1338,7 @@ it('moves the panel by its grip, docks it magnetically, and remembers where it w
   let statusLeft = 750;
   let statusHeight = 30;
   let statusBottom = 800;
-  jest.spyOn(statusBar, 'getBoundingClientRect').mockImplementation(() => ({
+  vi.spyOn(statusBar, 'getBoundingClientRect').mockImplementation(() => ({
     left: statusLeft, right: 1000, width: 1000 - statusLeft,
     top: statusBottom - statusHeight, bottom: statusBottom, height: statusHeight,
   } as DOMRect));
@@ -1422,22 +1543,233 @@ it('presents one source across multiple views and hands over when it reopens', a
   expect(zenPanel()!.contains(fixture.tab.dom.inputComposerEl)).toBe(true);
 });
 
+describe('toggle chat view hotkey', () => {
+  it.each(['none', 'mounted', 'deferred'])('swaps chat with a non-chat sibling when the other chat is %s', async (otherChat) => {
+    const { toggleChat, addView, addSiblingLeaf, leaf, rightSplit, tab } = await createZenFixture();
+    const olderSibling = addSiblingLeaf('right');
+    Object.assign(olderSibling, { activeTime: testDate({ minutes: -2 }).getTime() });
+    const outline = addSiblingLeaf('right');
+    Object.assign(outline, { activeTime: testDate({ minutes: -1 }).getTime() });
+    if (otherChat !== 'none') {
+      const other = await addView('right');
+      Object.assign(other.leaf, { activeTime: testDate().getTime() });
+      if (otherChat === 'deferred') Object.assign(other.leaf, { view: {}, isDeferred: true });
+    }
+
+    await toggleChat();
+
+    expect(leaf.parent!.selected === outline).toBe(true);
+    expect(rightSplit.collapsed).toBe(false);
+    expect(zenPanel()).toBeNull();
+
+    await toggleChat();
+
+    expect(leaf.parent!.selected).toBe(leaf);
+    expect(document.activeElement).toBe(within(tab.dom.inputComposerEl).getByRole('textbox', { name: 'Message' }));
+  });
+
+  it('hides and re-shows the zen panel while the sidebar stays collapsed', async () => {
+    const { toggleChat, rightSplit, setCollapsed, tab, activeInputSlotEl, workspace, noteEditor } = await createZenFixture();
+    tab.dom.inputEl.value = 'Unsent draft';
+    setCollapsed(rightSplit, true);
+    expect(zenPanel()!.contains(tab.dom.inputComposerEl)).toBe(true);
+
+    await toggleChat();
+
+    expect(zenPanel()).toBeNull();
+    expect(rightSplit.collapsed).toBe(true);
+    expect(tab.dom.inputComposerEl.parentElement).toBe(activeInputSlotEl);
+    workspace.trigger('resize');
+    expect(zenPanel()).toBeNull();
+
+    noteEditor.focus();
+    expect(document.activeElement).toBe(noteEditor);
+    await toggleChat();
+
+    expect(zenPanel()!.contains(tab.dom.inputComposerEl)).toBe(true);
+    expect(rightSplit.collapsed).toBe(true);
+    expect(tab.dom.inputEl.value).toBe('Unsent draft');
+    expect(document.activeElement).toBe(within(tab.dom.inputComposerEl).getByRole('textbox', { name: 'Message' }));
+    expect(workspace.revealLeaf).not.toHaveBeenCalled();
+
+    // Hiding lasts only until the sidebar reopens.
+    await toggleChat();
+    setCollapsed(rightSplit, false);
+    setCollapsed(rightSplit, true);
+    expect(zenPanel()!.contains(tab.dom.inputComposerEl)).toBe(true);
+  });
+
+  it.each([false, true])('collapses a chat-only group with another chat=%s, then shows zen', async (anotherChat) => {
+    const { toggleChat, addView, rightSplit, workspace, tab, noteEditor } = await createZenFixture();
+    if (anotherChat) await addView('right');
+
+    await toggleChat();
+
+    expect(rightSplit.collapsed).toBe(true);
+    workspace.trigger('layout-change');
+    expect(zenPanel()).toBeNull();
+
+    noteEditor.focus();
+    await toggleChat();
+
+    expect(zenPanel()).not.toBeNull();
+    expect(rightSplit.collapsed).toBe(true);
+    expect(document.activeElement).toBe(within(tab.dom.inputComposerEl).getByRole('textbox', { name: 'Message' }));
+  });
+
+  it('hides and restores the shown sidebar chat even when a main-area chat comes first', async () => {
+    const { toggleChat, addView, addSiblingLeaf, leaves, leaf, rightSplit, workspace, tab } = await createZenFixture();
+    const central = await addView('main');
+    leaves.unshift(leaves.pop()!);
+    const outline = addSiblingLeaf('right');
+
+    await toggleChat();
+
+    expect(leaf.parent!.selected).toBe(outline);
+    expect(rightSplit.collapsed).toBe(false);
+
+    await toggleChat();
+
+    expect(leaf.parent!.selected).toBe(leaf);
+    expect(document.activeElement).toBe(within(tab.dom.inputComposerEl).getByRole('textbox', { name: 'Message' }));
+    expect(workspace.revealLeaf).not.toHaveBeenCalledWith(central.leaf);
+  });
+
+  it('ends hiding when the hidden chat\'s sidebar reopens while the other stays collapsed', async () => {
+    const { toggleChat, addView, leftSplit, rightSplit, setCollapsed, tab } = await createZenFixture();
+    const left = await addView('left');
+    setCollapsed(leftSplit, true);
+    expect(zenPanel()!.contains(left.tab.dom.inputComposerEl)).toBe(true);
+
+    await toggleChat();
+    setCollapsed(rightSplit, true);
+    expect(zenPanel()).toBeNull();
+
+    setCollapsed(leftSplit, false);
+    expect(zenPanel()!.contains(tab.dom.inputComposerEl)).toBe(true);
+  });
+
+  it('collapses and restores a lone sidebar chat when zen mode is off and a main-area chat comes first', async () => {
+    const { toggleChat, addView, leaves, leaf, rightSplit, workspace } = await createZenFixture({ enabled: false });
+    const central = await addView('main');
+    leaves.unshift(leaves.pop()!);
+
+    await toggleChat();
+    expect(rightSplit.collapsed).toBe(true);
+
+    await toggleChat();
+
+    expect(rightSplit.collapsed).toBe(false);
+    expect(workspace.revealLeaf).toHaveBeenCalledWith(leaf);
+    expect(workspace.revealLeaf).not.toHaveBeenCalledWith(central.leaf);
+  });
+
+  it('reveals a sidebar chat when zen mode is off', async () => {
+    const { toggleChat, rightSplit, setCollapsed, workspace, leaf } = await createZenFixture({ enabled: false });
+    setCollapsed(rightSplit, true);
+
+    await toggleChat();
+
+    expect(workspace.revealLeaf).toHaveBeenCalledWith(leaf);
+    expect(rightSplit.collapsed).toBe(false);
+    expect(zenPanel()).toBeNull();
+  });
+});
+
 it('releases every moved node and subscription on close and disposal', async () => {
   const fixture = await createZenFixture();
   const { tab, rootEl, rightSplit, setCollapsed, view, zen, workspace } = fixture;
   setCollapsed(rightSplit, true);
   expect(zenPanel()).not.toBeNull();
 
-  view.stopZenModeSource();
+  view['stopZenModeSource']();
   expect(zenPanel()).toBeNull();
   expect(rootEl.classList.contains('claudian-zen-host')).toBe(false);
   expect(tab.dom.inputComposerEl.parentElement).toBe(fixture.activeInputSlotEl);
   expect(tab.dom.contentEl.firstElementChild).toBe(tab.dom.messagesWrapperEl);
 
-  view.startZenModeSource();
+  view['startZenModeSource']();
   expect(zenPanel()).not.toBeNull();
   zen.dispose();
   expect(zenPanel()).toBeNull();
+  view['sessions'].dispose();
   expect(workspace.listenerCount()).toBe(0);
-  expect(screen.queryByRole('region', { name: 'Claudian chat' })).toBeNull();
+  expect(screen.queryByRole('region', { name: 'Kirodian chat' })).toBeNull();
+});
+
+it('announces the current error when the same zen panel binds another failed session', async () => {
+  const host = document.body.createDiv();
+  const panel = new ZenModePanel(host, { keymap: null, parentScope: new Scope(),
+    historyExpanded: false, position: null, onPositionChange() {}, onHistoryExpandedChange() {} });
+  cleanups.push(() => panel.destroy());
+  const source = (message: string): ZenPresentationPort => {
+    const state = new ChatState();
+    state.addMessage({ id: 'prompt', role: 'user', content: 'Please help', timestamp: testDate().getTime() });
+    state.addMessage({ id: 'reply', role: 'assistant', content: message, timestamp: testDate().getTime() });
+    state.recordActivity({ kind: 'error', message });
+    return { state, window, subscribeActivity: listener => state.subscribeActivity(listener),
+      captureScroll: () => ({ top: 0, follow: false }), restoreScroll() {} };
+  };
+  const first = source('Provider overloaded');
+  const second = source('Authentication expired');
+  panel.bind(first, 'claude');
+  const status = within(host).getByRole('status');
+  expect(status.textContent).toBe('Error: Provider overloaded');
+  panel.bind(second, 'claude');
+  expect(status.textContent).toBe('Error: Authentication expired');
+  expect(within(host).getByRole('button', { name: 'Show conversation', description: 'Error: Authentication expired' })).toBeDefined();
+  expect(await axe(host)).toHaveNoViolations();
+
+  const mutations = new MutationObserver(() => undefined);
+  mutations.observe(status, { childList: true, characterData: true, subtree: true });
+  vi.useFakeTimers();
+  try {
+    panel.bind(second, 'claude');
+    vi.advanceTimersByTime(50);
+    expect(status.textContent).toBe('Error: Authentication expired');
+    expect(mutations.takeRecords()).toHaveLength(0);
+  } finally {
+    mutations.disconnect(); vi.useRealTimers();
+  }
+});
+
+it('keeps Open Claudian on the active chat view before applying an explicit destination', async () => {
+  const fixture = await createZenFixture();
+  const second = await fixture.addView('main');
+  fixture.tab.controllers.drafts.restore('main', { content: 'First session draft' });
+  second.tab.controllers.drafts.restore('main', { content: 'Second session draft' });
+  fixture.workspace.getActiveViewOfType.mockReturnValue(second.view);
+  second.tab.composer.focus();
+  expect(second.tab.composer.isFocused()).toBe(true);
+
+  await fixture.views.activateView();
+  expect(fixture.workspace.revealLeaf.mock.calls.at(-1)?.[0] === second.leaf).toBe(true);
+  expect(second.tab.composer.isFocused()).toBe(true);
+  expect(fixture.tab.composer.isFocused()).toBe(false);
+  expect(second.tab.controllers.drafts.capture('main').content).toBe('Second session draft');
+  expect(fixture.tab.controllers.drafts.capture('main').content).toBe('First session draft');
+  expect(fixture.sessions).toHaveLength(0);
+
+  await fixture.views.activateView(fixture.view.leaf);
+  expect(fixture.workspace.revealLeaf.mock.calls.at(-1)?.[0] === fixture.leaf).toBe(true);
+  expect(fixture.tab.composer.isFocused()).toBe(true);
+  fixture.workspace.getActiveViewOfType.mockReturnValue(null);
+  await fixture.views.activateView();
+  expect(fixture.workspace.revealLeaf.mock.calls.at(-1)?.[0] === fixture.leaf).toBe(true);
+  fixture.leaves.splice(fixture.leaves.indexOf(second.leaf), 1);
+  fixture.workspace.getActiveViewOfType.mockReturnValue(second.view);
+  await fixture.views.activateView();
+  expect(fixture.workspace.revealLeaf.mock.calls.at(-1)?.[0] === fixture.leaf).toBe(true);
+  expect(fixture.sessions).toHaveLength(0);
+});
+
+it('retains the first deferred chat leaf fallback when no chat is active', async () => {
+  const fixture = await createZenFixture();
+  const deferredLeaf = { ...fixture.leaf, view: {}, isDeferred: true };
+  fixture.leaves.unshift(deferredLeaf);
+  fixture.workspace.getActiveViewOfType.mockReturnValue(null);
+  await fixture.views.activateView();
+  expect(fixture.workspace.revealLeaf.mock.calls.at(-1)?.[0] === deferredLeaf).toBe(true);
+  expect(fixture.views.getView() === fixture.view).toBe(true);
+  expect(fixture.sessions).toHaveLength(0);
 });

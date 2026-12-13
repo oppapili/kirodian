@@ -1,5 +1,6 @@
 {
   "common": {
+    "inputSuggestions": "输入建议",
     "save": "保存",
     "cancel": "取消",
     "delete": "删除",
@@ -8,11 +9,17 @@
     "clearAll": "清除全部",
     "error": "错误",
     "confirm": "确认",
-    "refresh": "刷新"
+    "refresh": "刷新",
+    "retry": "重试",
+    "none": "无"
   },
   "chat": {
+    "errorDetails": {
+      "summary": "错误详情"
+    },
     "promptSuggestionHint": "按 Tab 接受",
     "selectAvailableModel": "请先选择可用的模型再发送。",
+    "reloadingHistory": "此对话在 Kirodian 之外发生了变化，正在重新加载。加载完成后请重新发送。",
     "selectAvailableTitleModel": "请在 Kirodian 设置中选择可用的标题生成模型。",
     "rewind": {
       "confirmMessage": "回退到此处？此消息之后的文件更改可能被覆盖或删除。此操作无法撤销。",
@@ -51,9 +58,14 @@
     "quote": {
       "buttonLabel": "引用"
     },
+    "codeBlock": {
+      "copyAriaLabel": "复制 {language} 代码",
+      "copied": "已复制！"
+    },
     "sideChat": {
       "title": "侧边对话",
       "collapse": "收起",
+      "fullHeight": "全高显示",
       "discard": "放弃",
       "statusPreparing": "准备中",
       "statusQueued": "{count} 条排队中",
@@ -75,7 +87,7 @@
       "busySide": "侧边对话仍在回复，请等待其完成。"
     },
     "zen": {
-      "regionLabel": "Claudian 聊天",
+      "regionLabel": "Kirodian 聊天",
       "showHistory": "显示对话",
       "move": "移动聊天面板",
       "working": "处理中…",
@@ -89,15 +101,330 @@
       "toolCompleted": "{tool} · 已完成",
       "toolFailed": "{tool} · 失败",
       "toolBlocked": "{tool} · 已阻止"
+    },
+    "composer": {
+      "placeholder": "请求修改、@提及文件、运行 /命令",
+      "message": "消息",
+      "dropImage": "将图片拖到这里",
+      "moreContext": "显示另外 {count} 项上下文",
+      "showLess": "收起",
+      "moreItems": "+{count} 项"
+    },
+    "worked": "已完成工作",
+    "taskNotification": "任务通知",
+    "copyMessage": "复制消息",
+    "showEarlierMessages": "显示更早的消息",
+    "renderFailed": "消息内容渲染失败。",
+    "interruptedHint": "· 你希望 Kirodian 改做什么？",
+    "sessions": {
+      "empty": "暂无对话",
+      "noMatch": "没有匹配的会话",
+      "resume": "继续对话",
+      "loading": "正在加载对话…",
+      "current": "当前会话",
+      "loadFailed": "加载对话失败"
+    },
+    "linkedContent": {
+      "label": "关联内容：",
+      "choices": "关联内容选项",
+      "noMatch": "没有匹配的文件或文件夹",
+      "missing": "内容缺失",
+      "path": "关联内容：{path}",
+      "missingPath": "关联内容：{path}。内容缺失",
+      "noContent": "无关联内容",
+      "missingNotice": "关联内容缺失：{path}",
+      "openFailed": "打开关联内容失败：{error}"
+    },
+    "questions": {
+      "title": "问题",
+      "submit": "提交",
+      "review": "检查你的回答",
+      "ready": "准备提交回答了吗？",
+      "sending": "正在发送…",
+      "submitAnswers": "提交回答",
+      "notAnswered": "未回答",
+      "customAnswer": "输入你的回答…",
+      "secret": "输入私密内容…",
+      "editAnswer": "修改“{question}”的回答",
+      "waiting": "等待回答…",
+      "noOptions": "未记录选项",
+      "sendFailed": "无法发送回答，请重试。",
+      "answerBelow": "请在下方的问题面板中回答。",
+      "expired": "问题已过期。",
+      "notSent": "回答未发送，请重试。",
+      "unsupportedReply": "此问题无法接受该回答。",
+      "uncertainDelivery": "无法确认回答是否送达。为避免重复发送，未将其重新加入队列。",
+      "differentConversation": "此问题属于另一段对话。",
+      "sideUnavailable": "此侧边对话已不可用。"
+    },
+    "tools": {
+      "calls": "工具调用",
+      "output": "输出",
+      "noResult": "无结果",
+      "noMatches": "未找到匹配项",
+      "tasksUpdated": "任务已更新",
+      "noChanges": "无变更",
+      "moreLines": "…还有 {count} 行",
+      "moreCharacters": "…还有 {count} 个字符",
+      "running": "运行中…",
+      "noOutput": "无输出",
+      "status": {
+        "running": "状态：运行中",
+        "completed": "状态：已完成",
+        "error": "状态：错误",
+        "cancelled": "状态：已取消",
+        "blocked": "状态：已阻止"
+      },
+      "inProgress": "状态：进行中",
+      "writing": "正在写入…",
+      "done": "已完成",
+      "errorResult": "错误",
+      "tasks": "任务",
+      "taskProgress": "任务 {completed}/{total}",
+      "taskProgressLabel": "任务（{completed}/{total}）",
+      "changes": "变更：+{added} -{removed}",
+      "fileDeleted": "文件已删除",
+      "noTextDiff": "没有可用的文本差异",
+      "patch": "补丁",
+      "files": "{count} 个文件",
+      "file": "文件",
+      "enteringPlan": "正在进入规划模式",
+      "planComplete": "规划完成",
+      "messageAgent": "向代理发送消息",
+      "listDestinations": "列出目标",
+      "messageSession": "向会话发送消息",
+      "stopSession": "停止会话",
+      "readSession": "读取会话",
+      "continueAgent": "继续代理任务",
+      "listAgents": "列出代理",
+      "interruptAgent": "中断代理",
+      "allAgents": "所有代理",
+      "commandPlaceholder": "命令",
+      "filesPlaceholder": "文件",
+      "patternPlaceholder": "匹配模式",
+      "toolsPlaceholder": "工具",
+      "agentCount": "{count} 个代理",
+      "agentCountPlural": "{count} 个代理"
+    },
+    "citations": {
+      "memoryUsed": "引用的记忆",
+      "source": "{count} 个来源",
+      "sources": "{count} 个来源"
+    },
+    "web": {
+      "findInPage": "在页面中查找",
+      "openPage": "打开页面",
+      "urlUnavailable": "网址不可用",
+      "clickLink": "点击链接 {id}",
+      "pattern": "匹配模式：{pattern}",
+      "query": "搜索词：{query}",
+      "altQuery": "备选搜索词：{query}",
+      "search": "搜索网页",
+      "moreQueries": "…还有 {count} 个搜索词",
+      "clickInPage": "在 {url} 中点击链接 {id}",
+      "open": "打开 {url}",
+      "find": "查找“{pattern}”",
+      "inPage": "在 {url} 中{action}",
+      "operations": "{count} 个网页操作",
+      "searchTerm": "搜索"
+    },
+    "permissionMode": {
+      "label": "权限模式",
+      "current": "权限模式：{mode}",
+      "changeFailed": "切换权限模式失败",
+      "claude": {},
+      "codex": {}
+    },
+    "thinking": {
+      "active": "思考中，已用时 {seconds} 秒…",
+      "completed": "思考了 {seconds} 秒",
+      "label": "思考过程"
+    },
+    "suggestions": {
+      "loading": "正在加载…",
+      "noMatches": "无匹配项",
+      "loadFailed": "无法加载建议",
+      "retryHint": "再次输入以重试",
+      "providerLoading": "正在加载提供商命令…",
+      "providerRetry": "重新查找提供商命令"
+    },
+    "approval": {
+      "title": "需要授权",
+      "question": "允许此操作吗？",
+      "deny": "拒绝",
+      "allowOnce": "允许一次",
+      "alwaysAllow": "始终允许",
+      "mcpRequest": "MCP 请求",
+      "mcpServer": "MCP 服务器： {server}",
+      "decline": "拒绝",
+      "allow": "允许",
+      "cancelRequest": "取消此请求。",
+      "declineRequest": "拒绝此请求。",
+      "acceptRequest": "接受此请求。",
+      "fileChange": "文件修改",
+      "fileChangeReason": "文件修改：{reason}",
+      "permissionRequest": "权限请求",
+      "permissionReason": "权限请求：{reason}",
+      "networkAccess": "允许通过 {protocol} 访问 {host}",
+      "execute": "执行：{command}",
+      "executeCommand": "执行命令",
+      "allowSimilar": "允许类似命令",
+      "execPolicy": "批准并保存执行策略变更。",
+      "host": "主机",
+      "allowHost": "在此会话中允许 {host}",
+      "denyHost": "在此会话中拒绝 {host}",
+      "allowRule": "对 {host} 应用允许规则。",
+      "denyRule": "对 {host} 应用拒绝规则。",
+      "details": "{tool} 授权详情",
+      "unexpectedSelection": "意外的授权选项：“{value}”",
+      "runCommand": "运行命令：{pattern}",
+      "readFile": "读取文件：{pattern}",
+      "writeFile": "写入文件：{pattern}",
+      "editFile": "编辑文件：{pattern}",
+      "searchFiles": "搜索匹配的文件：{pattern}",
+      "searchContent": "搜索匹配的内容：{pattern}",
+      "unknownPattern": "（未知）"
+    },
+    "disclosure": {
+      "expand": "{label} - 点击展开",
+      "collapse": "{label} - 点击折叠"
+    },
+    "removeItem": "移除{item}",
+    "agent": "代理：{agent}",
+    "images": {
+      "unsupportedProvider": "此提供商不支持图片附件。",
+      "tooLarge": "图片超过 {size} 的大小限制。",
+      "unsupportedType": "不支持的图片格式。",
+      "attachFailed": "添加图片附件失败。",
+      "label": "图片",
+      "numbered": "图片 {number}",
+      "attachment": "图片附件：{name} · {size}",
+      "fileNotFound": "{message}（文件不存在）",
+      "permissionDenied": "{message}（无访问权限）",
+      "preview": "图片预览：{name}",
+      "closePreview": "关闭图片预览"
+    },
+    "pi": {},
+    "sessionMessage": {
+      "undelivered": "无法投递来自 {senders} 的消息。",
+      "fromLabel": "来自会话："
+    },
+    "sessionTools": {
+      "noSessions": "没有会话",
+      "thisSession": "本会话",
+      "truncated": "还有更多会话未显示",
+      "recipient": "接收方",
+      "model": "模型",
+      "reasoning": "推理",
+      "message": "消息",
+      "openSession": "打开会话 {sessionId}",
+      "openProviderSession": "打开 {provider} 会话 {sessionId}",
+      "sessionMissing": "该会话已不存在。",
+      "openFailed": "无法打开会话：{message}",
+      "openUnavailable": "无法从此处打开会话。",
+      "providersIncluded": "已包含可用的提供商和模型",
+      "newSession": "新会话",
+      "session": "会话",
+      "turns": "轮次",
+      "turnRange": "{from}–{to}，共 {total}",
+      "noTurns": "暂无",
+      "mode": "投递方式",
+      "modeSteer": "插入正在进行的轮次",
+      "modeInterrupt": "中断当前工作"
+    },
+    "navigation": {
+      "scrollToTop": "滚动到顶部",
+      "previousMessage": "上一条消息",
+      "directory": "对话目录",
+      "nextMessage": "下一条消息",
+      "scrollToBottom": "滚动到底部",
+      "emptyDirectory": "此对话中暂无用户提示词"
+    },
+    "projects": {
+      "header": "项目",
+      "options": "项目选项",
+      "sortBy": "项目排序方式",
+      "sort": {
+        "lastActivity": "最近活动",
+        "created": "创建时间"
+      },
+      "noSessions": "暂无会话",
+      "newSessionIn": "在 {name} 中新建会话",
+      "actionsFor": "{name} 的操作",
+      "newProjectAction": "新建项目",
+      "chipLabel": "项目：{name}",
+      "noProject": "无项目",
+      "menu": {
+        "edit": "编辑项目",
+        "openMemory": "打开项目记忆",
+        "archive": "归档项目",
+        "restore": "恢复项目",
+        "pin": "固定项目",
+        "unpin": "取消固定项目",
+        "delete": "删除项目",
+        "moveTo": "移动到项目…",
+        "moveSelectionTo": "将 {count} 个会话移动到项目…",
+        "removeFrom": "从项目中移除",
+        "removeSelectionFrom": "从项目中移除 {count} 个会话",
+        "newProject": "新建项目…"
+      },
+      "deleteConfirm": "删除项目“{name}”并将其记忆文件移到废纸篓？会话会保留，但不再属于任何项目。",
+      "errors": {
+        "create": "创建项目失败",
+        "update": "更新项目失败",
+        "delete": "删除项目失败",
+        "archive": "无法归档项目",
+        "restore": "无法恢复项目",
+        "pin": "更新项目固定状态失败",
+        "reorder": "重新排序项目失败",
+        "move": "将会话移动到项目失败",
+        "remove": "从项目中移除会话失败",
+        "start": "在此项目中新建会话失败"
+      },
+      "editor": {
+        "titleNew": "新建项目",
+        "titleEdit": "编辑项目",
+        "name": "名称",
+        "nameDesc": "显示在会话管理器和成员会话中。",
+        "namePlaceholder": "项目名称",
+        "instructions": "指令",
+        "instructionsDesc": "从下一轮起添加到每个成员会话的系统提示词中。",
+        "memoryPath": "记忆文件",
+        "memoryPathDesc": "项目记忆文件在库中的路径。缺少 .md 扩展名时会自动添加。更改后会移动该文件。",
+        "memoryPathPlaceholder": "文件夹/MEMORY.md",
+        "memoryPathInvalid": "请输入库内的文件路径，例如 Projects/MEMORY.md。",
+        "memoryPathTaken": "{path} 已被某个文件或其他项目使用。",
+        "openMemory": "打开",
+        "nameRequired": "请输入项目名称。"
+      },
+      "memory": {
+        "title": "项目记忆：{name}",
+        "reload": "重新加载",
+        "overwrite": "覆盖",
+        "recreate": "从模板重新创建",
+        "edit": "编辑",
+        "preview": "预览",
+        "missing": "项目记忆文件不存在。",
+        "conflict": "记忆文件在加载后已被修改。重新加载将丢弃你的编辑，覆盖则保留你的编辑。",
+        "loadFailed": "加载项目记忆失败",
+        "saveFailed": "保存项目记忆失败",
+        "saved": "项目记忆已保存",
+        "loading": "加载中…",
+        "updated": "{time}更新",
+        "changedOutside": "记忆文件已在此窗口之外被更新，可能是代理所为。",
+        "keepMine": "保留我的编辑",
+        "discardConfirm": "放弃对项目记忆的未保存更改？",
+        "discard": "放弃",
+        "emptyHint": "代理会随着项目推进填写这里。"
+      }
     }
   },
   "settings": {
-    "title": "Kirodian 设置",
     "tabs": {
       "general": "通用",
       "providers": "提供商",
-      "claude": "Claude",
-      "skills": "技能"
+      "skills": "技能",
+      "claude": "Claude"
     },
     "providerSettings": {
       "unavailable": "提供商设置不可用。",
@@ -149,39 +476,14 @@
       "name": "需要 Command/Ctrl+Enter 发送",
       "desc": "启用后，Enter 会插入换行。macOS 使用 Command+Enter 发送；Windows 和 Linux 使用 Ctrl+Enter 发送。"
     },
-    "hotkeys": "快捷键",
-    "inlineEditHotkey": {
-      "name": "内联编辑"
-    },
-    "openChatHotkey": {
-      "name": "打开聊天"
-    },
-    "newSessionHotkey": {
-      "name": "替换当前会话"
-    },
-    "newTabHotkey": {
-      "name": "新建"
-    },
-    "closeTabHotkey": {
-      "name": "关闭标签页"
-    },
-    "slashCommands": {
-      "name": "命令与技能",
-      "desc": "管理存储在 .claude/commands/ 和 .claude/skills/ 中的 Vault 级命令与技能。由 /名称 触发。"
-    },
-    "hiddenSlashCommands": {
-      "name": "隐藏命令与技能",
-      "desc": "从下拉菜单中隐藏特定的命令与技能。适用于隐藏与 Kirodian 无关的 Claude Code 条目。每行输入一个名称，无需前导斜杠。",
-      "placeholder": "commit\nbuild\ntest"
-    },
     "safety": "安全",
     "loadUserSettings": {
       "name": "加载用户 Claude Code 设置",
       "desc": "从 ~/.claude 加载用户级 Claude Code 配置：settings.json、技能、命令、智能体和插件。禁用时仅可使用仓库级配置。启用后，用户的权限规则可能绕过安全模式。"
     },
-    "claudeSafeMode": {
-      "name": "安全模式",
-      "desc": "启用 Safe 开关时使用的权限模式。"
+    "codexSandbox": {
+      "name": "沙盒",
+      "desc": "代我审批 和 请求审批 模式下的文件访问权限。只读模式会在每次编辑前请求确认；完全访问 会忽略此设置。"
     },
     "environment": "环境",
     "sharedEnvironment": {
@@ -266,6 +568,10 @@
       "name": "流式传输时延迟渲染数学公式",
       "desc": "响应流式传输时显示原始 LaTeX，并在每个文本块完成后只渲染一次数学公式。"
     },
+    "pluginRenderedFenceLanguages": {
+      "name": "由插件渲染的代码块语言",
+      "desc": "每行一个代码块语言，交给在笔记中渲染它的插件（例如 vega-lite）。在回复完成后渲染。其他代码块始终以代码显示。"
+    },
     "expandFileEditsByDefault": {
       "name": "默认展开文件编辑",
       "desc": "Write 和 Edit diff 首次出现时以展开状态显示。"
@@ -310,9 +616,9 @@
     },
     "providerEnablement": {
       "name": "启用 {provider}",
-      "desc": "让已启用的 {provider} 模型可用于新对话。禁用后，现有会话仍会保留。",
       "lastProviderWarning": "至少需要启用一个提供商，Kirodian 才能正常工作。",
-      "noModelsWarning": "未启用任何 {provider} 模型。请前往下方的“模型”部分并至少启用一个模型。"
+      "noModelsWarning": "未启用任何 {provider} 模型。请前往下方的“模型”部分并至少启用一个模型。",
+      "desc": "让已启用的 {provider} 模型可用于新对话。禁用后，现有会话仍会保留。"
     },
     "modelPicker": {
       "name": "可见模型",
@@ -344,22 +650,24 @@
       "stale": "{provider} 模型目录已过期。点击“发现”以刷新。"
     },
     "claude": {
-      "promptSuggestions": {
-        "name": "提示词建议",
-        "desc": "在空白输入框中显示 Claude 预测的下一条提示词。每条建议都会在每轮对话后额外发起一次 Claude 请求，可能更快耗尽用量额度。"
+      "promptSuggestions": {},
+      "responseStyle": {}
+    },
+    "codex": {
+      "installationMethod": {},
+      "cliPath": {
+        "validation": {}
       },
-      "configuration": "配置",
-      "responseStyle": {
-        "name": "回复风格",
-        "desc": "Claude Code 回复所用的输出风格，包括自定义风格。“Claude Code 设置”沿用你的 Claude Code 配置。刷新模型或开始聊天时会更新列表。",
-        "default": "默认",
-        "inherit": "Claude Code 设置"
-      }
+      "wslDistroOverride": {},
+      "safeMode": {},
+      "responseStyle": {},
+      "responseVerbosity": {},
+      "reasoningSummary": {},
+      "ultraEffort": {},
+      "environment": {}
     },
     "agentSkills": {
-      "sectionTitle": "Skills",
       "sharedExpectation": "Manage shared skills in .agents/skills/ for compatible providers.",
-      "sharedExpectationKiro": "Manage Kiro skills in .kiro/skills/ (kiro-cli does not read .agents/skills/).",
       "noSkills": "No shared skills configured. Click + to create one.",
       "skillBadge": "skill",
       "diagnosticsTitle": "Skills needing attention",
@@ -393,90 +701,90 @@
         "title": "删除共享技能",
         "description": "整个技能文件夹（包括脚本、参考资料和资源）将被移到回收站。",
         "confirm": "移到回收站"
+      },
+      "sectionTitle": "Skills",
+      "sharedExpectationKiro": "Manage Kiro skills in .kiro/skills/ (kiro-cli does not read .agents/skills/)."
+    },
+    "opencode": {
+      "environment": {},
+      "migrationNotice": {}
+    },
+    "pi": {
+      "environment": {},
+      "models": {}
+    },
+    "grok": {
+      "environment": {}
+    },
+    "kiro": {
+      "cliName": "Kiro CLI",
+      "environment": {
+        "name": "Kiro 环境变量",
+        "desc": "仅传递给 Kiro 的环境变量。自定义模型的密钥保留在此提供商范围内，并在原生配置中通过 env_key 引用。"
       }
     },
+    "deepseek": {
+      "installation": {},
+      "codeMode": {},
+      "presetPlugins": {},
+      "environment": {}
+    },
     "skills": {
-      "subTabs": {
-        "claude": "Claude Code",
-        "shared": "其他服务商"
-      },
-      "claudeHelp": ".claude/skills/ 中的 Claude Code 技能和 .claude/commands/ 中的命令。",
-      "sharedHelp": ".agents/skills/ 中供 Codex CLI、OpenCode、Pi 和 Grok Build 使用的共享技能。",
-      "status": {
-        "error": "无法读取技能文件夹:{message}"
-      },
-      "synced": "已同步",
-      "actions": {
-        "sync": "同步",
-        "resync": "重新同步"
-      },
-      "commands": {
-        "title": "Claude Code 命令",
-        "hint": "命令仅在 Claude Code 中可用。建议将其转换为技能。",
-        "badge": "命令",
-        "empty": ".claude/commands 中没有命令。",
-        "convert": "转换为技能",
-        "editTitle": "编辑命令",
-        "convertTitle": "将命令转换为技能",
-        "nameDesc": ".claude/commands 下不含 .md 的路径;嵌套命令使用 /",
-        "descriptionDesc": "显示在命令菜单中的可选描述",
-        "updated": "已更新命令“{name}”。",
-        "converted": "已将命令转换为技能“{name}”。",
-        "deleted": "已将命令“{name}”移到回收站。",
-        "deleteTitle": "删除命令",
-        "deleteDescription": "命令文件将被移到回收站。",
-        "collisionFailed": "名为“{name}”的命令已存在。"
-      },
+      "subTabs": {},
+      "status": {},
+      "actions": {},
+      "commands": {},
       "droppedFrontmatterWarning": "保存后仅保留名称和描述。以下键将被移除,服务商的行为可能改变:{keys}",
-      "hidden": {
-        "name": "隐藏的命令和技能",
-        "desc": "在所有服务商的命令菜单中隐藏命令和技能。输入不带前导斜杠的准确名称,每行一个(Pi 技能使用 skill:名称)。",
-        "placeholder": "commit\ncompact\nskill:review"
-      },
+      "hidden": {},
       "sync": {
-        "title": "同步技能",
-        "repairTitle": "修复技能链接",
-        "loading": "正在检查技能文件夹...",
-        "intro": "同步会把 Claude Code 的技能和命令合并到 .agents/skills,并将 .claude/skills 链接到那里。",
-        "pros": {
-          "oneList": "所有服务商共用一个列表。",
-          "newSkills": "新技能在所有地方可用。"
-        },
-        "cons": {
-          "dropped": "仅保留名称和描述;服务商专属的设置会被移除,行为可能改变。",
-          "claudeSyntax": "仅 Claude Code 支持的语法在其他服务商中无效:{names}"
-        },
-        "attentionTitle": "需要处理",
-        "nothingNeedsAttention": "没有需要处理的项目。",
-        "nameField": "名称",
-        "descriptionField": "描述",
-        "ready": "已就绪",
-        "problems": {
-          "name": "名称无效。请使用小写字母、数字和连字符。",
-          "description": "缺少描述。",
-          "instructions": "没有指令。请在文件中补充后重新同步。",
-          "unreadable": "无法读取其 frontmatter。请修正文件后重新同步。",
-          "sharedConflict": "名为“{name}”的共享技能已存在。",
-          "itemConflict": "另一个项目也叫“{name}”。"
-        },
-        "options": {
-          "fix": "修复",
-          "replace": "替换共享技能",
-          "discard": "丢弃(移到回收站)",
-          "keep": "保留为命令"
-        },
-        "continue": "继续",
-        "confirmTitle": "用链接替换 .claude/skills?",
-        "confirmBody": ".claude/skills 将被替换为指向 .agents/skills 的链接。此操作无法撤销。",
-        "repairBody": ".claude/skills 将被替换为指向 .agents/skills 的链接。它当前指向的文件夹不会被修改。",
-        "linkBody": "将 .claude/skills 创建为指向 .agents/skills 的链接,让 Claude Code 使用共享技能。不会移动任何文件。",
-        "linkWithItemsBody": "命令将变成技能,随后 .claude/skills 被创建为指向 .agents/skills 的链接。此操作无法撤销。",
-        "devicesWarning": "此库在多台设备间同步?链接可能不会同步,请在每台设备上执行同步。",
-        "confirm": "同步并链接",
-        "partial": "同步在创建链接前停止。请修复以下项目后重新同步。",
-        "failed": "同步失败:{message}",
-        "summary": "已移动 {moved},已转换 {converted},已移到回收站 {trashed},已移除 {unlinked} 个链接。"
+        "pros": {},
+        "cons": {},
+        "problems": {},
+        "options": {}
       }
+    },
+    "title": "Kirodian 设置",
+    "hotkeys": "快捷键",
+    "inlineEditHotkey": {
+      "name": "内联编辑"
+    },
+    "openChatHotkey": {
+      "name": "打开聊天"
+    },
+    "newSessionHotkey": {
+      "name": "替换当前会话"
+    },
+    "newTabHotkey": {
+      "name": "新建"
+    },
+    "closeTabHotkey": {
+      "name": "关闭标签页"
+    },
+    "slashCommands": {
+      "name": "命令与技能",
+      "desc": "管理存储在 .claude/commands/ 和 .claude/skills/ 中的 Vault 级命令与技能。由 /名称 触发。"
+    },
+    "hiddenSlashCommands": {
+      "name": "隐藏命令与技能",
+      "desc": "从下拉菜单中隐藏特定的命令与技能。适用于隐藏与 Kirodian 无关的 Claude Code 条目。每行输入一个名称，无需前导斜杠。",
+      "placeholder": "commit\nbuild\ntest"
+    },
+    "claudeSafeMode": {
+      "name": "安全模式",
+      "desc": "启用 Safe 开关时使用的权限模式。"
+    },
+    "executionTarget": {
+      "installationMethod": {
+        "name": "安装方式",
+        "desc": "Kirodian 在 Windows 上启动 {provider} 的方式。原生 Windows 使用 Windows 可执行文件路径；WSL 会在所选发行版内启动 Linux CLI。",
+        "nativeWindows": "原生 Windows",
+        "wsl": "WSL"
+      },
+      "wslDistroOverride": {
+        "name": "WSL 发行版覆盖",
+        "desc": "可选高级覆盖。留空时会尽可能从 WSL 工作区路径推断发行版，否则使用默认 WSL 发行版。"
+      },
+      "wslWindowsPath": "WSL 模式需要 Linux 命令或 Linux 绝对路径，而不是 Windows 可执行文件路径。"
     }
   }
 }

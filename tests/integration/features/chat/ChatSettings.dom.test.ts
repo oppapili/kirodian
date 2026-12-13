@@ -1,8 +1,9 @@
-/** @jest-environment jsdom */
+/** @vitest-environment jsdom */
 import '@/providers';
 
 import { deserialize, serialize } from 'node:v8';
 
+import { createSessionRuntimePool } from '@test/helpers/features/chat/SessionRuntimePoolHarness';
 import { createHarness, releaseSideChatHarnesses } from '@test/helpers/features/chat/SideChatDOMHarness';
 import { FakeSideSession } from '@test/helpers/features/chat/SideChatSessionHarness';
 import { modelCatalogCases } from '@test/helpers/providerModelCatalogs';
@@ -12,6 +13,7 @@ import { App, Component } from 'obsidian';
 import { ChatModelSelectionCoordinator } from '@/app/settings/ChatModelSelectionCoordinator';
 import { DEFAULT_CLAUDIAN_SETTINGS } from '@/app/settings/defaultSettings';
 import { SettingsCoordinator } from '@/app/settings/SettingsCoordinator';
+import { ProviderExecutionLifecycleRegistry } from '@/core/execution';
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import { ProviderWorkspaceRegistry } from '@/core/providers/ProviderWorkspaceRegistry';
 import { formatReasoningValueLabel } from '@/core/providers/reasoning';
@@ -19,11 +21,12 @@ import type { ProviderId } from '@/core/providers/types';
 import type { ClaudianSettings, Conversation } from '@/core/types';
 import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 import { getChatSettingsSnapshot } from '@/features/chat/ChatSettings';
+import { updateSessionProviderSettings } from '@/features/chat/sessions/sessionSettings';
 import { destroyTab } from '@/features/chat/tabs/TabLifecycle';
-import { updateTabProviderSettings } from '@/features/chat/tabs/tabProviderSettings';
 import { refreshTabProviderUI } from '@/features/chat/tabs/tabProviderUI';
 import { createTabRuntime } from '@/features/chat/tabs/TabRuntimeFactory';
 import type { AssembledTabRuntime } from '@/features/chat/tabs/types';
+import { updateCurrentKiroCatalog } from '@/providers/kiro/settings';
 import { VaultMentionDataProvider } from '@/shared/mention/VaultMentionDataProvider';
 
 const originalResizeObserver = globalThis.ResizeObserver;
@@ -36,16 +39,38 @@ afterEach(async () => {
   globalThis.ResizeObserver = originalResizeObserver;
   globalThis.structuredClone = originalStructuredClone;
   ProviderWorkspaceRegistry.clear();
-  jest.restoreAllMocks();
+  vi.restoreAllMocks();
   await releaseSideChatHarnesses();
 });
 
 function createSettings({ id, populate }: typeof modelCatalogCases[number], advertisesHigh = true): ClaudianSettings {
   const settings = JSON.parse(JSON.stringify(DEFAULT_CLAUDIAN_SETTINGS)) as typeof DEFAULT_CLAUDIAN_SETTINGS;
   populate(settings);
-  const config = settings.providerConfigs[id]!;
   const levels = advertisesHigh ? ['low', 'medium', 'high'] : ['low', 'medium'];
-  if (id === 'claude') (config.discoveredModels as Array<Record<string, unknown>>)[0].supportedEffortLevels = levels;
+  if (id === 'kiro') {
+    // Advertise the selected model's reasoning efforts through the kiro catalog.
+    updateCurrentKiroCatalog(settings, {
+      defaultModelId: null,
+      fingerprint: 'test-fingerprint',
+      refreshedAt: 0,
+      models: [
+        {
+          rawId: 'sonnet',
+          displayName: 'Selected label',
+          description: 'Selected metadata',
+          reasoningEfforts: levels.map(value => ({ label: value, value })),
+          supportsReasoning: true,
+        },
+        {
+          rawId: 'unselected-catalog-entry',
+          displayName: 'Unselected',
+          description: '',
+          reasoningEfforts: [],
+          supportsReasoning: false,
+        },
+      ],
+    });
+  }
   settings.savedProviderModel = { [id]: 'old-model' };
   settings.savedProviderEffort = { [id]: 'high' };
   return settings;
@@ -57,12 +82,14 @@ function createChatHarness(settings: ClaudianSettings, id: ProviderId, selected:
   const app = new App();
   Object.assign(app.vault.adapter, { basePath: '/vault' });
   Object.assign(app.vault, { on: () => ({}), offref: () => undefined });
+  // A blank draft tab resets its auto-linked content from the active file on model creation.
+  Object.assign(app.workspace, { getActiveFile: () => null });
   const conversations: Conversation[] = [];
   const tabs: AssembledTabRuntime[] = [];
   const sessions: FakeSideSession[] = [];
-  const persist = jest.fn(async () => undefined);
+  const persist = vi.fn(async () => undefined);
   const settingsCoordinator = new SettingsCoordinator(settings, persist);
-  jest.spyOn(ProviderRegistry, 'createExecutionBackend').mockImplementation((_host, providerId = 'claude') => ({
+  vi.spyOn(ProviderRegistry, 'createExecutionBackend').mockImplementation((_host, providerId = 'kiro') => ({
     providerId,
     createSession: config => {
       const session = new FakeSideSession(config);
@@ -74,6 +101,7 @@ function createChatHarness(settings: ClaudianSettings, id: ProviderId, selected:
   const plugin = {
     ...(harness.plugin as ChatFeatureHost), app, settings,
     chatModelSelection: new ChatModelSelectionCoordinator(settingsCoordinator),
+    providerHost: { executionLifecycleRegistry: new ProviderExecutionLifecycleRegistry() },
     executionPersistence: {
       registerExecutionBinding: () => undefined,
       releaseExecutionBinding: () => undefined,
@@ -82,7 +110,7 @@ function createChatHarness(settings: ClaudianSettings, id: ProviderId, selected:
       recordConversationActivity: async () => undefined,
     },
     getActiveEnvironmentVariables: () => '',
-    getConversationSummary(id: string) { return (this as unknown as { getConversationSync: (id: string) => any }).getConversationSync(id); },
+    getConversationSummary(id: string) { return plugin.getConversationSync(id); },
     getConversationSync: (conversationId: string) => conversations.find(entry => entry.id === conversationId),
     getConversationById: async (conversationId: string) => conversations.find(entry => entry.id === conversationId),
     getConversationList: () => conversations,
@@ -91,52 +119,53 @@ function createChatHarness(settings: ClaudianSettings, id: ProviderId, selected:
     mutateSettings: settingsCoordinator.mutate.bind(settingsCoordinator),
     getCommittedSettings: settingsCoordinator.getCommittedSettings.bind(settingsCoordinator),
   } as unknown as ChatFeatureHost;
-  const createTab = async () => {
-    const conversation = {
+  // The merged tab factory acquires a real session runtime from the plugin's pool;
+  // a blank tab stays a draft so selectDraft can retarget its provider.
+  const createTab = async (blank = false, existingId?: string) => {
+    const conversation = conversations.find(entry => entry.id === existingId) ?? {
       id: `conversation-${conversations.length}`, providerId: id, selectedModel: selected,
       messages: [...harness.tab.state.messages], sessionId: `session-${conversations.length}`,
     } as unknown as Conversation;
-    conversations.push(conversation);
+    if (!blank && !existingId) conversations.push(conversation);
+    // createSessionRuntimePool no longer assigns the pool onto the host, so wire it in here.
+    if (!plugin.sessionRuntimes) Object.assign(plugin, { sessionRuntimes: createSessionRuntimePool(() => plugin) });
     const tab = await createTabRuntime({
       plugin,
       component: Object.assign(new Component(), { registerDomEvent: () => undefined, registerEvent: () => undefined }) as never,
       containerEl: document.body.appendChild(document.createElement('div')),
       mentionDataProvider: new VaultMentionDataProvider(plugin.app),
-      conversation, getProviderCatalogConfig: () => null, isRuntimeLive: () => true,
+      conversation: blank ? undefined : conversation, providerId: id, draftModel: selected,
+      getProviderCatalogConfig: () => null, isRuntimeLive: () => true,
+      openConversation: async () => {}, startNewConversation: async () => {},
     });
-    tab.state.currentConversationId = conversation.id;
-    tab.state.messages = conversation.messages;
+    if (!blank) {
+      tab.state.currentConversationId = conversation.id;
+      tab.state.messages = conversation.messages;
+    }
     tabs.push(tab);
     return tab;
   };
   return { createTab, tabs, sessions, persist, plugin };
 }
 
-function reasoningSlider(tab: AssembledTabRuntime): HTMLInputElement {
-  // The slider lives in the model popover, which stays closed in these tests.
-  return within(tab.dom.inputComposerEl).getByRole('slider', { hidden: true }) as HTMLInputElement;
+function reasoningList(tab: AssembledTabRuntime): HTMLElement | null {
+  // The levels live in the model popover, which stays closed in these tests.
+  return within(tab.dom.inputComposerEl).queryByRole('listbox', { name: 'Thinking', hidden: true });
 }
 
-/** The labels the slider announces at each stop, read the way assistive technology hears them. */
-function reasoningStops(tab: AssembledTabRuntime): string[] {
-  const slider = reasoningSlider(tab);
-  const original = slider.value;
-  const labels: string[] = [];
-  for (let index = Number(slider.min); index <= Number(slider.max); index++) {
-    fireEvent.input(slider, { target: { value: String(index) } });
-    labels.push(slider.getAttribute('aria-valuetext') ?? '');
-  }
-  fireEvent.input(slider, { target: { value: original } });
-  return labels;
+function reasoningLevels(tab: AssembledTabRuntime): HTMLElement[] {
+  return within(reasoningList(tab)!).getAllByRole('option', { hidden: true });
 }
 
-/** Moves the slider to the stop announcing `label` and releases it, which commits that level. */
+function levelLabel(level: HTMLElement): string {
+  return level.querySelector('.claudian-toolbar-popover-option-label')?.textContent ?? '';
+}
+
+/** Picks the level named `label`, which commits it. */
 function chooseReasoning(tab: AssembledTabRuntime, label: string): void {
-  const index = reasoningStops(tab).indexOf(label);
-  expect(index).toBeGreaterThanOrEqual(0);
-  const slider = reasoningSlider(tab);
-  fireEvent.input(slider, { target: { value: String(index) } });
-  fireEvent.change(slider);
+  const level = reasoningLevels(tab).find(item => levelLabel(item) === label);
+  expect(level).toBeDefined();
+  fireEvent.click(level!);
 }
 
 async function selectReasoning(tab: AssembledTabRuntime, reasoning: string) {
@@ -146,7 +175,7 @@ async function selectReasoning(tab: AssembledTabRuntime, reasoning: string) {
   await waitFor(() => expect(ui.getByText(label, { selector: '.claudian-thinking-current' })).toBeDefined());
   // Let the commit settle even when the level was already selected.
   await new Promise<void>(resolve => setTimeout(resolve, 0));
-  expect(reasoningSlider(tab).getAttribute('aria-valuetext')).toBe(label);
+  expect(reasoningLevels(tab).filter(level => level.getAttribute('aria-selected') === 'true').map(levelLabel)).toEqual([label]);
 }
 
 async function expectSubmission(
@@ -229,24 +258,33 @@ it.each(modelCatalogCases)('$id keeps displayed and submitted reasoning independ
 });
 
 test.each(['provider switch', 'switch back', 'closing'] as const)('queued toolbar changes cannot survive %s', async transition => {
-  const entry = modelCatalogCases.find(entry => entry.id === 'claude')!;
+  const entry = modelCatalogCases.find(entry => entry.id === 'kiro')!;
   const settings = createSettings(entry);
   const { plugin, createTab } = createChatHarness(settings, entry.id, entry.selected);
-  const tab = await createTab();
-  tab.session.startDraft(entry.id, entry.selected);
+  const tab = await createTab(true);
+  tab.session.selectDraft(entry.id, entry.selected);
   try {
     let release!: () => void;
     const blocker = plugin.mutateSettings(() => new Promise<void>(resolve => { release = resolve; }));
     await Promise.resolve();
     const before = structuredClone(settings);
-    const pending = updateTabProviderSettings(tab, plugin, snapshot => { snapshot.permissionMode = 'normal'; });
+    // Queue a real permission-mode change ('yolo' differs from kiro's 'normal' default),
+    // held behind the in-flight settings mutation.
+    const pending = updateSessionProviderSettings(tab.session.runtime, plugin, snapshot => { snapshot.permissionMode = 'yolo'; });
     if (transition === 'closing') tab.session.beginClose();
     else {
-      tab.session.selectDraft('kiro', 'kiro:claude-sonnet-4');
+      // Kirodian registers only kiro, so a draft "switch" retargets the model within kiro.
+      tab.session.selectDraft('kiro', 'kiro/unselected-catalog-entry');
       if (transition === 'switch back') tab.session.selectDraft(entry.id, entry.selected);
     }
     release();
     await Promise.all([blocker, pending]);
-    expect(settings).toEqual(before);
+    // The queued change survives only when it commits before the tab closes. On closing it
+    // reaches both the session selection and committed settings as kiro's 'yolo'. A provider
+    // switch (or switch back) discards it: the session selection falls back to kiro's resolved
+    // default ('normal') and committed settings keep their untouched pre-queue mode.
+    expect(tab.session.runtime.providerSelections.get(entry.id)?.permissionMode)
+      .toBe(transition === 'closing' ? 'yolo' : 'normal');
+    expect(settings.permissionMode).toBe(transition === 'closing' ? 'yolo' : before.permissionMode);
   } finally { await destroyTab(tab); }
 });

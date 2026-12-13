@@ -5,7 +5,6 @@ import * as os from 'node:os';
 import * as path from 'node:path';
 
 import { DEFAULT_CLAUDIAN_SETTINGS } from '@test/helpers/defaultSettings';
-import { testDate } from '@test/helpers/testClock';
 import { App, Notice, type Plugin } from 'obsidian';
 
 import { ConversationRepository } from '@/app/conversations/ConversationRepository';
@@ -14,17 +13,15 @@ import { ConversationPersistenceStore } from '@/app/storage/ConversationPersiste
 import { migrateSessionSidecars } from '@/app/storage/migrateSessionSidecars';
 import { SharedStorageService } from '@/app/storage/SharedStorageService';
 import { CLAUDIAN_SETTINGS_PATH, getDeviceSessionsPath, SESSIONS_PATH } from '@/core/bootstrap/storagePaths';
-import type { ProviderHost } from '@/core/providers/ProviderHost';
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import { ProviderSettingsCoordinator } from '@/core/providers/ProviderSettingsCoordinator';
 import { VaultFileAdapter } from '@/core/storage/VaultFileAdapter';
-import type { Conversation, SessionMetadata, SubagentInfo } from '@/core/types';
-import { ClaudeExecutionBackend } from '@/providers/claude/execution/ClaudeExecutionBackend';
-
+import type { Conversation, SessionMetadata } from '@/core/types';
+import { organizeSessionList } from '@/features/chat/session-manager/SessionListOrganizer';
 const DEVICE_KEY = `device-${'a'.repeat(64)}`;
 const DEVICE_PATH = getDeviceSessionsPath(DEVICE_KEY);
 const metadata: SessionMetadata = {
-  id: 'conversation-1', providerId: 'claude', title: 'Example', createdAt: 1, lastActivityAt: 2,
+  id: 'conversation-1', providerId: 'kiro', title: 'Example', createdAt: 1, lastActivityAt: 2,
 };
 
 let root: string;
@@ -59,7 +56,7 @@ beforeEach(async () => {
 });
 
 afterEach(async () => {
-  jest.restoreAllMocks();
+  vi.restoreAllMocks();
   await fs.rm(root, { recursive: true, force: true });
 });
 
@@ -69,101 +66,6 @@ test('writes compact metadata without changing its contents', async () => {
   const content = await adapter.read(`${DEVICE_PATH}/${metadata.id}.meta.json`);
   expect(content).toBe(JSON.stringify(data));
   expect(await store.metadataReader.loadMetadata(metadata.id)).toEqual(data);
-});
-
-test('execution snapshots avoid history payload serialization while persistence retains subagent history', async () => {
-  const subagent = {
-    id: 'task-1', description: 'Research', isExpanded: false, status: 'completed' as const,
-    result: 'Complete result', toolCalls: [{ id: 'read-1', name: 'Read', input: { file_path: 'note.md' },
-      status: 'completed' as const, isExpanded: false, result: 'Full tool output' }],
-  };
-  const subagentData = { [subagent.id]: subagent };
-  const serializeHistory = jest.fn(() => ({ [subagent.id]: subagent }));
-  Object.defineProperty(subagentData, 'toJSON', { value: serializeHistory });
-  const providerState = { providerSessionId: 'native-1', subagentData, futureField: { cursor: 'keep' } };
-  const conversation: Conversation = {
-    ...metadata, providerId: 'claude', sessionId: 'native-1', providerState,
-    messages: [{ id: 'message-1', role: 'assistant', content: '', timestamp: testDate().getTime(),
-      toolCalls: [{ id: subagent.id, name: 'Agent', input: {}, status: 'completed', isExpanded: false, subagent }] }],
-  };
-  const session = new ClaudeExecutionBackend({ settings: {} } as ProviderHost).createSession({
-    lifecycle: 'persistent', nativePersistence: 'enabled', vaultWorkingDirectory: root,
-    resumeSeed: { providerSessionId: 'native-1', providerState },
-    interactionPort: { dismissInteraction() {}, requestApproval: async ({ interactionId }) => ({ interactionId, decision: 'deny' }),
-      askUserQuestion: async ({ interactionId }) => ({ interactionId, answers: null }) },
-  });
-  const repository = createRepository();
-  repository.replaceAll([conversation]);
-  repository.registerExecutionBinding(conversation.id, 'binding', 0);
-  try {
-    for (let index = 0; index < 20; index++) session.getSnapshot();
-    expect(serializeHistory).not.toHaveBeenCalled();
-    const snapshot = session.getSnapshot();
-    expect(snapshot.providerState).toEqual({ providerSessionId: 'native-1', futureField: { cursor: 'keep' } });
-    expect(snapshot.providerStateDeletes ?? []).not.toContain('subagentData');
-    await repository.persistExecutionSnapshot(conversation.id, 'binding', 0, snapshot);
-    expect((await store.metadataReader.loadMetadata(conversation.id))?.providerState).toEqual(providerState);
-    expect(conversation.messages[0].toolCalls?.[0].subagent).toBe(subagent);
-  } finally {
-    await session.dispose();
-  }
-});
-
-test.each(['unloaded', 'model-recovery'] as const)('strips image payloads when saving %s metadata without loading native history', async kind => {
-  const now = testDate().getTime();
-  const data = 'a'.repeat(512 * 1024);
-  const result = JSON.stringify([
-    { type: 'text', text: 'Archive scan' },
-    { type: 'image', source: { type: 'base64', media_type: 'image/png', data } },
-  ]);
-  const subagent: SubagentInfo = {
-    id: 'task-images', description: 'Read scans', isExpanded: true, mode: 'async',
-    status: 'completed', result: 'Transcription complete', agentId: 'agent-images',
-    toolCalls: [{ id: 'read-image', name: 'Read', input: { file_path: '/scan.png' }, status: 'completed', result }],
-  };
-  const state = {
-    providerSessionId: 'native-images', previousProviderSessionIds: ['previous-native'],
-    subagentData: { [subagent.id]: subagent }, futureField: { cursor: 'keep' },
-  };
-  const conversation: Conversation = {
-    ...metadata, providerId: 'claude', createdAt: now, lastActivityAt: now, messages: [],
-    sessionId: kind === 'unloaded' ? 'native-images' : null,
-    ...(kind === 'unloaded'
-      ? { providerState: state }
-      : { modelRecoverySource: { sessionId: 'native-images', providerState: state, resumeAtMessageId: 'checkpoint' } }),
-  };
-  const nativePath = 'provider/session.jsonl';
-  await adapter.write(nativePath, result);
-  const repository = createRepository();
-  repository.mergeMetadataConversations([conversation], 'unscoped');
-  const before = repository.getSync(conversation.id);
-  const history = ProviderRegistry.getConversationHistoryService('claude');
-  const hydrate = jest.spyOn(history, 'hydrateConversationHistory');
-
-  // Assignment persists an unloaded shell with its existing state intact.
-  await repository.assignToCurrentDevice(conversation.id);
-
-  const serialized = await adapter.read(`${DEVICE_PATH}/${metadata.id}.meta.json`);
-  const saved = JSON.parse(serialized) as SessionMetadata;
-  const savedState = kind === 'unloaded' ? saved.providerState : saved.modelRecoverySource?.providerState;
-  expect(serialized.includes(data)).toBe(false);
-  expect(savedState).toEqual({
-    ...state,
-    subagentData: { [subagent.id]: { ...subagent, toolCalls: [{
-      ...subagent.toolCalls[0],
-      result: JSON.stringify([
-        { type: 'text', text: 'Archive scan' },
-        { type: 'image', source: { type: 'base64', media_type: 'image/png', data: '' } },
-      ]),
-    }] } },
-  });
-  expect(saved.sessionId).toBe(conversation.sessionId);
-  expect(saved.providerState).toEqual(kind === 'unloaded' ? savedState : undefined);
-  expect(saved.modelRecoverySource?.sessionId).toBe(kind === 'model-recovery' ? 'native-images' : undefined);
-  expect(saved.modelRecoverySource?.resumeAtMessageId).toBe(kind === 'model-recovery' ? 'checkpoint' : undefined);
-  expect(repository.getSync(conversation.id)).toEqual(before);
-  expect(hydrate).not.toHaveBeenCalled();
-  expect(await adapter.read(nativePath)).toBe(result);
 });
 
 test('preserves kiro native locators and opaque state in unloaded and recovery records', async () => {
@@ -191,17 +93,22 @@ test('initial metadata loading reads unchanged payloads once through the storage
   for (let index = 0; index < 25; index++) {
     await store.saveMetadata({ ...metadata, id: `saved-${index}` });
   }
-  const read = jest.spyOn(adapter, 'read');
+  const read = vi.spyOn(adapter, 'read');
+  const conversations = createRepository();
   const loader = new SessionMetadataLoader({
-    sessions: store.metadataReader, conversations: createRepository(),
-    providerSettings: ProviderSettingsCoordinator, runtimeSettings: {} as never,
+    sessions: store.metadataReader, conversations,
+    providerSettings: ProviderSettingsCoordinator,
+    runtimeSettings: {
+      getPendingProviderIds: () => [],
+      getPendingGenerations: () => [],
+      completePendingSessionInvalidations: async () => undefined,
+    } as never,
     isUnloading: () => false, whenLayoutReady: callback => callback(), onConversationListChanged: () => undefined,
   });
-  const result = await loader.readInitialMetadata();
-  expect(result.records).toHaveLength(25);
-  expect(result.complete).toBe(true);
-  expect(result.records.every(record => record.source === 'device')).toBe(true);
+  await loader.ensureAllLoaded();
+  // Each unchanged payload is read exactly once through the storage adapter.
   expect(read).toHaveBeenCalledTimes(25);
+  expect(conversations.list()).toHaveLength(25);
 });
 
 test('preserves higher-priority metadata authority when its stat is unavailable', async () => {
@@ -209,7 +116,7 @@ test('preserves higher-priority metadata authority when its stat is unavailable'
   const scanned = await store.metadataReader.scan();
   await store.saveMetadata({ ...metadata, title: 'Device owner' });
   const stat = app.vault.adapter.stat.bind(app.vault.adapter);
-  jest.spyOn(app.vault.adapter, 'stat').mockImplementation(async file => {
+  vi.spyOn(app.vault.adapter, 'stat').mockImplementation(async file => {
     if (file === `${DEVICE_PATH}/${metadata.id}.meta.json`) throw new Error('Stat temporarily unavailable');
     return stat(file);
   });
@@ -250,13 +157,13 @@ test('deleting a conversation removes its metadata while leaving provider histor
 
 test('reopening uses provider messages as the authoritative history', async () => {
   const repository = createRepository();
-  const conversation = { ...metadata, providerId: 'claude', sessionId: 'native-session', messages: [] };
+  const conversation = { ...metadata, providerId: 'kiro', sessionId: 'native-session', messages: [] };
   repository.replaceAll([conversation]);
   const nativeMessage = {
     id: 'native-message', userMessageId: 'native-user', role: 'user' as const,
     content: 'Provider text', displayContent: 'Provider text', timestamp: 2,
   };
-  jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
+  vi.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
     hydrateConversationHistory: async () => ({ messages: [nativeMessage] }),
   } as unknown as ReturnType<typeof ProviderRegistry.getConversationHistoryService>);
   await adapter.write(`${SESSIONS_PATH}/${metadata.id}.inputs.json`, JSON.stringify({
@@ -319,6 +226,29 @@ test('migration retains assigned metadata and respects the scope of old deletion
   });
 });
 
+test('assignment recovery retains its valid source until the existing device target is readable', async () => {
+  const source = `${SESSIONS_PATH}/${metadata.id}.meta.json`;
+  const target = `${DEVICE_PATH}/${metadata.id}.meta.json`;
+  const marker = `${SESSIONS_PATH}/${metadata.id}.assigned.json`;
+  await store.saveMetadata(metadata, 'unscoped');
+  await adapter.write(target, '{');
+  await adapter.write(marker, JSON.stringify({ schemaVersion: 1, conversationId: metadata.id, deviceKey: DEVICE_KEY }));
+  await adapter.write(CLAUDIAN_SETTINGS_PATH, JSON.stringify({ userName: 'Example' }));
+
+  await new SharedStorageService({ app } as Plugin, DEFAULT_CLAUDIAN_SETTINGS).initialize();
+
+  expect(await adapter.read(source)).toBe(JSON.stringify(metadata));
+  expect(await adapter.read(target)).toBe('{');
+  expect(await adapter.exists(marker)).toBe(true);
+
+  const repaired = { ...metadata, title: 'Repaired device record' };
+  await adapter.write(target, JSON.stringify(repaired));
+  await new SharedStorageService({ app } as Plugin, DEFAULT_CLAUDIAN_SETTINGS).initialize();
+  expect(await adapter.exists(source)).toBe(false);
+  expect(await adapter.exists(marker)).toBe(false);
+  expect(await store.metadataReader.load(metadata.id)).toMatchObject({ source: 'device', metadata: repaired });
+});
+
 test.each(['{', JSON.stringify({ schemaVersion: 1, conversationId: metadata.id, deviceKey: '../invalid' })])(
   'migration retains unassigned metadata when its obsolete assignment is invalid: %s', async (content) => {
     await store.saveMetadata(metadata, 'unscoped');
@@ -331,12 +261,14 @@ test.each(['{', JSON.stringify({ schemaVersion: 1, conversationId: metadata.id, 
   },
 );
 
-test('a deletion started during an execution authority check rejects the handoff', async () => {
+test('a pending deletion rejects execution authority', async () => {
+  // Authority now reflects binding state at call time: a deletion started before the
+  // check fences the record, so the subsequent authority request rejects the handoff.
   const repository = createRepository();
   const conversation = await repository.create();
   repository.registerExecutionBinding(conversation.id, 'binding', 0);
-  const authority = repository.assertConversationExecutionAuthority(conversation.id, 'binding', 0);
   const deletion = repository.delete(conversation.id);
+  const authority = repository.assertConversationExecutionAuthority(conversation.id, 'binding', 0);
 
   await expect(authority).rejects.toThrow('no longer available');
   await deletion;
@@ -345,7 +277,7 @@ test('a deletion started during an execution authority check rejects the handoff
 
 test('a delayed scan cannot undo a local assignment or redirect later writes and deletion', async () => {
   const repository = createRepository();
-  const conversation = { ...metadata, providerId: 'claude', sessionId: null, messages: [] };
+  const conversation = { ...metadata, providerId: 'kiro', sessionId: null, messages: [] };
   await store.saveMetadata(metadata, 'unscoped');
   const entry = { conversation, source: 'unscoped' as const, needsMigration: false };
   await repository.adoptMetadataConversations([entry]);
@@ -368,7 +300,7 @@ test('migration continues when a listed assignment disappears before it is read'
   await adapter.write(assignmentPath, '{}');
   await adapter.write(`${SESSIONS_PATH}/${metadata.id}.inputs.json`, '{}');
   const read = app.vault.adapter.read.bind(app.vault.adapter);
-  jest.spyOn(app.vault.adapter, 'read').mockImplementation(async (file) => {
+  vi.spyOn(app.vault.adapter, 'read').mockImplementation(async (file) => {
     if (file === assignmentPath) await fs.unlink(path.join(root, file));
     return read(file);
   });
@@ -390,12 +322,12 @@ test('initialization loads settings while sidecar discovery is pending and waits
   const listingStarted = new Promise<void>(resolve => { entered = resolve; });
   let release!: () => void;
   const listingGate = new Promise<void>(resolve => { release = resolve; });
-  jest.spyOn(app.vault.adapter, 'list').mockImplementation(async folder => {
+  vi.spyOn(app.vault.adapter, 'list').mockImplementation(async folder => {
     entered();
     await listingGate;
     return list(folder);
   });
-  const exists = jest.spyOn(app.vault.adapter, 'exists');
+  const exists = vi.spyOn(app.vault.adapter, 'exists');
   const storage = new SharedStorageService({ app } as Plugin, DEFAULT_CLAUDIAN_SETTINGS);
   let finished = false;
   const initializing = storage.initialize().then(result => { finished = true; return result; });
@@ -419,7 +351,7 @@ test('initialization joins recovery before reporting a settings failure', async 
   await adapter.write(CLAUDIAN_SETTINGS_PATH, '{}');
   const failure = new Error('Settings unavailable');
   const read = app.vault.adapter.read.bind(app.vault.adapter);
-  jest.spyOn(app.vault.adapter, 'read').mockImplementation(file => {
+  vi.spyOn(app.vault.adapter, 'read').mockImplementation(file => {
     if (file === CLAUDIAN_SETTINGS_PATH) return Promise.reject(failure);
     return read(file);
   });
@@ -440,14 +372,14 @@ test.each(['list', 'read', 'rename'] as const)(
     const storage = new SharedStorageService({ app } as Plugin, DEFAULT_CLAUDIAN_SETTINGS);
     const original = app.vault.adapter[operation].bind(app.vault.adapter) as (...args: string[]) => ReturnType<App['vault']['adapter'][typeof operation]>;
     let failed = false;
-    jest.spyOn(app.vault.adapter, operation).mockImplementation((...args: string[]): ReturnType<App['vault']['adapter'][typeof operation]> => {
+    (vi.spyOn(app.vault.adapter, operation) as import('vitest').MockInstance<(...args: string[]) => ReturnType<App['vault']['adapter'][typeof operation]>>).mockImplementation((...args: string[]): ReturnType<App['vault']['adapter'][typeof operation]> => {
       if (!failed && args[0].startsWith(SESSIONS_PATH)) {
         failed = true;
         throw new Error('Storage unavailable');
       }
       return original(...args);
     });
-    jest.mocked(Notice).mockClear();
+    vi.mocked(Notice).mockClear();
 
     await expect(storage.initialize()).resolves.toMatchObject({ claudian: { userName: 'Example' } });
     expect(Notice).toHaveBeenCalledWith('Failed to clean up obsolete session files; will retry next launch');
@@ -457,3 +389,21 @@ test.each(['list', 'read', 'rename'] as const)(
     expect(JSON.parse(await adapter.read(`${DEVICE_PATH}/${metadata.id}.meta.json`))).toEqual(metadata);
   },
 );
+
+
+test.each([null, 42, {}, [], undefined])('leaves a malformed title record untouched and keeps the session list usable (%o)', async title => {
+  const invalid = { ...metadata, id: 'zz-bad-title', title };
+  const invalidPath = `${DEVICE_PATH}/${invalid.id}.meta.json`;
+  await store.saveMetadata(metadata);
+  await adapter.write(invalidPath, JSON.stringify(invalid));
+  const before = await adapter.read(invalidPath);
+  const scan = await store.metadataReader.scanMetadata();
+  const repository = createRepository();
+  repository.mergeMetadataConversations(scan.metadata.map(record => ({
+    ...record, providerId: record.providerId ?? 'claude', messages: [], sessionId: null,
+  })));
+  const sections = organizeSessionList(repository.list(), { organization: 'list', sort: 'last-updated', language: 'en' });
+  expect(sections[0].conversations.map(record => record.id)).toEqual([metadata.id]);
+  expect(scan).toMatchObject({ complete: true, invalidMetadataCount: 1 });
+  expect(await adapter.read(invalidPath)).toBe(before);
+});

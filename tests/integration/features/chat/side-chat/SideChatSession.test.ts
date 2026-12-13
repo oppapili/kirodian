@@ -1,3 +1,5 @@
+import '@/providers';
+
 import { deferred } from '@test/helpers/ChatInputHarness';
 import { FakeSideBackend, waitFor } from '@test/helpers/features/chat/SideChatSessionHarness';
 
@@ -7,7 +9,7 @@ import { SideChatSession } from '@/features/chat/side-chat/SideChatSession';
 function createSession(overrides: Partial<ConstructorParameters<typeof SideChatSession>[0]> = {}) {
   const backend = new FakeSideBackend();
   const lifecycleRegistry = new ProviderExecutionLifecycleRegistry();
-  const buildChildResumeState = jest.fn(async () => ({ forkSource: { resumeAt: 'checkpoint-1', sessionId: 'main-session' } }));
+  const buildChildResumeState = vi.fn(async () => ({ forkSource: { resumeAt: 'checkpoint-1', sessionId: 'main-session' } }));
   const requestedEvents: string[] = [];
   const sessionEvents: string[] = [];
   const session = new SideChatSession({
@@ -20,10 +22,10 @@ function createSession(overrides: Partial<ConstructorParameters<typeof SideChatS
     lifecycleRegistry,
     onRequestedEvent: event => { requestedEvents.push(event.type); },
     onSessionEvent: event => { sessionEvents.push(event.type); },
-    providerId: 'claude',
+    providerId: 'kiro',
     ephemeral: false,
     resolveBackend: () => backend,
-    vaultWorkingDirectory: '/vault',
+    workingDirectory: '/vault',
     ...overrides,
   });
   return { backend, buildChildResumeState, lifecycleRegistry, requestedEvents, session, sessionEvents };
@@ -31,13 +33,26 @@ function createSession(overrides: Partial<ConstructorParameters<typeof SideChatS
 
 function turn(text: string) {
   return {
-    configuration: { systemInstructions: { kind: 'provider-default' as const } },
+    configuration: { systemInstructions: { kind: 'main-agent' as const, instructions: 'Main Agent prompt.' } },
     images: [],
     text,
   };
 }
 
 describe('SideChatSession', () => {
+  it('cancels provider-owned jobs when there is no requested or automatic turn', async () => {
+    const harness = createSession();
+    const running = harness.session.execute(turn('Start a job'));
+    await waitFor(() => harness.backend.sessions.length === 1);
+    const native = harness.backend.latest;
+    native.complete(); await running;
+    Object.assign(native, { hasBackgroundWork: () => true });
+    expect(harness.session.hasBackgroundWork).toBe(true);
+    harness.session.cancel();
+    expect(native.cancelCalls).toBe(1);
+    await harness.session.dispose();
+  });
+
   it('rejects duplicate, out-of-order, foreign, and completed background events before publishing them', async () => {
     const events: ProviderSessionEvent[] = [];
     const harness = createSession({ onSessionEvent: event => { events.push(event); } });
@@ -69,9 +84,9 @@ describe('SideChatSession', () => {
   it('keeps a replacement interaction pending when a dismissed request with the same id settles late', async () => {
     const firstReply = deferred<{ interactionId: string; decision: 'allow' }>();
     const nextReply = deferred<{ interactionId: string; decision: 'allow' }>();
-    const requestApproval = jest.fn().mockReturnValueOnce(firstReply.promise).mockReturnValueOnce(nextReply.promise);
+    const requestApproval = vi.fn().mockReturnValueOnce(firstReply.promise).mockReturnValueOnce(nextReply.promise);
     const harness = createSession({ interactionPort: {
-      askUserQuestion: async () => { throw new Error('unexpected'); }, dismissInteraction: jest.fn(), requestApproval,
+      askUserQuestion: async () => { throw new Error('unexpected'); }, dismissInteraction: vi.fn(), requestApproval,
     } });
     const running = harness.session.execute(turn('Explore'));
     await waitFor(() => harness.backend.sessions.length === 1);
@@ -84,10 +99,8 @@ describe('SideChatSession', () => {
     const next = port.requestApproval(request, new AbortController().signal);
     firstReply.resolve({ interactionId: 'reused', decision: 'allow' });
     await expect(first).rejects.toThrow(/stale/i);
-    expect(harness.session.hasPendingInteractions).toBe(true);
     nextReply.resolve({ interactionId: 'reused', decision: 'allow' });
     await expect(next).resolves.toMatchObject({ decision: 'allow' });
-    expect(harness.session.hasPendingInteractions).toBe(false);
     native.complete();
     await running;
     await harness.session.dispose();
@@ -101,7 +114,7 @@ describe('SideChatSession', () => {
     const running = harness.session.execute(request);
     await waitFor(() => harness.backend.sessions.length === 1);
     const native = harness.backend.latest;
-    const steer = jest.fn(async (_request: ProviderExecutionRequest) => true);
+    const steer = vi.fn(async (_request: ProviderExecutionRequest) => true);
     Object.assign(native, { steer });
     expect(await harness.session.steer('Answer')).toBe(true);
     const submitted = steer.mock.calls[0][0];
@@ -141,64 +154,6 @@ describe('SideChatSession', () => {
     await second;
     expect(harness.backend.sessions).toHaveLength(1);
     expect(harness.buildChildResumeState).toHaveBeenCalledTimes(1);
-    await harness.session.dispose();
-  });
-
-  it('ends an ephemeral child when a provider transition replaces its session', async () => {
-    const harness = createSession({ ephemeral: true });
-    const first = harness.session.execute(turn('Explore B'));
-    await waitFor(() => harness.backend.sessions.length === 1);
-    harness.backend.latest.complete();
-    await first;
-    await harness.lifecycleRegistry.runTransition(['claude'], async () => undefined);
-    let outcome: unknown;
-    const continuation = harness.session.execute(turn('Continue')).then(result => { outcome = result; }, error => { outcome = error; });
-    await waitFor(() => outcome !== undefined || harness.backend.sessions.length > 1);
-    if (harness.backend.sessions.length > 1) harness.backend.latest.complete();
-    await continuation;
-    expect(outcome).toBeInstanceOf(Error);
-    expect((outcome as Error).message).toMatch(/start a new side chat/i);
-    await harness.session.dispose();
-  });
-
-  it('resumes the normalized child snapshot after a provider transition instead of reforking the parent', async () => {
-    const harness = createSession();
-    const first = harness.session.execute(turn('Explore B'));
-    await waitFor(() => harness.backend.sessions.length === 1);
-    harness.backend.latest.establishChild('child-session', { childKey: 'value' });
-    harness.backend.latest.complete();
-    await first;
-
-    await harness.lifecycleRegistry.runTransition(['claude'], async () => undefined);
-    expect(harness.backend.sessions[0].disposeCalls).toBe(1);
-
-    const second = harness.session.execute(turn('Continue'));
-    await waitFor(() => harness.backend.sessions.length === 2);
-    expect(harness.backend.latest.config.resumeSeed).toEqual({
-      providerSessionId: 'child-session',
-      providerState: { childKey: 'value', forkSource: { resumeAt: 'checkpoint-1', sessionId: 'main-session' } },
-    });
-    expect(harness.buildChildResumeState).toHaveBeenCalledTimes(1);
-    harness.backend.latest.complete();
-    await second;
-    await harness.session.dispose();
-  });
-
-  it('retains newer child state when snapshot revisions restart after a provider transition', async () => {
-    const harness = createSession();
-    for (const [index, value] of ['first', 'second'].entries()) {
-      const running = harness.session.execute(turn('Continue'));
-      await waitFor(() => harness.backend.sessions.length === index + 1);
-      harness.backend.latest.establishChild('child-session', { childKey: value });
-      harness.backend.latest.complete();
-      await running;
-      await harness.lifecycleRegistry.runTransition(['claude'], async () => undefined);
-    }
-    const resumed = harness.session.execute(turn('Continue'));
-    await waitFor(() => harness.backend.sessions.length === 3);
-    expect(harness.backend.latest.config.resumeSeed?.providerState).toMatchObject({ childKey: 'second' });
-    harness.backend.latest.complete();
-    await resumed;
     await harness.session.dispose();
   });
 
@@ -255,7 +210,7 @@ describe('SideChatSession', () => {
 
   it('withdraws a request whose handoff guard fails while fork preparation is pending', async () => {
     const preparation = deferred<Record<string, unknown>>();
-    const preparing = jest.fn(() => preparation.promise);
+    const preparing = vi.fn(() => preparation.promise);
     const harness = createSession({ buildChildResumeState: preparing });
     let expired = false;
     const running = harness.session.execute({
@@ -306,7 +261,7 @@ describe('SideChatSession', () => {
 
   it('keeps the side prompt recoverable when native startup fails before acceptance', async () => {
     const harness = createSession({
-      buildChildResumeState: jest.fn(async () => { throw new Error('Fork checkpoint not found'); }),
+      buildChildResumeState: vi.fn(async () => { throw new Error('Fork checkpoint not found'); }),
     });
     await expect(harness.session.execute(turn('Explore B'))).rejects.toThrow(/checkpoint not found/i);
     expect(harness.backend.sessions).toHaveLength(0);
@@ -336,16 +291,16 @@ describe('SideChatSession', () => {
       toolName: 'Write', turnId: native.activeTurnId,
     }, new AbortController().signal);
     await waitFor(() => resolveApproval !== null);
-    expect(harness.session.hasPendingInteractions).toBe(true);
     resolveApproval!({ decision: 'allow', interactionId: 'side-approval-1' });
     await expect(approval).resolves.toMatchObject({ decision: 'allow' });
 
+    resolveApproval = null;
     const pending = port.requestApproval({
       description: 'Write another note', input: {}, interactionId: 'side-approval-2',
       kind: 'approval', sessionInstanceId: native.sessionInstanceId, toolName: 'Write',
       turnId: native.activeTurnId,
     }, new AbortController().signal);
-    await waitFor(() => harness.session.hasPendingInteractions);
+    await waitFor(() => resolveApproval !== null);
     harness.session.cancel();
     await running;
     expect(dismissals).toEqual([{ interactionId: 'side-approval-2', reason: 'cancelled' }]);

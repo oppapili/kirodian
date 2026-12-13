@@ -22,7 +22,10 @@ function withContextWindow(usage: UsageInfo, contextWindow: number): UsageInfo {
   return {
     ...usage,
     contextWindow,
-    percentage: calculateUsagePercentage(usage.contextTokens, contextWindow),
+    // A percentage-only report (no token count, e.g. kiro-cli) keeps its own percentage.
+    percentage: usage.contextTokens > 0
+      ? calculateUsagePercentage(usage.contextTokens, contextWindow)
+      : usage.percentage,
   };
 }
 
@@ -64,7 +67,8 @@ export function projectContextUsageDisplay(
   usage: UsageInfo | null,
   context: ContextUsageDisplayContext,
 ): UsageInfo | null {
-  if (!usage || usage.contextTokens <= 0) return null;
+  if (!usage) return null;
+  if (usage.contextTokens <= 0) return usage.percentage > 0 ? usage : null;
 
   const reportedWindow = isValidContextWindow(usage.contextWindow)
     ? usage.contextWindow

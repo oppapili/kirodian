@@ -1,45 +1,40 @@
 import { execFileSync } from 'node:child_process';
-import { appendFileSync, existsSync, readdirSync, realpathSync } from 'node:fs';
+import { appendFileSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import suites from './testSuites.cjs';
 
+const docsTest = 'tests/unit/docs/Documentation.test.ts';
 const fullSelection = {
   testFiles: null, scriptTests: null, crossPlatformTests: null,
-  crossPlatformShards: ['1/2', '2/2'],
   crossPlatform: true,
+  build: true, dependencies: true, workflows: true,
 };
-const docsTest = 'tests/unit/docs/Documentation.test.ts';
-const isDocumentation = file => file.endsWith('.md') || file.startsWith('docs/');
-const isJestTest = file => /^tests\/(?:unit|integration)\/.*\.test\.ts$/.test(file);
+// ci.yml mirrors this list as paths-ignore, so changes limited to these paths skip CI entirely.
+// Node's `**` skips dot directories while GitHub's does not, so `.github/*.md` is listed explicitly.
+export const documentationPaths = ['**/*.md', '.github/*.md', '.github/ISSUE_TEMPLATE/**', 'assets/**', 'docs/**', 'LICENSE'];
+const isDocumentation = file => documentationPaths.some(pattern => path.posix.matchesGlob(file, pattern));
+const isVitestTest = file => /^tests\/(?:unit|integration)\/.*\.test\.ts$/.test(file);
 const isGraphInput = file => /^(?:src|tests)\/.*\.(?:[cm]?[jt]sx?|json)$/.test(file);
-
-const repositoryRoot = path.dirname(path.dirname(fileURLToPath(import.meta.url)));
-const styleTestRoot = 'tests/unit/style';
-// Every style suite reads CSS through fs; list them from disk so new suites are never skipped.
-const styleSuiteDirectory = path.join(repositoryRoot, styleTestRoot);
-const styleSuites = (existsSync(styleSuiteDirectory) ? readdirSync(styleSuiteDirectory, { recursive: true }) : [])
-  .map(file => `${styleTestRoot}/${String(file).split(path.sep).join('/')}`)
-  .filter(file => file.endsWith('.test.ts'))
-  .sort();
-
-// These consumers read files through fs rather than imports, so Jest cannot find their edges.
-const fileConsumers = [
-  [/^src\/i18n\/locales\/.*\.json$/, ['tests/integration/build/dependency-envelope.test.ts']],
-  [/^src\/style\//, [
-    ...styleSuites,
-    'tests/unit/features/chat/tabs/TabAttentionStyles.test.ts',
-    'tests/unit/features/chat/navigation/NavigationSidebar.dom.test.ts',
-  ]],
-];
+// Repository automation (`.github/`) is never bundled; ci.yml itself is a global input.
+const isAutomation = file => file.startsWith('.github/');
+const isWorkflow = file => file.startsWith('.github/workflows/');
+const isBuildInput = file => !isDocumentation(file) && !isAutomation(file) && !file.startsWith('tests/')
+  && !/^scripts\/.*\.test\.mjs$/.test(file) && file !== 'eslint.config.mjs';
+// Inputs to the lockfile parity check; other manifest and lockfile edits already select everything.
+const dependencyInputs = new Set(['scripts/check-lockfile-parity.mjs']);
+const architectureTest = 'scripts/check-architecture-boundaries.test.mjs';
+// Runtime imports drive related selection; declarations supply non-import edges.
+const { fileConsumers } = suites;
+const matchesInput = (file, pattern) => path.posix.matchesGlob(file, pattern);
 const scriptConsumers = new Map(suites.scriptTests.flatMap(file => [
   [file, file], [file.replace('.test.mjs', '.mjs'), file],
 ]));
 const globalInputs = new Set([
-  'src/main.ts', 'tests/setupWindow.ts', 'scripts/ciTestSelection.mjs',
-  'scripts/run-tests.js', 'scripts/run-jest.js', 'scripts/run-cross-platform-tests.js',
-  'scripts/testSuites.cjs', 'tests/tsconfig.json',
+  'src/main.ts', 'tests/setupWindow.ts', 'scripts/ciTestSelection.mjs', '.github/workflows/ci.yml',
+  'scripts/run-tests.js', 'scripts/run-vitest.js', 'scripts/run-cross-platform-tests.js',
+  'scripts/testSuites.cjs', 'scripts/testDeclarations.cjs', 'scripts/list-related-tests.mjs', 'scripts/vitestMetadataReporter.mjs',
 ]);
 
 export function selectCiTests({ changes, relatedTests, eventName }) {
@@ -47,26 +42,36 @@ export function selectCiTests({ changes, relatedTests, eventName }) {
   const files = new Set(relatedTests);
   const scripts = new Set();
   for (const { status, path: file } of changes) {
-    if (status === 'D' && !isJestTest(file) && !isDocumentation(file)) return { ...fullSelection };
-    if (file.startsWith('tests/fixtures/') && !isDocumentation(file)
-      && !file.endsWith('.json') && !fileConsumers.some(([pattern]) => pattern.test(file))) return { ...fullSelection };
     if (globalInputs.has(file)) return { ...fullSelection };
-    if (isJestTest(file)) {
+    if (status === 'D' && !isVitestTest(file) && !isDocumentation(file) && !isAutomation(file)) return { ...fullSelection };
+    if (file.startsWith('tests/fixtures/') && !isDocumentation(file)
+      && !file.endsWith('.json') && !fileConsumers.some(([pattern]) => matchesInput(file, pattern))) return { ...fullSelection };
+    if (isVitestTest(file)) {
       if (status !== 'D') files.add(file);
     } else if (isDocumentation(file)) {
       files.add(docsTest);
     } else if (scriptConsumers.has(file)) {
       scripts.add(scriptConsumers.get(file));
-    } else if (!isGraphInput(file) && !fileConsumers.some(([pattern]) => pattern.test(file))) {
+    } else if (isWorkflow(file)) {
+      // The architecture check validates npm commands invoked by every workflow.
+      scripts.add(architectureTest);
+    } else if (file.startsWith('.github/codeql/')) {
+      // Only the scheduled CodeQL workflow reads its configuration.
+    } else if (file === 'eslint.config.mjs') {
+      scripts.add('scripts/check-eslint-config.test.mjs');
+    } else if (!isGraphInput(file) && !fileConsumers.some(([pattern]) => matchesInput(file, pattern))) {
       return { ...fullSelection };
     }
+    if (/^tests\/.*\.[cm]?[jt]sx?$/.test(file) && !isVitestTest(file)) {
+      scripts.add('scripts/testDeclarations.test.mjs');
+    }
     if (/^(?:src\/.*\.[jt]sx?|tests\/.*\.ts|.*\/(?:AGENTS|CLAUDE)\.md|AGENTS\.md|CLAUDE\.md)$/.test(file)) {
-      scripts.add('scripts/check-architecture-boundaries.test.mjs');
+      scripts.add(architectureTest);
     }
   }
   for (const file of [...changes.map(change => change.path), ...relatedTests]) {
     for (const [pattern, consumers] of fileConsumers) {
-      if (pattern.test(file)) consumers.forEach(consumer => files.add(consumer));
+      if (matchesInput(file, pattern)) consumers.forEach(consumer => files.add(consumer));
     }
   }
   for (const { status, path: file } of changes) {
@@ -76,10 +81,28 @@ export function selectCiTests({ changes, relatedTests, eventName }) {
   const crossPlatformTests = suites.crossPlatformTests.filter(file => files.has(file));
   return {
     testFiles, scriptTests: [...scripts], crossPlatformTests,
-    crossPlatformShards: crossPlatformTests.length > 1 ? ['1/2', '2/2'] : ['1/1'],
     crossPlatform: crossPlatformTests.length > 0
-      || scripts.has('scripts/ciTestSelection.test.mjs') || scripts.has('scripts/run-tests.test.mjs'),
+      || scripts.has('scripts/ciTestSelection.test.mjs') || scripts.has('scripts/run-tests.test.mjs')
+      || changes.some(change => change.path === 'scripts/testDeclarations.test.mjs'),
+    build: changes.some(change => isBuildInput(change.path)),
+    dependencies: changes.some(change => dependencyInputs.has(change.path)),
+    workflows: changes.some(change => isWorkflow(change.path)),
   };
+}
+
+// A full run fills four runners; smaller selections stop adding runners once a shard
+// would hold fewer suites than its fixed setup and Vitest startup cost justify.
+const fullVitestShards = 4;
+const suitesPerShard = 200;
+
+// Script checks run on their own runner so they overlap the Vitest shards.
+export function ciTestLanes({ testFiles, scriptTests }) {
+  const shards = testFiles === null ? fullVitestShards
+    : Math.min(fullVitestShards, Math.ceil(testFiles.length / suitesPerShard));
+  return [
+    ...Array.from({ length: shards }, (_, index) => `${index + 1}/${shards}`),
+    ...(scriptTests === null || scriptTests.length > 0 ? ['scripts'] : []),
+  ];
 }
 
 export function selectRelatedCiTests({ changes, eventName = 'pull_request' }) {
@@ -88,7 +111,7 @@ export function selectRelatedCiTests({ changes, eventName = 'pull_request' }) {
     .map(change => change.path);
   if (selection.testFiles !== null && inputs.length > 0) {
     const relatedTests = JSON.parse(execFileSync(process.execPath, [
-      'scripts/run-jest.js', '--listTests', '--json', '--findRelatedTests', ...inputs,
+      'scripts/list-related-tests.mjs', ...inputs,
     ], { encoding: 'utf8', maxBuffer: 16 * 1024 * 1024 }))
       .map(file => path.relative(realpathSync.native(process.cwd()), realpathSync.native(file)).split(path.sep).join('/'));
     selection = selectCiTests({ changes, relatedTests, eventName });
@@ -122,15 +145,17 @@ function main() {
       selection = selectRelatedCiTests({ changes, eventName });
     }
   }
+  const lanes = ciTestLanes(selection);
   const output = [
     `test-files=${JSON.stringify(selection.testFiles)}`,
-    `test-shards=${JSON.stringify(selection.testFiles === null ? ['1/2', '2/2'] : ['1/1'])}`,
+    `test-lanes=${JSON.stringify(lanes)}`,
     `script-tests=${JSON.stringify(selection.scriptTests)}`,
     `cross-platform-tests=${JSON.stringify(selection.crossPlatformTests)}`,
-    `cross-platform-shards=${JSON.stringify(selection.crossPlatformShards)}`,
     `cross-platform=${selection.crossPlatform}`,
-    `has-tests=${selection.testFiles === null || selection.testFiles.length > 0
-      || selection.scriptTests === null || selection.scriptTests.length > 0}`,
+    `has-tests=${lanes.length > 0}`,
+    `build=${selection.build}`,
+    `dependencies=${selection.dependencies}`,
+    `workflows=${selection.workflows}`,
   ].join('\n');
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `${output}\n`);
   console.log(output);

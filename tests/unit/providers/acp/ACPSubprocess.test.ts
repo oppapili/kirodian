@@ -1,32 +1,36 @@
-import { EventEmitter } from 'node:events';
+import { ChildProcess } from 'node:child_process';
 import { Readable, Writable } from 'node:stream';
 
-jest.mock('cross-spawn', () => jest.fn());
+vi.mock('cross-spawn', () => ({ default: vi.fn() }));
 
 import spawn from 'cross-spawn';
+import type { MockedFunction } from 'vitest';
 
 import { ACPSubprocess } from '@/providers/acp/ACPSubprocess';
 
-const mockSpawn = spawn as jest.MockedFunction<typeof spawn>;
 
-function createMockProcess(): any {
-  const proc = new EventEmitter() as any;
-  proc.stdin = new Writable({ write: (_chunk, _encoding, callback) => callback() });
-  proc.stdout = new Readable({ read() {} });
-  proc.stderr = new Readable({ read() {} });
-  proc.exitCode = null;
-  proc.killed = false;
-  proc.pid = 12345;
-  proc.kill = jest.fn(() => true);
+
+const mockSpawn = spawn as MockedFunction<typeof spawn>;
+
+function createMockProcess() {
+  const proc = Object.assign(new ChildProcess(), {
+    stdin: new Writable({ write: (_chunk, _encoding, callback) => callback() }),
+    stdout: new Readable({ read() {} }),
+    stderr: new Readable({ read() {} }),
+    exitCode: null as number | null,
+    killed: false,
+    pid: 12345 as number | undefined,
+  });
+  proc.kill = vi.fn(() => true);
   return proc;
 }
 
 describe('ACPSubprocess', () => {
   const originalPlatform = process.platform;
-  let proc: any;
+  let proc: ReturnType<typeof createMockProcess>;
 
   beforeEach(() => {
-    jest.clearAllMocks();
+    vi.clearAllMocks();
     proc = createMockProcess();
     mockSpawn.mockReturnValue(proc);
   });

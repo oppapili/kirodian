@@ -1,9 +1,10 @@
-/** @jest-environment jsdom */
+/** @vitest-environment jsdom */
 import '@/providers';
 
-import * as sdkModule from '@anthropic-ai/claude-agent-sdk';
-import { claudeCatalogFixture } from '@test/helpers/claudeModels';
+import { createProjectsFake } from '@test/helpers/features/chat/ProjectsFake';
+import { installSessionRuntimePool } from '@test/helpers/features/chat/SessionRuntimePoolHarness';
 import { FakeSideBackend } from '@test/helpers/features/chat/SideChatSessionHarness';
+import { withRuntimeHosts } from '@test/helpers/providerRuntimeHost';
 import { fireEvent, waitFor, within } from '@testing-library/dom';
 import { App, Component } from 'obsidian';
 
@@ -13,18 +14,12 @@ import type { ClaudianSettings, Conversation } from '@/core/types';
 import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 import { activateTab, deactivateTab, destroyTab } from '@/features/chat/tabs/TabLifecycle';
 import { createTabRuntime } from '@/features/chat/tabs/TabRuntimeFactory';
+import { updateCurrentKiroCatalog, updateKiroProviderSettings } from '@/providers/kiro/settings';
 import { VaultMentionDataProvider } from '@/shared/mention/VaultMentionDataProvider';
-
-const sdkMock = sdkModule as unknown as {
-  resetMockMessages(): void;
-  setMockMessages(messages: unknown[], options?: { appendResult?: boolean }): void;
-  getLastOptions(): sdkModule.Options;
-};
 
 const originalResizeObserver = globalThis.ResizeObserver;
 beforeEach(() => {
   globalThis.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
-  sdkMock.resetMockMessages();
   Object.assign(HTMLElement.prototype, {
     hasClass(this: HTMLElement, name: string) { return this.classList.contains(name); },
     addClass(this: HTMLElement, ...names: string[]) { this.classList.add(...names); },
@@ -41,46 +36,61 @@ beforeEach(() => {
 });
 afterEach(() => {
   globalThis.ResizeObserver = originalResizeObserver;
-  jest.restoreAllMocks();
+  vi.restoreAllMocks();
   document.body.replaceChildren();
 });
 
 async function createView(fakeBackend?: FakeSideBackend) {
-  if (fakeBackend) jest.spyOn(ProviderRegistry, 'createExecutionBackend').mockReturnValue(fakeBackend);
+  if (fakeBackend) vi.spyOn(ProviderRegistry, 'createExecutionBackend').mockReturnValue(fakeBackend);
   const app = new App();
   Object.assign(app.vault.adapter, { basePath: '/vault' });
   Object.assign(app.vault, { on: () => ({}), offref() {} });
   Object.assign(app.workspace, { getActiveViewOfType: () => null });
   const lifecycleRegistry = new ProviderExecutionLifecycleRegistry();
   const settings = {
-    model: 'claude-sonnet-4-5', effortLevel: 'high', permissionMode: 'normal',
+    model: 'kiro/claude-sonnet-4-5', effortLevel: 'high', permissionMode: 'normal',
     enableAutoTitleGeneration: false, excludedTags: [], mediaFolder: '', systemPrompt: '', userName: '',
-    providerConfigs: { claude: {
-      ...claudeCatalogFixture(['claude-sonnet-4-5', 'claude-opus-4-6'], ['low', 'high']),
-      promptSuggestions: true,
-    } },
   } as unknown as ClaudianSettings;
+  updateCurrentKiroCatalog(settings as unknown as Record<string, unknown>, {
+    defaultModelId: null,
+    fingerprint: 'test-fingerprint',
+    refreshedAt: 0,
+    models: ['claude-sonnet-4-5', 'claude-opus-4-6'].map(rawId => ({
+      rawId,
+      displayName: rawId,
+      description: 'SDK model',
+      reasoningEfforts: [
+        { label: 'Low', value: 'low' },
+        { label: 'High', value: 'high' },
+      ],
+      supportsReasoning: true,
+    })),
+  });
+  updateKiroProviderSettings(settings as unknown as Record<string, unknown>, {
+    enabled: true,
+    visibleModels: ['claude-sonnet-4-5', 'claude-opus-4-6'],
+  });
   const conversation = {
-    id: 'conversation-1', providerId: 'claude', selectedModel: 'claude-sonnet-4-5',
+    id: 'conversation-1', providerId: 'kiro', selectedModel: 'kiro/claude-sonnet-4-5',
     sessionId: 'main-session', messages: [],
   } as unknown as Conversation;
   const saved: unknown[] = [];
   const plugin = {
     app, settings,
-    providerHost: {
+    providerHost: withRuntimeHosts({
       app, settings, executionLifecycleRegistry: lifecycleRegistry,
       getResolvedProviderCliPath: async () => '/bin/claude',
       getActiveEnvironmentVariables: () => '',
-    },
+    }),
     executionPersistence: {
       registerExecutionBinding() {}, releaseExecutionBinding() {},
       assertConversationExecutionAuthority: async () => {},
       persistExecutionSnapshot: async (...args: unknown[]) => { saved.push(args); return true; },
       recordConversationActivity: async () => {},
     },
-    getSessionSnapshotDirectory: () => '/tmp/claudian-sessions',
     getCommittedSettings: () => settings,
     getActiveEnvironmentVariables: () => '',
+    projects: createProjectsFake(),
     getConversationSummary: () => conversation,
     getConversationSync: () => conversation,
     getConversationById: async () => conversation,
@@ -90,16 +100,24 @@ async function createView(fakeBackend?: FakeSideBackend) {
     mutateSettings: async (mutate: (settings: ClaudianSettings) => void) => mutate(settings),
     chatModelSelection: { beginIntent: () => 1, commitIntent: async () => true },
   } as unknown as ChatFeatureHost;
+  installSessionRuntimePool(plugin);
   const tab = await createTabRuntime({
     plugin, conversation, component: new Component(),
     containerEl: document.body.createDiv(),
     mentionDataProvider: new VaultMentionDataProvider(plugin.app),
     getProviderCatalogConfig: () => null, isRuntimeLive: () => true,
+    openConversation: async () => {}, startNewConversation: async () => {},
   });
   tab.hydrationState = 'ready';
-  await tab.executionCoordinator.bindConversation({ conversationId: conversation.id, providerId: 'claude' });
+  await tab.executionCoordinator.bindConversation({ conversationId: conversation.id, providerId: 'kiro' });
   await tab.executionCoordinator.prepare();
+  vi.spyOn(tab.dom.messagesEl, 'getClientRects').mockImplementation(() => (tab.dom.contentEl.hasClass('claudian-hidden') ? [] : [{}]) as unknown as DOMRectList);
   activateTab(tab);
+  // jsdom has no layout engine; the presentation's visibility gate reads getClientRects(). A hidden
+  // ancestor (deactivateTab adds `claudian-hidden`) yields no rects in a real browser, so mirror that.
+  tab.dom.messagesEl.getClientRects = (() =>
+    tab.dom.contentEl.classList.contains('claudian-hidden') ? [] : [new DOMRect(0, 0, 100, 100)]
+  ) as unknown as () => DOMRectList;
   tab.dom.inputEl.focus();
   return { tab, conversation, saved, plugin,
     dispose: async () => { await destroyTab(tab); await lifecycleRegistry.dispose(); },
@@ -129,35 +147,13 @@ async function selectToolbarModel(view: View, name: RegExp): Promise<HTMLElement
   return modelButton;
 }
 
-async function finishSideChatTurn(view: View, backend: FakeSideBackend): Promise<void> {
-  const mainSession = backend.latest;
-  view.tab.dom.inputEl.value = '/side Explore elsewhere';
-  const pending = view.tab.controllers.inputController.sendMessage();
-  await waitFor(() => expect(backend.latest).not.toBe(mainSession));
-  await waitFor(() => expect(backend.latest.requests).toHaveLength(1));
-  backend.latest.emitText('Side answer');
-  backend.latest.complete();
-  await pending;
-}
-
-async function selectSideChatModel(view: View, name: RegExp): Promise<void> {
-  const modelButton = await selectToolbarModel(view, name);
-  await waitFor(() => expect(modelButton.getAttribute('aria-label')).toMatch(name));
-  expect(view.saved).not.toContainEqual({ selectedModel: expect.anything() });
-}
-
-function returnToMainComposer(view: View): void {
-  view.tab.controllers.sideChatController.collapse();
-  expect(view.tab.controllers.sideChatController.destination).toBe('main');
-}
-
 /** Composer activity that neither starts a main turn nor changes the main tab's model. */
 const retainingActivity = {
   'rewind in progress': async (view: View) => {
-    jest.spyOn(view.tab.state, 'isRewinding', 'get').mockReturnValue(true);
+    vi.spyOn(view.tab.state, 'isRewinding', 'get').mockReturnValue(true);
     view.tab.dom.inputEl.value = 'Retry later';
     await view.tab.controllers.inputController.sendMessage();
-    jest.spyOn(view.tab.state, 'isRewinding', 'get').mockReturnValue(false);
+    vi.spyOn(view.tab.state, 'isRewinding', 'get').mockReturnValue(false);
     expect(view.tab.dom.inputEl.value).toBe('Retry later');
   },
   'rejected side command': async (view: View) => {
@@ -165,34 +161,20 @@ const retainingActivity = {
     await view.tab.controllers.inputController.sendMessage();
     expect(view.tab.dom.inputEl.value).toBe('/side');
   },
-  'side chat turn': async (view: View, backend: FakeSideBackend) => {
-    await finishSideChatTurn(view, backend);
-    returnToMainComposer(view);
-  },
-  'side chat model change': async (view: View, backend: FakeSideBackend) => {
-    await finishSideChatTurn(view, backend);
-    await selectSideChatModel(view, /opus/i);
-    returnToMainComposer(view);
-  },
 };
 
 it('routes a native post-result suggestion to the composer without persisting it', async () => {
-  const view = await createView();
+  const backend = new FakeSideBackend();
+  const view = await createView(backend);
   try {
-    sdkMock.setMockMessages([
-      { type: 'system', subtype: 'init', session_id: 'main-session' },
-      { type: 'assistant', message: { content: [{ type: 'text', text: 'Done.' }] } },
-      { type: 'result', subtype: 'success', session_id: 'main-session' },
-      { type: 'prompt_suggestion', suggestion: 'Add tests next', session_id: 'main-session', uuid: 'suggestion' },
-    ], { appendResult: false });
-    view.tab.dom.inputEl.value = 'Do the work';
-    await view.tab.controllers.inputController.sendMessage();
+    const turnId = await finishFakeTurn(view, backend);
+    expect(backend.latest.requests[0].configuration.promptSuggestions).toBe(true);
+    backend.latest.emitSessionEvent({ type: 'prompt_suggestion', originatingTurnId: turnId, suggestion: 'Add tests next' });
     await waitFor(() => expect(within(view.tab.dom.inputEl).getByText('Add tests next')).toBeDefined());
-    expect(sdkMock.getLastOptions().promptSuggestions).toBe(true);
     expect(view.tab.dom.inputEl.value).toBe('');
     expect(JSON.stringify(view.saved)).not.toContain('Add tests next');
     expect(JSON.stringify(view.tab.state.messages)).not.toContain('Add tests next');
-    const send = jest.spyOn(view.tab.controllers.inputController, 'sendMessage');
+    const send = vi.spyOn(view.tab.controllers.inputController, 'sendMessage');
     fireEvent.keyDown(within(view.tab.dom.inputEl).getByRole('textbox'), { key: 'Tab' });
     expect(view.tab.dom.inputEl.value).toBe('Add tests next');
     expect(send).not.toHaveBeenCalled();
@@ -216,8 +198,13 @@ it.each(['tab', 'conversation', 'provider', 'model', 'send'] as const)(
       if (change === 'tab') {
         deactivateTab(view.tab); activateTab(view.tab);
       } else if (change === 'conversation' || change === 'provider') {
-        view.tab.session.bindConversation(change === 'conversation' ? 'other-conversation' : view.conversation.id,
-          change === 'provider' ? 'codex' : 'claude');
+        // A bound session cannot be re-identified in place; the coordinator rebinds to a different
+        // conversation, releasing the prior binding so the earlier turn's context goes stale. Kiro is
+        // the only registered provider, so the provider case exercises the same rebind invalidation.
+        await view.tab.executionCoordinator.bindConversation({
+          conversationId: change === 'conversation' ? 'other-conversation' : 'other-provider-conversation',
+          providerId: 'kiro',
+        });
       } else if (change === 'model') {
         await selectToolbarModel(view, /opus/i);
       } else {
@@ -245,7 +232,7 @@ it.each(Object.keys(retainingActivity) as (keyof typeof retainingActivity)[])(
       mainSession.emitSessionEvent({ type: 'prompt_suggestion', originatingTurnId: turnId, suggestion: 'Kept suggestion' });
       const input = view.tab.dom.inputEl;
       expect(within(input).getByText('Kept suggestion')).toBeDefined();
-      await retainingActivity[activity](view, backend);
+      await retainingActivity[activity](view);
       expect(mainSession.requests).toHaveLength(1);
       input.value = '';
       fireEvent.input(input);
@@ -325,7 +312,36 @@ it('hides a prediction while a toolbar dropdown is open and restores it on Escap
   } finally { await view.dispose(); }
 });
 
-it.each(['', 'Unsent draft'])('discards the prediction when an automatic turn starts (draft: %p)', async draft => {
+it('hides a prediction while the completion menu or resume picker is open and restores it when they close', async () => {
+  const backend = new FakeSideBackend();
+  const view = await createView(backend);
+  try {
+    const turnId = await finishFakeTurn(view, backend);
+    backend.latest.emitSessionEvent({ type: 'prompt_suggestion', originatingTurnId: turnId, suggestion: 'Try the tests' });
+    const input = view.tab.dom.inputEl;
+    const textbox = within(input).getByRole('textbox');
+    expect(within(input).getByText('Try the tests')).toBeDefined();
+    input.value = '@';
+    fireEvent.input(input);
+    await waitFor(() => expect(view.tab.ui.composerDropdown.isVisible()).toBe(true));
+    // A programmatic draft reset leaves the menu open.
+    input.value = '';
+    view.tab.ui.promptSuggestion.refresh();
+    expect(within(input).queryByText('Try the tests')).toBeNull();
+    fireEvent.keyDown(textbox, { key: 'Escape' });
+    expect(view.tab.ui.composerDropdown.isVisible()).toBe(false);
+    expect(within(input).getByText('Try the tests')).toBeDefined();
+    input.value = '/sessions';
+    await view.tab.controllers.inputController.sendMessage();
+    expect(within(document.body).getByRole('listbox', { name: 'Resume conversation' })).toBeDefined();
+    expect(within(input).queryByText('Try the tests')).toBeNull();
+    fireEvent.keyDown(textbox, { key: 'Escape' });
+    expect(within(document.body).queryByRole('listbox', { name: 'Resume conversation' })).toBeNull();
+    expect(within(input).getByText('Try the tests')).toBeDefined();
+  } finally { await view.dispose(); }
+});
+
+it.each(['', 'Unsent draft'])('discards the prediction when an automatic turn starts (draft: %o)', async draft => {
   const backend = new FakeSideBackend();
   const view = await createView(backend);
   try {

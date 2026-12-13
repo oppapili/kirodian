@@ -1,8 +1,10 @@
-/** @jest-environment jsdom */
+/** @vitest-environment jsdom */
 
+import { axe } from '@test/helpers/accessibility';
+import { startNodeInsertAnimations } from '@test/helpers/dom/nodeInsertion';
+import { createPopoutDocument } from '@test/helpers/dom/popoutDocument';
 import { fireEvent, waitFor, within } from '@testing-library/dom';
-import { axe } from 'jest-axe';
-import { type App, type Component, MarkdownRenderer, Platform, TFile } from 'obsidian';
+import { type App, Component, MarkdownRenderer, Platform, TFile } from 'obsidian';
 
 import type { ProviderCommandDiscoveryResult } from '@/core/providers/commands/ProviderCommandDiscoveryResult';
 import type { ProviderCommandEntry } from '@/core/providers/commands/ProviderCommandEntry';
@@ -35,24 +37,19 @@ function createApp(): App {
     metadataCache: { getFirstLinkpathDest: () => file },
     vault: {
       getFiles: () => [file], getAllLoadedFiles: () => [file],
-      getAbstractFileByPath: () => file, on: jest.fn(), offref: jest.fn(),
+      getAbstractFileByPath: () => file, on: vi.fn(), offref: vi.fn(),
     },
-    workspace: { iterateAllLeaves: jest.fn(), openLinkText: jest.fn().mockResolvedValue(undefined) },
+    workspace: { iterateAllLeaves: vi.fn(), openLinkText: vi.fn().mockResolvedValue(undefined) },
   } as unknown as App;
 }
 
 function createEditor(parent: HTMLElement): ComposerEditor {
-  return new ComposerEditor(parent, createApp(), {} as Component);
+  return new ComposerEditor(parent, createApp(), new Component());
 }
 
 beforeEach(() => {
-  HTMLElement.prototype.empty = function () { this.replaceChildren(); };
-  HTMLElement.prototype.addClass = function (...names) { this.classList.add(...names); };
-  HTMLElement.prototype.removeClass = function (...names) { this.classList.remove(...names); };
-  HTMLElement.prototype.hasClass = function (name) { return this.classList.contains(name); };
-  HTMLElement.prototype.toggleClass = function (name, enabled) { for (const cls of Array.isArray(name) ? name : [name]) this.classList.toggle(cls, enabled); };
-  HTMLElement.prototype.scrollIntoView = jest.fn();
-  jest.mocked(MarkdownRenderer.render).mockReset().mockImplementation(async (_app, markdown, container) => {
+
+  vi.mocked(MarkdownRenderer.render).mockReset().mockImplementation(async (_app, markdown, container) => {
     const fixture = nativeLinks[markdown];
     if (!fixture) throw new Error(`No native rendering fixture for ${markdown}`);
     (container as HTMLElement).createEl('p').createEl('a', {
@@ -63,11 +60,11 @@ beforeEach(() => {
 
 it('renders a wikilink through Obsidian and opens it without changing the source text', async () => {
   const parent = document.body.createDiv();
-  const openLinkText = jest.fn().mockResolvedValue(undefined);
+  const openLinkText = vi.fn().mockResolvedValue(undefined);
   const app = createApp();
   app.workspace.openLinkText = openLinkText;
-  const component = {} as Component;
-  jest.mocked(MarkdownRenderer.render).mockImplementationOnce(async (_app, markdown, container) => {
+  const component = new Component();
+  vi.mocked(MarkdownRenderer.render).mockImplementationOnce(async (_app, markdown, container) => {
     expect(markdown).toBe('[[Notes/A note.md]]');
     (container as HTMLElement).createEl('a', {
       cls: 'internal-link', text: 'A note', attr: { href: 'Notes/A note.md', 'data-href': 'Notes/A note.md' },
@@ -91,7 +88,7 @@ it('renders a wikilink through Obsidian and opens it without changing the source
 it.each(['click', 'Enter', 'Tab'])('inserts and renders a picker wikilink using %s', async method => {
   const parent = document.body.createDiv();
   const app = createApp();
-  const editor = new ComposerEditor(parent, app, {} as Component);
+  const editor = new ComposerEditor(parent, app, new Component());
   const files = new FileContextManager(new VaultMentionDataProvider(app));
   const dropdown = new ComposerDropdownController(parent, editor.element, [files.getMentionSource()]);
   try {
@@ -119,7 +116,7 @@ it.each(['click', 'Enter', 'Tab'])('inserts and renders a picker wikilink using 
 it('renders identical labels while keeping each aliased link target distinct', async () => {
   const parent = document.body.createDiv();
   const app = createApp();
-  const editor = new ComposerEditor(parent, app, {} as Component);
+  const editor = new ComposerEditor(parent, app, new Component());
   try {
     const source = 'Compare [[DEMO.md|DEMO]] and [[- Bases/DEMO.md|DEMO]]';
     editor.element.value = source;
@@ -176,7 +173,7 @@ it('copies wikilink source and reconstructs links through paste, undo, redo, and
     const draft = input.value;
     input.selectionStart = 0;
     input.selectionEnd = draft.length;
-    const clipboardData = { clearData: jest.fn(), setData: jest.fn() };
+    const clipboardData = { clearData: vi.fn(), setData: vi.fn() };
     fireEvent.copy(content, { clipboardData });
     expect(clipboardData.setData).toHaveBeenCalledWith('text/plain', '[[Notes/A note.md#Heading|My alias]]');
     fireEvent.keyDown(content, { key: 'z', code: 'KeyZ', ctrlKey: true });
@@ -215,7 +212,7 @@ it('refreshes native link resolution after vault changes', async () => {
     editor.element.value = '[[Notes/B.md]]';
     editor.element.focus();
     await waitFor(() => within(parent).getByRole('link', { name: 'B' }));
-    jest.mocked(MarkdownRenderer.render).mockImplementationOnce(async (_app, _markdown, container) => {
+    vi.mocked(MarkdownRenderer.render).mockImplementationOnce(async (_app, _markdown, container) => {
       (container as HTMLElement).createEl('a', {
         cls: 'internal-link is-unresolved', text: 'B', attr: { href: 'Notes/B.md' },
       });
@@ -245,22 +242,24 @@ it.each([false, true])('inserts a plain newline without rewriting draft whitespa
   }
 });
 
-it('allows input listeners to update composer modes and forwards dropdown accessibility to the focused textbox', async () => {
+it('allows input listeners to update composer modes and hands pre-mount dropdown accessibility to the focused textbox', async () => {
   const parent = document.body.createDiv();
   const editor = createEditor(parent);
   const input = editor.element;
-  input.focus();
-  input.value = 'x';
+  // A dropdown opened before the editor mounts sets the relationship attributes on the host.
+  input.setAttribute('aria-autocomplete', 'list');
+  input.setAttribute('aria-activedescendant', 'option-1');
   input.addEventListener('input', () => { input.placeholder = 'Save instructions'; });
+  input.value = 'x';
+  input.focus();
   const content = within(parent).getByRole('textbox', { name: 'Message' });
   fireEvent.keyDown(content, { key: 'Backspace', code: 'Backspace' });
   await Promise.resolve();
   expect(within(parent).getByText('Save instructions')).toBeTruthy();
-  input.setAttribute('aria-autocomplete', 'list');
-  input.setAttribute('aria-activedescendant', 'option-1');
-  await Promise.resolve();
+  // Mounting transfers the relationships onto the live textbox and clears them from the host.
   expect(content.getAttribute('aria-autocomplete')).toBe('list');
   expect(content.getAttribute('aria-activedescendant')).toBe('option-1');
+  expect(input.getAttribute('aria-autocomplete')).toBeNull();
   editor.destroy();
   parent.remove();
 });
@@ -280,7 +279,7 @@ it('keeps the explicit send shortcut focused inside the editor', () => {
   const parent = document.body.createDiv();
   const editor = createEditor(parent);
   editor.element.focus();
-  const sendMessage = jest.fn().mockResolvedValue(undefined);
+  const sendMessage = vi.fn().mockResolvedValue(undefined);
   const tab = { dom: { inputEl: editor.element }, controllers: { inputController: { sendMessage } } };
   const event = new KeyboardEvent('keydown', { key: 'Enter', ctrlKey: !Platform.isMacOS, metaKey: Platform.isMacOS, cancelable: true });
   expect(sendTabInputMessageFromExplicitEnterShortcut(tab as never, event, { requireInputFocus: true })).toBe(true);
@@ -292,7 +291,8 @@ it('keeps the explicit send shortcut focused inside the editor', () => {
 it('lets image attachment handling consume image paste before the rich editor inserts fallback text', () => {
   const parent = document.body.createDiv({ cls: 'claudian-input-wrapper' });
   const editor = createEditor(parent);
-  const images = new ImageContextManager(parent, editor.element, {});
+  const keymap = { pushScope: vi.fn(), popScope: vi.fn() } as never;
+  const images = new ImageContextManager(keymap, parent, editor.element, {});
   editor.element.value = 'Keep this';
   editor.element.focus();
   const clipboardData = {
@@ -310,11 +310,11 @@ it('focuses an already open note when its composer link is clicked', async () =>
   const app = createApp();
   const leaf = {
     getViewState: () => ({ type: 'markdown', state: { file: 'Notes/A note.md' } }),
-    setEphemeralState: jest.fn(),
+    setEphemeralState: vi.fn(),
   };
-  jest.mocked(app.workspace.iterateAllLeaves).mockImplementation(visit => visit(leaf as never));
-  app.workspace.revealLeaf = jest.fn().mockResolvedValue(undefined);
-  const editor = new ComposerEditor(parent, app, {} as Component);
+  vi.mocked(app.workspace.iterateAllLeaves).mockImplementation(visit => visit(leaf as never));
+  app.workspace.revealLeaf = vi.fn().mockResolvedValue(undefined);
+  const editor = new ComposerEditor(parent, app, new Component());
   try {
     editor.element.value = 'Read [[Notes/A note.md|A note]] today';
     editor.element.focus();
@@ -421,8 +421,33 @@ it('upgrades to the editor when a focusin reaches the composer host', () => {
   }
 });
 
+it('keeps focus and the caret in a pop-out window the mounted composer moves to', () => {
+  const parent = document.body.createDiv();
+  const editor = createEditor(parent);
+  const popout = createPopoutDocument();
+  try {
+    editor.element.value = 'abcde';
+    editor.element.focus();
+    popout.body.append(parent);
+    startNodeInsertAnimations(parent);
+    const textbox = within(popout.body).getByRole('textbox', { name: 'Message' });
+    textbox.focus();
+    for (let i = 0; i < 3; i++) fireEvent.keyDown(textbox, { key: 'Backspace', code: 'Backspace' });
+
+    expect(editor.element.value).toBe('ab');
+    expect(parent.querySelector('.cm-editor')!.classList.contains('cm-focused')).toBe(true);
+    const selection = popout.getSelection()!;
+    expect(textbox.contains(selection.focusNode)).toBe(true);
+    expect(selection.focusNode!.textContent!.slice(0, selection.focusOffset)).toBe('ab');
+  } finally {
+    editor.destroy();
+    parent.remove();
+    popout.defaultView!.frameElement!.remove();
+  }
+});
+
 it.each([
-  ['Draft ] \\ review', '@[Draft \\] \\\\ review](claudian-session:conv-1-abc)'],
+  ['Draft ] \\ review','@[Draft \\] \\\\ review](claudian-session:conv-1-abc)'],
   ['Fix `bug`', '@[Fix `bug`](claudian-session:conv-1-abc)'],
 ])('renders session title %s accessibly and deletes its token', async (title, token) => {
   const parent = document.body.createDiv();
@@ -513,7 +538,7 @@ it('accepts a visible prompt suggestion with Tab only, without sending', async (
   const parent = document.body.createDiv();
   const editor = createEditor(parent);
   const suggestion = new ComposerPromptSuggestion(editor.element, () => true, parent);
-  const send = jest.fn();
+  const send = vi.fn();
   editor.element.addEventListener('keydown', event => {
     if (suggestion.handleKeydown(event)) return;
     if (event.key === 'Enter') send();

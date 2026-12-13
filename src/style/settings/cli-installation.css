@@ -71,6 +71,10 @@
   color: var(--claudian-brand-claude);
 }
 
+.claudian-deepseek-installation .claudian-cli-installation-icon {
+  color: var(--claudian-brand-deepseek);
+}
+
 .claudian-cli-installation-dot {
   position: absolute;
   right: -2px;
@@ -235,6 +239,18 @@
 .claudian-cli-installation-body .claudian-settings-cli-path-input.claudian-input-error:hover,
 .claudian-cli-installation-body .claudian-settings-cli-path-input.claudian-input-error:focus {
   border-color: var(--text-error);
+}
+
+.claudian-cli-installation-details {
+  margin: calc(-1 * var(--size-4-2)) var(--size-4-4) var(--size-4-4);
+}
+
+.claudian-cli-installation-details > p {
+  margin: 0 0 var(--size-4-2);
+}
+
+.claudian-cli-installation-details > p:last-child {
+  margin-bottom: 0;
 }
 
 .claudian-cli-installation-body .claudian-cli-path-validation {

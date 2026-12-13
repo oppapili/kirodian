@@ -1,39 +1,58 @@
 /**
- * @jest-environment jsdom
+ * @vitest-environment jsdom
  */
-import { processFileLinks } from '@/utils/fileLink';
+import { axe } from '@test/helpers/accessibility';
+import { fireEvent, within } from '@testing-library/dom';
+import { App, TFile } from 'obsidian';
+
+import { processFileLinks, registerFileLinkHandler } from '@/utils/fileLink';
 
 function createMockApp(existingFiles: string[]) {
   const fileSet = new Set(existingFiles.map(f => f.toLowerCase()));
 
-  return {
-    metadataCache: {
-      getFirstLinkpathDest: jest.fn((linkPath: string) => {
-        return fileSet.has(linkPath.toLowerCase()) ? { path: linkPath } : null;
+  const base = new App();
+  return Object.assign(base, {
+    metadataCache: Object.assign(base.metadataCache, {
+      getFirstLinkpathDest: vi.fn((linkPath: string) => {
+        return fileSet.has(linkPath.toLowerCase()) ? Object.assign(new TFile(), { path: linkPath }) : null;
       }),
-    },
-    vault: {
-      getAbstractFileByPath: jest.fn((filePath: string) => {
-        if (fileSet.has(filePath.toLowerCase())) return { path: filePath, basename: filePath.replace(/\.md$/, '') };
+    }),
+    vault: Object.assign(base.vault, {
+      getAbstractFileByPath: vi.fn((filePath: string) => {
+        if (fileSet.has(filePath.toLowerCase())) return Object.assign(new TFile(), { path: filePath, basename: filePath.replace(/\.md$/, '') });
         if (!filePath.endsWith('.md') && fileSet.has((filePath + '.md').toLowerCase())) {
-          return { path: filePath + '.md', basename: filePath };
+          return Object.assign(new TFile(), { path: filePath + '.md', basename: filePath });
         }
         return null;
       }),
-    },
-  } as any;
+    }),
+  });
 }
 
 describe('processFileLinks', () => {
+  it.each(['', 'note.md'])('uses only the explicit source for same-note targets (%s)', async sourcePath => {
+    const app = createMockApp(['note.md']);
+    vi.spyOn(app.workspace, 'getActiveFile').mockReturnValue(Object.assign(new TFile(), { path: 'note.md', basename: 'note' }));
+    const container = document.createElement('main');
+    const code = container.appendChild(document.createElement('code'));
+    code.textContent = '[[#Overview]] and [[#^quote-of-the-day]]';
+    processFileLinks(app, container, sourcePath);
+    expect(app.workspace.getActiveFile).not.toHaveBeenCalled();
+    expect(within(container).queryAllByRole('link').map(link => [link.textContent, link.getAttribute('data-href')]))
+      .toEqual(sourcePath ? [['#Overview', '#Overview'], ['#^quote-of-the-day', '#^quote-of-the-day']] : []);
+    expect(code.textContent).toBe(sourcePath ? '#Overview and #^quote-of-the-day' : '[[#Overview]] and [[#^quote-of-the-day]]');
+    expect(await axe(container)).toHaveNoViolations();
+  });
+
   describe('null/empty inputs', () => {
     it('handles null app gracefully', () => {
       const container = document.createElement('div');
-      expect(() => processFileLinks(null as any, container)).not.toThrow();
+      expect(() => processFileLinks(null as unknown as App, container)).not.toThrow();
     });
 
     it('handles null container gracefully', () => {
       const app = createMockApp([]);
-      expect(() => processFileLinks(app, null as any)).not.toThrow();
+      expect(() => processFileLinks(app, null as unknown as HTMLElement)).not.toThrow();
     });
 
     it('handles empty container', () => {
@@ -98,18 +117,28 @@ describe('processFileLinks', () => {
       expect(links.length).toBe(2);
     });
 
-    it('handles display text in wikilinks', () => {
+    it.each([
+      ['span', '[[note.md|My Note]]', 'note.md', 'My Note'],
+      ['span', '[[note.md|Left | Right]]', 'note.md', 'Left | Right'],
+      ['code', '[[note.md#section|Left | Right]]', 'note.md#section', 'Left | Right'],
+      ['code', '[[note.md|Trailing |]]', 'note.md', 'Trailing |'],
+    ])('handles complete display text in %s: %s', async (tag, source, target, label) => {
       const app = createMockApp(['note.md']);
       const container = document.createElement('div');
-      const span = document.createElement('span');
-      span.textContent = 'See [[note.md|My Note]]';
-      container.appendChild(span);
+      const element = document.createElement(tag);
+      element.textContent = `See ${source} here`;
+      container.appendChild(element);
 
       processFileLinks(app, container);
 
-      const link = container.querySelector('a.claudian-file-link');
-      expect(link).not.toBeNull();
-      expect(link!.textContent).toBe('My Note');
+      const link = within(element).getByRole('link', { name: label });
+      expect(link.textContent).toBe(label);
+      expect(link.getAttribute('href')).toBe(target);
+      expect(link.getAttribute('data-href')).toBe(target);
+      expect(element.textContent).toBe(`See ${label} here`);
+      expect((await axe(element, {
+        runOnly: { type: 'rule', values: ['link-name'] },
+      })).violations).toEqual([]);
     });
 
     it('resolves files without .md extension using vault fallback', () => {
@@ -139,6 +168,40 @@ describe('processFileLinks', () => {
       const link = code.querySelector('a.claudian-file-link');
       expect(link).not.toBeNull();
       expect(link!.textContent).toBe('note.md');
+    });
+
+    it('keeps inline-code labels inside existing links owned by their original anchor', async () => {
+      const app = createMockApp(['note.md']);
+      Object.assign(app.workspace, {
+        iterateAllLeaves: vi.fn(),
+        openLinkText: vi.fn().mockResolvedValue(undefined),
+      });
+      const container = document.createElement('div');
+      container.innerHTML = '<a href="https://example.com/guide"><code>[[note.md]]</code></a> and <code>[[note.md]]</code>';
+      document.body.appendChild(container);
+      const originalLink = within(container).getByRole('link', { name: '[[note.md]]' });
+      const cleanup = registerFileLinkHandler(app, container);
+      // Prevent browser navigation while keeping application delegation active.
+      originalLink.addEventListener('click', event => event.preventDefault());
+      try {
+        processFileLinks(app, container);
+
+        expect(within(container).getAllByRole('link')).toHaveLength(2);
+        expect(within(originalLink).queryByRole('link')).toBeNull();
+        expect(originalLink.getAttribute('href')).toBe('https://example.com/guide');
+        expect(originalLink.textContent).toBe('[[note.md]]');
+        fireEvent.click(originalLink.querySelector('code')!);
+        expect(app.workspace.openLinkText).not.toHaveBeenCalled();
+        const fileLink = within(container).getByRole('link', { name: 'note.md' });
+        fireEvent.click(fileLink);
+        expect(app.workspace.openLinkText).toHaveBeenCalledWith('note.md', '', 'tab');
+        expect((await axe(container, {
+          runOnly: { type: 'rule', values: ['link-name'] },
+        })).violations).toEqual([]);
+      } finally {
+        cleanup();
+        container.remove();
+      }
     });
 
     it('skips code inside pre elements', () => {

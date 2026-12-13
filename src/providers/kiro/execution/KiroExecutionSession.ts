@@ -16,17 +16,14 @@ import type {
   RewindableExecutionSession,
   SteerableExecutionSession,
 } from '../../../core/execution';
-import { appendBrowserContext } from '../../../core/prompt/browserContext';
-import { appendCanvasContext } from '../../../core/prompt/canvasContext';
-import { appendEditorContext } from '../../../core/prompt/editorContext';
 import {
   buildContextFromHistory,
   buildPromptWithHistoryContext,
 } from '../../../core/prompt/historyContext';
-import { appendLinkedContent } from '../../../core/prompt/promptContext';
-import type { ProviderHost } from '../../../core/providers/ProviderHost';
+import { appendExecutionContext } from '../../../core/prompt/promptContext';
+import type { ProviderRuntimeHost } from '../../../core/providers/ProviderRuntimeHost';
 import { normalizeToolResultDetails } from '../../../core/tools/toolResultDetails';
-import type { ChatMessage, PermissionMode } from '../../../core/types';
+import type { ChatMessage, SlashCommand } from '../../../core/types';
 import {
   type ACPContentBlock,
   ACPExecutionEventNormalizer,
@@ -37,9 +34,14 @@ import {
   type ACPSessionNotification,
   ACPToolStreamAdapter,
   buildACPUsageInfo,
+  JSONRPCErrorResponse,
 } from '../../acp';
-import type { KiroCommandCatalog } from '../commands/KiroCommandCatalog';
-import { computeKiroEnvironmentHash } from '../env/KiroSettingsReconciler';
+import {
+  decodeKiroConfig,
+  getCurrentKiroAgentModesConfig,
+  reconcileKiroSessionAgentModesConfig,
+  resolveKiroSelectedAgentModeConfig,
+} from '../config';
 import {
   resolveKiroSessionCwd,
   resolveKiroSessionDirectory,
@@ -58,21 +60,15 @@ import {
   normalizeKiroToolUseResult,
   resolveKiroRawToolName,
 } from '../normalization/kiroToolNormalization';
-import {
-  buildKiroSystemPrompt,
-  type KiroSystemPromptSettings,
-} from '../prompt/KiroSystemPrompt';
+import { resolveKiroACPArgs } from '../runtime/KiroACPLaunchArgs';
 import { waitForKiroCancelDelivery } from '../runtime/KiroCancelDelivery';
+import { assertKiroSessionOpenable,resolveKiroLaunchEngine } from '../runtime/KiroEngine';
 import type { KiroModelCatalogCoordinator } from '../runtime/KiroModelCatalogCoordinator';
-import { buildKiroRuntimeEnv } from '../runtime/KiroRuntimeEnvironment';
+import { buildKiroRuntimeEnv, computeKiroRuntimeInputHash } from '../runtime/KiroRuntimeEnvironment';
 import { KiroSessionNotificationMirrorDeduplicator } from '../runtime/KiroSessionNotificationMirrorDeduplicator';
-import {
-  getCurrentKiroAgentModes,
-  getKiroProviderSettings,
-  reconcileKiroSessionAgentModes,
-  resolveKiroSelectedAgentMode,
-} from '../settings';
-import { parseKiroProviderState } from '../types';
+import { parseKiroAvailableCommandsUpdate, parseKiroContextUsage } from '../runtime/KiroSessionNotifications';
+import { type KiroEngine, parseKiroProviderState } from '../types';
+import { ensureKiroSupervisedApproval, resolveKiroPermission } from './KiroApproval';
 import type {
   KiroExecutionNativeConnection,
   KiroExecutionNativeFactory,
@@ -86,7 +82,6 @@ import {
 import { normalizeKiroSessionModeMetadata } from './KiroSessionModeMetadata';
 
 interface KiroExecutionSessionOptions {
-  readonly commandCatalog?: Pick<KiroCommandCatalog, 'setCommandSnapshot'>;
   readonly modelCatalogCoordinator?: Pick<KiroModelCatalogCoordinator, 'mergeLiveModels'>;
   readonly nativeFactory: KiroExecutionNativeFactory;
   readonly resolvePromptIndex?: (
@@ -181,6 +176,7 @@ interface ActiveExecution {
 }
 
 interface KiroNativeOwner {
+  readonly engine: KiroEngine;
   readonly generation: number;
   initialized: boolean;
   loadedSessionConfigurationKey: string | null;
@@ -222,9 +218,11 @@ RewindableExecutionSession {
   private forkApplied = false;
   private revision = 0;
   private snapshot: ProviderSessionSnapshot;
+  /** Latest commands/skills pushed over `_kiro.dev/commands/available`; read by the coordinator's command discovery. */
+  #commandSnapshot: readonly SlashCommand[] | undefined;
 
   constructor(
-    private readonly plugin: ProviderHost,
+    private readonly host: ProviderRuntimeHost,
     private readonly config: ProviderSessionConfig,
     private readonly options: KiroExecutionSessionOptions,
   ) {
@@ -309,6 +307,10 @@ RewindableExecutionSession {
   onEvent(listener: (event: ProviderSessionEvent) => void): () => void {
     this.listeners.add(listener);
     return () => this.listeners.delete(listener);
+  }
+
+  getCommandSnapshot(): readonly SlashCommand[] | undefined {
+    return this.#commandSnapshot;
   }
 
   dispose(): Promise<void> {
@@ -428,6 +430,7 @@ RewindableExecutionSession {
     } catch (error) {
       if (this.isCancellationRequested(active)) return;
       const category = classifyError(error);
+      const errorDetails = describeErrorResponse(error);
       this.updateSnapshot('invalidated', {
         message: error instanceof Error ? error.message : String(error),
         reason: category === 'provider-session-missing'
@@ -441,6 +444,7 @@ RewindableExecutionSession {
       active.run.finish({
         category,
         message: error instanceof Error ? error.message : String(error),
+        ...(errorDetails ? { details: errorDetails } : {}),
         ...(category === 'provider-session-missing' && this.providerSessionId
           ? { missingProviderSessionId: this.providerSessionId }
           : {}),
@@ -485,44 +489,31 @@ RewindableExecutionSession {
   ): Promise<KiroExecutionNativeConnection> {
     const previousOwner = this.nativeOwner;
     if (previousOwner) await this.shutdownNativeOwner(previousOwner);
-    const host = this.plugin as ProviderHost & {
-      getResolvedProviderCliPath?: ProviderHost['getResolvedProviderCliPath'];
-    };
-    const command = await host.getResolvedProviderCliPath?.('kiro') ?? 'kiro-cli';
+    const command = await this.host.resolveCliPath() ?? 'kiro-cli';
+    const env = buildKiroRuntimeEnv(this.host.environmentText, command);
+    const args = await resolveKiroACPArgs({ command, cwd: this.config.workingDirectory, env });
     if (quarantineGeneration !== this.quarantineGeneration || this.disposed) {
       throw new Error('Kiro native startup was cancelled.');
     }
     const generation = ++this.nativeGeneration;
     const native = this.options.nativeFactory.create({
+      args,
       command,
-      cwd: this.config.vaultWorkingDirectory,
-      env: buildKiroRuntimeEnv(this.plugin.settings, command),
+      cwd: this.config.workingDirectory,
+      env,
       requestPermission: (request, signal) => {
-        const policy = this.active?.request.toolPolicy.kind;
-        if (policy === 'passive' || policy === 'read-only') {
-          return Promise.resolve({ outcome: { outcome: 'cancelled' } });
-        }
         // YOLO / unrestricted: auto-approve every tool request without prompting.
         // Kiro has no persistent trust mode over ACP, so we approve client-side
         // (equivalent to `kiro-cli acp --trust-all-tools`) rather than restarting
         // the native process. This lets the YOLO toggle take effect immediately,
         // mid-session, without a reconnect.
+        const policy = this.active?.request.toolPolicy.kind;
         const autoApprove = policy === 'unrestricted'
           || this.active?.request.configuration.permissionMode === 'yolo';
-        if (autoApprove) {
-          const allowOption = request.options.find(
-            option => option.optionId === 'allow_once',
-          ) ?? request.options.find(
-            option => option.kind === 'allow_once' || option.kind === 'allow_always',
-          ) ?? request.options[0];
-          if (allowOption) {
-            return Promise.resolve({
-              outcome: { optionId: allowOption.optionId, outcome: 'selected' },
-            });
-          }
-        }
+        const resolution = resolveKiroPermission(request, policy, autoApprove);
+        if (resolution.kind === 'respond') return Promise.resolve(resolution.response);
         return this.interactionController.requestPermission(
-          request,
+          resolution.request,
           signal ?? this.active?.abortController.signal,
         );
       },
@@ -531,15 +522,19 @@ RewindableExecutionSession {
         params,
         signal ?? this.active?.abortController.signal,
       ),
-      version: this.plugin.manifest?.version ?? '0.0.0',
+      version: this.host.clientVersion ?? '0.0.0',
     });
     const owner: KiroNativeOwner = {
+      engine: resolveKiroLaunchEngine(args),
       generation,
       initialized: false,
       loadedSessionConfigurationKey: null,
       loadedSessionId: null,
       modeUnsubscribe: () => {},
-      modelContextKey: computeKiroEnvironmentHash(this.plugin.settings),
+      modelContextKey: computeKiroRuntimeInputHash(
+        decodeKiroConfig(this.host.config, this.host.selection),
+        this.host.environmentText,
+      ),
       modelsUnsubscribe: () => {},
       native,
       notificationUnsubscribe: () => {},
@@ -631,7 +626,7 @@ RewindableExecutionSession {
         native,
         state.forkSource.sessionId,
         {
-          newCwd: this.config.vaultWorkingDirectory,
+          newCwd: this.config.workingDirectory,
           ...(request?.configuration.model
             ? { newModelId: decodeKiroModelId(request.configuration.model) ?? undefined }
             : {}),
@@ -639,7 +634,7 @@ RewindableExecutionSession {
             state.forkSourceSessionDirectory,
             state.forkSource.sessionId,
           )
-            ?? this.config.vaultWorkingDirectory,
+            ?? this.config.workingDirectory,
           sourceSessionId: state.forkSource.sessionId,
           targetPromptIndex,
         },
@@ -656,9 +651,11 @@ RewindableExecutionSession {
     }
     const response = await native.newSession({
       _meta: this.buildSessionMeta(request),
-      cwd: this.config.vaultWorkingDirectory,
+      cwd: this.config.workingDirectory,
       mcpServers: [],
     });
+    this.throwIfCancellationRequested(active);
+    await ensureKiroSupervisedApproval(native, response.sessionId, response.configOptions);
     this.throwIfCancellationRequested(active);
     this.captureProviderSession(response.sessionId, null);
     this.setNativeConversationContextEstablished(false);
@@ -680,14 +677,21 @@ RewindableExecutionSession {
     sessionConfigurationKey: string | null,
   ): Promise<string> {
     const owner = this.getNativeOwner(native);
+    assertKiroSessionOpenable(
+      parseKiroProviderState(this.providerState).engine,
+      owner.engine,
+      targetSessionId,
+    );
     const response = await native.loadSession({
       _meta: this.buildSessionMeta(request),
-      cwd: this.config.vaultWorkingDirectory,
+      cwd: this.config.workingDirectory,
       mcpServers: [],
       sessionId: targetSessionId,
     });
     this.throwIfCancellationRequested(active);
     const loadedSessionId = response.sessionId ?? targetSessionId;
+    await ensureKiroSupervisedApproval(native, loadedSessionId, response.configOptions);
+    this.throwIfCancellationRequested(active);
     this.captureProviderSession(
       loadedSessionId,
       typeof this.providerState.sessionDirectory === 'string'
@@ -709,8 +713,11 @@ RewindableExecutionSession {
   ): Record<string, unknown> {
     return buildSessionMeta(
       request,
-      request?.configuration.systemInstructions.kind === 'provider-default'
-        ? buildKiroSystemPrompt(this.getSystemPromptSettings())
+      // Upstream #1285 renamed the default-prompt kind to 'main-agent' and now has
+      // core build the shared Main Agent prompt, so use the provided instructions
+      // rather than rebuilding a Kiro-specific prompt.
+      request?.configuration.systemInstructions.kind === 'main-agent'
+        ? request.configuration.systemInstructions.instructions
         : undefined,
     );
   }
@@ -721,15 +728,6 @@ RewindableExecutionSession {
       systemPromptOverride: meta.systemPromptOverride ?? null,
       yoloMode: meta.yoloMode === true,
     });
-  }
-
-  private getSystemPromptSettings(): KiroSystemPromptSettings {
-    return {
-      customPrompt: this.plugin.settings.systemPrompt,
-      mediaFolder: this.plugin.settings.mediaFolder,
-      userName: this.plugin.settings.userName,
-      vaultPath: this.config.vaultWorkingDirectory,
-    };
   }
 
   private async applyConfiguration(
@@ -771,7 +769,7 @@ RewindableExecutionSession {
     // availableModes snapshot, so it can never send an unknown id (which Kiro
     // rejects with a JSON-RPC Internal error). It falls back to null when nothing
     // is selected, at which point the permission mapping drives the mode as before.
-    const requestedMode = resolveKiroSelectedAgentMode(this.plugin.settings)
+    const requestedMode = resolveKiroSelectedAgentModeConfig(this.host.config, this.host.selection)
       ?? resolveKiroNativeMode(request);
     if (requestedMode) {
       await native.setMode({
@@ -786,7 +784,7 @@ RewindableExecutionSession {
     rawModelId: string,
     requestedReasoning: string | undefined,
   ): string | null {
-    const settings = getKiroProviderSettings(this.plugin.settings);
+    const settings = decodeKiroConfig(this.host.config, this.host.selection);
     const model = findKiroModel(settings.currentCatalog?.models ?? [], rawModelId);
     if (model?.reasoningMetadataResolved !== true) return null;
     const advertisedValues = getKiroAvailableReasoningEfforts(model)
@@ -812,9 +810,26 @@ RewindableExecutionSession {
       || !this.mirrorDeduplicator.shouldProcess(notification, source)
     ) return;
     if (isTurnCompleted(notification.update)) return;
+    const contextUsage = parseKiroContextUsage(notification.update);
+    if (contextUsage) {
+      if (!active.acceptingLiveOutput) return;
+      this.accept(active);
+      active.run.emit({
+        providerPayload: notification.update,
+        scope: this.nextScope(active),
+        type: 'usage_updated',
+        usage: contextUsage,
+      });
+      return;
+    }
     const result = active.normalizer.normalize(notification.update);
     if (result.metadata?.type === 'commands') {
-      this.options.commandCatalog?.setCommandSnapshot([...result.metadata.commands]);
+      // V3 frames list sub-agents next to skills; keep only the skills there.
+      const update = notification.update;
+      const v3Skills = update.sessionUpdate === 'available_commands_update'
+        ? parseKiroAvailableCommandsUpdate(update.availableCommands)
+        : null;
+      this.#commandSnapshot = v3Skills ?? [...result.metadata.commands];
       return;
     }
     if (result.metadata?.type === 'config_options') {
@@ -1094,20 +1109,23 @@ RewindableExecutionSession {
     const sessionDirectory = resolveKiroSessionDirectory(
       persistedSessionDirectory,
       providerSessionId,
-      this.config.vaultWorkingDirectory,
+      this.config.workingDirectory,
       {
-        environment: buildKiroRuntimeEnv(this.plugin.settings, ''),
+        config: this.host.config,
+        environmentText: this.host.environmentText,
         hostPlatform: process.platform,
-        settings: this.plugin.settings,
-        vaultPath: this.config.vaultWorkingDirectory,
+        vaultPath: this.config.workingDirectory,
+        // Kiro resolves its session roots from its own runtime env (KIRO_HOME).
+        environment: buildKiroRuntimeEnv(this.host.environmentText, ''),
       },
     );
-    if (sessionDirectory) {
-      this.providerState = {
-        ...this.providerState,
-        sessionDirectory,
-      };
-    }
+    // The engine that opened the session decides which engines can open it later.
+    const engine = this.nativeOwner?.engine;
+    this.providerState = {
+      ...this.providerState,
+      ...(engine ? { engine } : {}),
+      ...(sessionDirectory ? { sessionDirectory } : {}),
+    };
   }
 
   private setNativeConversationContextEstablished(established: boolean): void {
@@ -1152,14 +1170,14 @@ RewindableExecutionSession {
     const { currentModeId, modes } = normalizeKiroSessionModeMetadata(response);
     if (modes.length === 0) return;
     let changed = false;
-    void this.plugin.mutateSettingsConditionally(settings => {
-      const before = getCurrentKiroAgentModes(settings);
-      const reconciled = reconcileKiroSessionAgentModes(settings, { currentModeId, modes });
+    void this.host.updateConfig((config, selection) => {
+      const before = getCurrentKiroAgentModesConfig(config, selection);
+      const reconciled = reconcileKiroSessionAgentModesConfig(config, selection, { currentModeId, modes });
       changed = reconciled !== null
         && JSON.stringify(reconciled) !== JSON.stringify(before);
       return changed;
     }).then(() => {
-      if (changed) this.plugin.notifyProviderChatOptionsChanged('kiro');
+      if (changed) this.host.notifyChatOptionsChanged();
     }).catch(() => {
       // Agent-mode publication is best-effort and cannot disrupt the session.
     });
@@ -1284,7 +1302,7 @@ RewindableExecutionSession {
     }
   }
 
-  private emitPermissionMode(permissionMode: PermissionMode): void {
+  private emitPermissionMode(permissionMode: string): void {
     const event: ProviderSessionEvent = {
       permissionMode,
       scope: {
@@ -1312,7 +1330,7 @@ class KiroExecutionCancellationError extends Error {
   }
 }
 
-function createKiroToolStreamAdapter(): ACPToolStreamAdapter {
+export function createKiroToolStreamAdapter(): ACPToolStreamAdapter {
   return new ACPToolStreamAdapter({
     normalizeToolInput(rawName, input) {
       return normalizeKiroToolCall({ rawInput: input, title: rawName }).input;
@@ -1352,14 +1370,7 @@ function buildPromptBlocks(
     .map(block => block.text)
     .join('\n');
   const context = request.context;
-  if (context?.linkedContent) {
-    text = appendLinkedContent(text, context.linkedContent.path);
-  }
-  if (context?.editorSelection && context.editorSelection.mode !== 'none') {
-    text = appendEditorContext(text, context.editorSelection);
-  }
-  if (context?.browserSelection) text = appendBrowserContext(text, context.browserSelection);
-  if (context?.canvasSelection) text = appendCanvasContext(text, context.canvasSelection);
+  text = appendExecutionContext(text, context);
   if (replayConversationHistory && request.conversationHistory?.length) {
     const history = [...request.conversationHistory] as ChatMessage[];
     text = buildPromptWithHistoryContext(
@@ -1453,6 +1464,19 @@ function isTurnCompleted(update: unknown): boolean {
 function mapStopReason(reason: string): 'completed' | 'max-tokens' | 'provider-ended' {
   if (reason === 'max_tokens' || reason === 'max-tokens') return 'max-tokens';
   return reason === 'end_turn' || reason === 'completed' ? 'completed' : 'provider-ended';
+}
+
+const MAX_ERROR_DETAILS_LENGTH = 4000;
+
+/** Serializes a JSON-RPC error response (code, message, data) for display; undefined when it carries no data. */
+export function describeErrorResponse(error: unknown): string | undefined {
+  if (!(error instanceof JSONRPCErrorResponse) || error.data === undefined || error.data === null) return undefined;
+  try {
+    const text = JSON.stringify({ code: error.code, message: error.message, data: error.data }, null, 2);
+    return text.length > MAX_ERROR_DETAILS_LENGTH ? `${text.slice(0, MAX_ERROR_DETAILS_LENGTH)}…` : text;
+  } catch {
+    return undefined;
+  }
 }
 
 function classifyError(

@@ -1,15 +1,21 @@
 import '@/providers';
 
-import { ConversationRepository } from '@/app/conversations/ConversationRepository';
+import { partialMock } from '@test/helpers/partialMock';
+import type { Mocked } from 'vitest';
+
+import { ConversationRepository, type ConversationRepositoryDeps } from '@/app/conversations/ConversationRepository';
 import type { ConversationPersistence } from '@/app/storage/ConversationPersistenceStore';
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import { ProviderSettingsCoordinator } from '@/core/providers/ProviderSettingsCoordinator';
-import type { Conversation } from '@/core/types';
+import type { Conversation, ProjectRecord } from '@/core/types';
+
+type HistoryService = ReturnType<typeof ProviderRegistry.getConversationHistoryService>;
+type ModelPolicy = ReturnType<typeof ProviderRegistry.getModelPolicy>;
 
 function createConversation(id = 'conversation-1'): Conversation {
   return {
     id,
-    providerId: 'claude',
+    providerId: 'kiro',
     title: 'Conversation',
     createdAt: 1,
     lastActivityAt: 1,
@@ -18,53 +24,63 @@ function createConversation(id = 'conversation-1'): Conversation {
   };
 }
 
-function createRepository(conversation = createConversation()) {
-  const persistence: jest.Mocked<ConversationPersistence> = {
+function createRepository(
+  conversation = createConversation(),
+  liveProjectIds: ReadonlySet<string> = new Set(),
+) {
+  const persistence: Mocked<ConversationPersistence> = {
     metadataReader: {
-      revalidate: jest.fn().mockResolvedValue([]),
-      load: jest.fn().mockResolvedValue(null),
-      scan: jest.fn().mockResolvedValue({
+      revalidate: vi.fn().mockResolvedValue([]),
+      load: vi.fn().mockResolvedValue(null),
+      scan: vi.fn().mockResolvedValue({
         records: [],
         complete: true,
         invalidMetadataCount: 0,
       }),
-      loadMetadata: jest.fn().mockResolvedValue(null),
-      scanMetadata: jest.fn().mockResolvedValue({
+      loadMetadata: vi.fn().mockResolvedValue(null),
+      scanMetadata: vi.fn().mockResolvedValue({
         metadata: [],
         complete: true,
         invalidMetadataCount: 0,
       }),
-      listMetadata: jest.fn().mockResolvedValue([]),
+      listMetadata: vi.fn().mockResolvedValue([]),
     },
-    saveMetadata: jest.fn().mockResolvedValue(undefined),
-    deleteCurrentMetadata: jest.fn().mockResolvedValue(undefined),
-    assignMetadataToDevice: jest.fn().mockResolvedValue(undefined),
+    saveMetadata: vi.fn().mockResolvedValue(undefined),
+    deleteCurrentMetadata: vi.fn().mockResolvedValue(undefined),
+    assignMetadataToDevice: vi.fn().mockResolvedValue(undefined),
   };
+  const onConversationDeleted = vi.fn<(...args: [string]) => Promise<void>>().mockResolvedValue(undefined);
   const repository = new ConversationRepository({
     providers: ProviderRegistry,
     providerSettings: ProviderSettingsCoordinator,
     getSettings: () => ({}),
     getVaultPath: () => '/vault',
     persistence,
-    onConversationDeleted: jest.fn().mockResolvedValue(undefined),
+    onConversationDeleted,
+    projects: {
+      get: id => (id !== undefined && liveProjectIds.has(id) ? { id } as ProjectRecord : null),
+    },
   });
   repository.replaceAll([conversation]);
-  return { repository, persistence };
+  return { repository, persistence, onConversationDeleted };
 }
 
 describe('ConversationRepository hydration', () => {
-  it.each([false, true])('does not copy unrelated history when invalidating providers (Claude: %s)', (invalidateClaude) => {
+  it.each([false, true])('does not copy unrelated history when invalidating providers (invalidate kiro: %s)', (invalidateKiro) => {
     const affected = createConversation();
-    const unrelated = { ...createConversation('other'), providerId: 'codex' as const };
-    const serializeUnrelated = jest.fn(() => []);
+    const unrelated = { ...createConversation('other'), providerId: 'other' as const };
+    const serializeUnrelated = vi.fn(() => []);
     Object.defineProperty(unrelated.messages, 'toJSON', { value: serializeUnrelated });
     const { repository } = createRepository(affected);
     repository.replaceAll([affected, unrelated]);
 
-    const result = repository.invalidateProviderSessions(invalidateClaude ? ['claude'] : []);
+    const result = repository.invalidateProviderSessions(invalidateKiro ? ['kiro'] : []);
 
-    expect(result).toEqual(invalidateClaude ? [repository.getSync(affected.id)] : []);
-    expect(repository.getSync(affected.id)!.sessionId).toBe(invalidateClaude ? null : 'session-1');
+    // Kiro reloads rather than invalidating native sessions, so its reconciler
+    // never returns invalidated conversations; the contract under test is that
+    // invalidation never serializes the unrelated provider's transcript.
+    expect(result).toEqual([]);
+    expect(repository.getSync(affected.id)!.sessionId).toBe('session-1');
     expect(repository.getSync(unrelated.id)!.sessionId).toBe('session-1');
     expect(serializeUnrelated).not.toHaveBeenCalled();
   });
@@ -73,9 +89,9 @@ describe('ConversationRepository hydration', () => {
     // Exercise repository fallback persistence against a provider that opts into fallback.
     // Claude's preservation policy has a separate regression below.
     const getConfig = ProviderRegistry.getModelPolicy.bind(ProviderRegistry);
-    jest.spyOn(ProviderRegistry, 'getModelPolicy').mockImplementation(id => {
+    vi.spyOn(ProviderRegistry, 'getModelPolicy').mockImplementation(id => {
       const config = getConfig(id);
-      return id === 'claude' ? {
+      return id === 'kiro' ? {
         ...config,
         preserveUnavailableModelSelection: false,
         getModelOptions: () => ['haiku', 'sonnet', 'opus', 'fable'].map(value => ({ value, label: value })),
@@ -85,14 +101,14 @@ describe('ConversationRepository hydration', () => {
   });
 
   afterEach(() => {
-    jest.restoreAllMocks();
+    vi.restoreAllMocks();
   });
 
   it('returns cached metadata without hydrating provider history', () => {
-    const hydrateConversationHistory = jest.fn();
-    jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
+    const hydrateConversationHistory = vi.fn();
+    vi.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue(partialMock<HistoryService>({
       hydrateConversationHistory,
-    } as any);
+    }));
     const conversation = createConversation();
     const { repository } = createRepository(conversation);
 
@@ -173,13 +189,13 @@ describe('ConversationRepository hydration', () => {
     const missing = createConversation('missing-model');
     const existing = createConversation('existing-model');
     existing.selectedModel = 'claude-code/current-model';
-    const recoverConversationModelSelection = jest.fn(async (conversation: Conversation) => (
+    const recoverConversationModelSelection = vi.fn(async (conversation: Conversation) => (
       conversation.id === missing.id ? 'opus' : null
     ));
-    jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
-      hydrateConversationHistory: jest.fn(),
+    vi.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue(partialMock<HistoryService>({
+      hydrateConversationHistory: vi.fn(),
       recoverConversationModelSelection,
-    } as any);
+    }));
     const { repository, persistence } = createRepository(missing);
     repository.replaceAll([missing, existing]);
 
@@ -201,11 +217,11 @@ describe('ConversationRepository hydration', () => {
 
   it('persists the historically recovered model even when unavailable', async () => {
     const conversation = createConversation('retired-recovered-model');
-    jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
-      hydrateConversationHistory: jest.fn().mockResolvedValue({}),
-      recoverConversationModelSelection: jest.fn()
+    vi.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue(partialMock<HistoryService>({
+      hydrateConversationHistory: vi.fn().mockResolvedValue({}),
+      recoverConversationModelSelection: vi.fn()
         .mockResolvedValue('claude-code/retired-native-model'),
-    } as any);
+    }));
     const { repository, persistence } = createRepository(conversation);
 
     await expect(repository.recoverMissingSelectedModels()).resolves.toMatchObject([{ id: conversation.id }]);
@@ -221,15 +237,15 @@ describe('ConversationRepository hydration', () => {
     const unavailable = createConversation('unavailable-provider');
     unavailable.providerId = 'removed-provider';
     const recoverable = createConversation('recoverable-provider');
-    jest.spyOn(ProviderRegistry, 'getConversationHistoryService')
+    vi.spyOn(ProviderRegistry, 'getConversationHistoryService')
       .mockImplementation((providerId) => {
         if (providerId === unavailable.providerId) {
           throw new Error('Provider is no longer registered');
         }
-        return {
-          recoverConversationModelSelection: jest.fn()
+        return partialMock<HistoryService>({
+          recoverConversationModelSelection: vi.fn()
             .mockResolvedValue('opus'),
-        } as any;
+        });
       });
     const { repository } = createRepository(unavailable);
     repository.replaceAll([unavailable, recoverable]);
@@ -244,10 +260,10 @@ describe('ConversationRepository hydration', () => {
     const malformed = createConversation('malformed-model');
     (malformed as unknown as { selectedModel: unknown }).selectedModel = 42;
     const recoverable = createConversation('valid-missing-model');
-    jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
-      hydrateConversationHistory: jest.fn().mockResolvedValue({}),
-      recoverConversationModelSelection: jest.fn().mockResolvedValue('opus'),
-    } as any);
+    vi.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue(partialMock<HistoryService>({
+      hydrateConversationHistory: vi.fn().mockResolvedValue({}),
+      recoverConversationModelSelection: vi.fn().mockResolvedValue('opus'),
+    }));
     const { repository } = createRepository(malformed);
     repository.replaceAll([malformed, recoverable]);
 
@@ -267,19 +283,19 @@ describe('ConversationRepository hydration', () => {
       providerState: undefined,
       sessionId: null,
     };
-    const recoverConversationModelSelection = jest.fn().mockResolvedValue(
+    const recoverConversationModelSelection = vi.fn().mockResolvedValue(
       'kiro/claude-sonnet-5',
     );
-    jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
-      hydrateConversationHistory: jest.fn().mockResolvedValue({}),
+    vi.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue(partialMock<HistoryService>({
+      hydrateConversationHistory: vi.fn().mockResolvedValue({}),
       hasConversationModelRecoverySource: (conversation: Conversation) => (
         conversation.sessionId === 'thread-before-invalidation'
       ),
       recoverConversationModelSelection,
-    } as any);
+    }));
     const { repository } = createRepository(invalidated);
 
-    (repository as any).registerHistoricalModelRecoverySources([recoverySource]);
+    repository['registerHistoricalModelRecoverySources']([recoverySource]);
 
     await expect(repository.recoverMissingSelectedModels()).resolves.toMatchObject([{ id: invalidated.id }]);
     expect(recoverConversationModelSelection).toHaveBeenCalledWith(
@@ -300,16 +316,16 @@ describe('ConversationRepository hydration', () => {
       sessionId: null,
       providerState: undefined,
     };
-    const recoverConversationModelSelection = jest.fn()
+    const recoverConversationModelSelection = vi.fn()
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce('kiro/claude-sonnet-5');
-    jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
-      hydrateConversationHistory: jest.fn().mockResolvedValue({}),
+    vi.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue(partialMock<HistoryService>({
+      hydrateConversationHistory: vi.fn().mockResolvedValue({}),
       hasConversationModelRecoverySource: (conversation: Conversation) => (
         conversation.sessionId === 'thread-before-invalidation'
       ),
       recoverConversationModelSelection,
-    } as any);
+    }));
     const firstRun = createRepository(invalidated);
 
     firstRun.repository.registerHistoricalModelRecoverySources([recoverySource]);
@@ -358,18 +374,18 @@ describe('ConversationRepository hydration', () => {
       sessionId: null,
       providerState: undefined,
     };
-    const recoverConversationModelSelection = jest.fn(async (conversation: Conversation) => (
+    const recoverConversationModelSelection = vi.fn(async (conversation: Conversation) => (
       conversation.sessionId === 'fresh-thread'
         ? 'kiro/claude-sonnet-5-1'
         : null
     ));
-    jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
-      hydrateConversationHistory: jest.fn().mockResolvedValue({}),
+    vi.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue(partialMock<HistoryService>({
+      hydrateConversationHistory: vi.fn().mockResolvedValue({}),
       hasConversationModelRecoverySource: (conversation: Conversation) => (
         typeof conversation.sessionId === 'string'
       ),
       recoverConversationModelSelection,
-    } as any);
+    }));
     const firstRun = createRepository(invalidated);
 
     firstRun.repository.registerHistoricalModelRecoverySources([recoverySource]);
@@ -425,13 +441,13 @@ describe('ConversationRepository hydration', () => {
       percentage: 1,
     };
     let finishRecovery: (model: string | null) => void = () => undefined;
-    const recoverConversationModelSelection = jest.fn(() => new Promise<string | null>(
+    const recoverConversationModelSelection = vi.fn(() => new Promise<string | null>(
       resolve => { finishRecovery = resolve; },
     ));
-    jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
-      hydrateConversationHistory: jest.fn().mockResolvedValue({}),
+    vi.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue(partialMock<HistoryService>({
+      hydrateConversationHistory: vi.fn().mockResolvedValue({}),
       recoverConversationModelSelection,
-    } as any);
+    }));
     const { repository } = createRepository(conversation);
 
     const backgroundRecovery = repository.recoverMissingSelectedModels();
@@ -453,10 +469,10 @@ describe('ConversationRepository hydration', () => {
       model: 'opus',
       percentage: 1,
     };
-    jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
-      hydrateConversationHistory: jest.fn().mockResolvedValue({}),
-      recoverConversationModelSelection: jest.fn().mockResolvedValue(null),
-    } as any);
+    vi.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue(partialMock<HistoryService>({
+      hydrateConversationHistory: vi.fn().mockResolvedValue({}),
+      recoverConversationModelSelection: vi.fn().mockResolvedValue(null),
+    }));
     const { repository, persistence } = createRepository(conversation);
 
     await repository.ensureHydrated(conversation.id);
@@ -474,12 +490,12 @@ describe('ConversationRepository hydration', () => {
       model: 'opus',
       percentage: 1,
     };
-    const recoverConversationModelSelection = jest.fn().mockResolvedValue(null);
-    jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
-      hydrateConversationHistory: jest.fn().mockResolvedValue({}),
-      hasConversationModelRecoverySource: jest.fn().mockReturnValue(false),
+    const recoverConversationModelSelection = vi.fn().mockResolvedValue(null);
+    vi.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue(partialMock<HistoryService>({
+      hydrateConversationHistory: vi.fn().mockResolvedValue({}),
+      hasConversationModelRecoverySource: vi.fn().mockReturnValue(false),
       recoverConversationModelSelection,
-    } as any);
+    }));
     const { repository, persistence } = createRepository(conversation);
 
     await repository.ensureHydrated(conversation.id);
@@ -500,11 +516,11 @@ describe('ConversationRepository hydration', () => {
       model: 'claude-code/retired-native-model',
       percentage: 1,
     };
-    jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
-      hydrateConversationHistory: jest.fn().mockResolvedValue({}),
-      hasConversationModelRecoverySource: jest.fn().mockReturnValue(false),
-      recoverConversationModelSelection: jest.fn().mockResolvedValue(null),
-    } as any);
+    vi.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue(partialMock<HistoryService>({
+      hydrateConversationHistory: vi.fn().mockResolvedValue({}),
+      hasConversationModelRecoverySource: vi.fn().mockReturnValue(false),
+      recoverConversationModelSelection: vi.fn().mockResolvedValue(null),
+    }));
     const { repository, persistence } = createRepository(conversation);
 
     await repository.ensureHydrated(conversation.id);
@@ -518,11 +534,11 @@ describe('ConversationRepository hydration', () => {
   it('preserves an unavailable stored selection while provider options are empty', async () => {
     const conversation = createConversation('temporarily-empty-catalog');
     conversation.selectedModel = 'claude-code/historical-model';
-    jest.spyOn(ProviderRegistry, 'getModelPolicy').mockReturnValue({
+    vi.spyOn(ProviderRegistry, 'getModelPolicy').mockReturnValue(partialMock<ModelPolicy>({
       getModelOptions: () => [],
       getDefaultModel: () => null,
       normalizeModelVariant: (model: string) => model,
-    } as any);
+    }));
     const { repository, persistence } = createRepository(conversation);
 
     await repository.ensureHydrated(conversation.id);
@@ -540,7 +556,7 @@ describe('ConversationRepository hydration', () => {
     const { repository, persistence } = createRepository(affected);
     repository.replaceAll([affected, unaffected]);
 
-    await expect(repository.reconcileSelectedModels('claude'))
+    await expect(repository.reconcileSelectedModels('kiro'))
       .resolves.toEqual([]);
 
     expect(repository.getSync(affected.id)!.selectedModel).toBe('claude-code/retired-model');
@@ -587,7 +603,7 @@ describe('ConversationRepository hydration', () => {
     conversation.lastActivityAt = 42;
     const { repository, persistence } = createRepository(conversation);
 
-    await repository.setPinned(conversation.id, true);
+    await repository.setPlacement(conversation.id, { isPinned: true });
 
     expect(repository.list()[0].isPinned).toBe(true);
     expect(repository.getSync(conversation.id)!.lastActivityAt).toBe(42);
@@ -609,7 +625,7 @@ describe('ConversationRepository hydration', () => {
       'binding-1',
       1,
       {
-        providerId: 'claude',
+        providerId: 'kiro',
         revision: 1,
         providerSessionId: 'native-session',
         status: 'idle',
@@ -638,7 +654,7 @@ describe('ConversationRepository hydration', () => {
       isPinned: false,
     }));
 
-    await repository.setPinned(conversation.id, true);
+    await repository.setPlacement(conversation.id, { isPinned: true });
     expect(repository.getSync(conversation.id)!.isPinned).toBe(false);
 
     await repository.setArchived(conversation.id, false);
@@ -707,21 +723,27 @@ describe('ConversationRepository hydration', () => {
     await expect(untypedUpdate(conversation.id, {
       linkedContentPath: undefined,
     })).rejects.toThrow('immutable');
+    await expect(untypedUpdate(conversation.id, {
+      projectId: 'project-a',
+    })).rejects.toThrow('immutable');
+    await expect(untypedUpdate(conversation.id, {
+      projectId: undefined,
+    })).rejects.toThrow('immutable');
 
     expect(repository.getSync(conversation.id)!.linkedContentPath).toBe('Notes/Current.md');
     expect(repository.getSync(conversation.id)!.lastActivityAt).toBe(42);
     expect(persistence.saveMetadata).not.toHaveBeenCalled();
   });
 
-  it('repairs leaked Linked content mutations at read and persistence boundaries', async () => {
+  it('isolates Linked content from input and snapshot mutations', async () => {
     const conversation: Conversation = {
       ...createConversation(),
       linkedContentPath: 'Projects/Authoritative',
     };
     const { repository, persistence } = createRepository(conversation);
-    const leaked = repository.getSync(conversation.id)! as { linkedContentPath?: string };
+    const snapshot = repository.getSync(conversation.id)! as { linkedContentPath?: string };
 
-    leaked.linkedContentPath = 'Projects/Leaked';
+    snapshot.linkedContentPath = 'Projects/Leaked';
     await repository.persistConversations(repository.getAll());
 
     expect(repository.getSync(conversation.id)!.linkedContentPath).toBe('Projects/Authoritative');
@@ -731,14 +753,14 @@ describe('ConversationRepository hydration', () => {
       }),
     );
 
-    leaked.linkedContentPath = undefined;
+    snapshot.linkedContentPath = undefined;
     expect(repository.list().find(({ id }) => id === conversation.id)).toMatchObject({
       linkedContentPath: 'Projects/Authoritative',
     });
     expect(repository.getSync(conversation.id)!.linkedContentPath).toBe('Projects/Authoritative');
   });
 
-  it('repairs a leaked Linked content mutation before a queued save serializes', async () => {
+  it('isolates a queued save from Linked content input mutations', async () => {
     const conversation: Conversation = {
       ...createConversation(),
       linkedContentPath: 'Projects/Authoritative',
@@ -756,7 +778,7 @@ describe('ConversationRepository hydration', () => {
 
     const firstSave = repository.rename(conversation.id, 'First');
     await firstSaveStarted;
-    const secondSave = repository.setPinned(conversation.id, true);
+    const secondSave = repository.setPlacement(conversation.id, { isPinned: true });
     (conversation as { linkedContentPath?: string }).linkedContentPath = 'Projects/Leaked';
     releaseFirstSave();
 
@@ -790,14 +812,14 @@ describe('ConversationRepository hydration', () => {
 
   it('deduplicates concurrent hydration and does not reread an empty transcript', async () => {
     let release!: () => void;
-    const hydrateConversationHistory = jest.fn(async () => {
+    const hydrateConversationHistory = vi.fn(async () => {
       await new Promise<void>((resolve) => {
         release = resolve;
       });
     });
-    jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
+    vi.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue(partialMock<HistoryService>({
       hydrateConversationHistory,
-    } as any);
+    }));
     const conversation = createConversation();
     const { repository } = createRepository(conversation);
 
@@ -819,19 +841,19 @@ describe('ConversationRepository hydration', () => {
     conversation.sessionId = null;
     conversation.providerState = undefined;
     conversation.lastActivityAt = 42;
-    const recoverConversationSessionReference = jest.fn(async () => ({
+    const recoverConversationSessionReference = vi.fn(async () => ({
       sessionId: 'recovered-session',
       providerState: { providerSessionId: 'recovered-session' },
     }));
-    const getConversationSessionAvailability = jest.fn().mockResolvedValue('available');
-    const hydrateConversationHistory = jest.fn().mockResolvedValue({
+    const getConversationSessionAvailability = vi.fn().mockResolvedValue('available');
+    const hydrateConversationHistory = vi.fn().mockResolvedValue({
       messages: [{ id: 'message-1', role: 'user', content: 'Recovered', timestamp: 1 }],
     });
-    jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
+    vi.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue(partialMock<HistoryService>({
       recoverConversationSessionReference,
       getConversationSessionAvailability,
       hydrateConversationHistory,
-    } as any);
+    }));
     const { repository, persistence } = createRepository(conversation);
 
     await expect(repository.ensureHydrated(conversation.id)).resolves.toMatchObject({ id: conversation.id });
@@ -847,12 +869,12 @@ describe('ConversationRepository hydration', () => {
   });
 
   it('allows hydration to retry after a provider history failure', async () => {
-    const hydrateConversationHistory = jest.fn()
+    const hydrateConversationHistory = vi.fn()
       .mockRejectedValueOnce(new Error('temporary failure'))
       .mockResolvedValueOnce(undefined);
-    jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
+    vi.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue(partialMock<HistoryService>({
       hydrateConversationHistory,
-    } as any);
+    }));
     const conversation = createConversation();
     const { repository } = createRepository(conversation);
 
@@ -864,14 +886,14 @@ describe('ConversationRepository hydration', () => {
 
   it('does not return a conversation deleted while hydration is in flight', async () => {
     let releaseHydration!: () => void;
-    const hydrateConversationHistory = jest.fn(async () => {
+    const hydrateConversationHistory = vi.fn(async () => {
       await new Promise<void>((resolve) => {
         releaseHydration = resolve;
       });
     });
-    jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
+    vi.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue(partialMock<HistoryService>({
       hydrateConversationHistory,
-    } as any);
+    }));
     const conversation = createConversation();
     const { repository, persistence } = createRepository(conversation);
 
@@ -888,6 +910,34 @@ describe('ConversationRepository hydration', () => {
     expect(persistence.deleteCurrentMetadata).toHaveBeenCalledWith(conversation.id);
   });
 
+  it('joins a repeated delete instead of cleaning up before the record is durably removed', async () => {
+    const conversation = createConversation();
+    const { repository, persistence, onConversationDeleted } = createRepository(conversation);
+    let releaseRemoval!: () => void;
+    persistence.deleteCurrentMetadata.mockImplementationOnce(() => new Promise<void>((resolve) => {
+      releaseRemoval = resolve;
+    }));
+
+    const first = repository.delete(conversation.id);
+    const repeated = repository.delete(conversation.id);
+    await new Promise(resolve => setTimeout(resolve, 0));
+    expect(onConversationDeleted).not.toHaveBeenCalled();
+
+    releaseRemoval();
+    await expect(Promise.all([first, repeated])).resolves.toEqual([undefined, undefined]);
+    expect(onConversationDeleted).toHaveBeenCalledTimes(1);
+    expect(persistence.deleteCurrentMetadata).toHaveBeenCalledTimes(1);
+    expect(repository.getCachedConversation(conversation.id)).toBeNull();
+  });
+
+  it('lets a deleted conversation\'s session release its history', async () => {
+    const conversation = createConversation();
+    const { repository } = createRepository(conversation);
+    await repository.delete(conversation.id);
+
+    await expect(repository.releaseHistory(conversation.id, () => true)).resolves.toBe(true);
+  });
+
   it('does not return an already hydrated conversation deleted while model reconciliation is in flight', async () => {
     let markReconciliationStarted!: () => void;
     let releaseReconciliation!: () => void;
@@ -900,7 +950,7 @@ describe('ConversationRepository hydration', () => {
     const conversation = createConversation();
     conversation.messages = [{ id: 'message-1', role: 'user', content: 'kept', timestamp: 1 }];
     const { repository, persistence } = createRepository(conversation);
-    jest.spyOn((repository as any).modelRecovery, 'ensureSelectedModel').mockImplementation(async () => {
+    vi.spyOn(repository['modelRecovery'], 'ensureSelectedModel').mockImplementation(async () => {
       markReconciliationStarted();
       await reconciliationRelease;
     });
@@ -925,16 +975,16 @@ describe('ConversationRepository hydration', () => {
     const firstHydrationRelease = new Promise<void>((resolve) => {
       releaseFirstHydration = resolve;
     });
-    const hydrateConversationHistory = jest.fn()
+    const hydrateConversationHistory = vi.fn()
       .mockImplementationOnce(async () => {
         markFirstHydrationStarted();
         await firstHydrationRelease;
         return { messages: [{ id: 'old-message', role: 'assistant', content: 'Old session', timestamp: 1 }] };
       })
       .mockResolvedValueOnce(undefined);
-    jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
+    vi.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue(partialMock<HistoryService>({
       hydrateConversationHistory,
-    } as any);
+    }));
     const conversation = createConversation();
     const { repository } = createRepository(conversation);
 
@@ -1003,12 +1053,12 @@ describe('ConversationRepository hydration', () => {
     const hydrationRelease = new Promise<void>((resolve) => {
       releaseHydration = resolve;
     });
-    jest.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue({
+    vi.spyOn(ProviderRegistry, 'getConversationHistoryService').mockReturnValue(partialMock<HistoryService>({
       hydrateConversationHistory: async () => {
         markHydrationStarted();
         await hydrationRelease;
       },
-    } as any);
+    }));
     const shell = createConversation('unresolved');
     const { repository, persistence } = createRepository(shell);
     repository.registerExecutionBinding(shell.id, 'binding-1', 1);
@@ -1024,7 +1074,7 @@ describe('ConversationRepository hydration', () => {
       'binding-1',
       1,
       {
-        providerId: 'claude',
+        providerId: 'kiro',
         revision: 1,
         status: 'idle',
         providerSessionId: 'provider-session-1',
@@ -1063,7 +1113,7 @@ describe('ConversationRepository hydration', () => {
       'replacement-binding',
       2,
       {
-        providerId: 'claude',
+        providerId: 'kiro',
         revision: 1,
         status: 'idle',
         providerSessionId: 'replacement-provider-session',
@@ -1093,7 +1143,7 @@ it('does not require a metadata write to keep an unavailable selection', async (
   };
   const { repository, persistence } = createRepository(conversation);
   persistence.saveMetadata.mockRejectedValue(new Error('disk full'));
-  await expect(repository.reconcileSelectedModels('claude')).resolves.toEqual([]);
+  await expect(repository.reconcileSelectedModels('kiro')).resolves.toEqual([]);
   expect(repository.getSync(conversation.id)!.selectedModel).toBe('claude-code/retired-model');
   expect(persistence.saveMetadata).not.toHaveBeenCalled();
   expect(repository.getSync(conversation.id)!.providerState).toEqual({
@@ -1111,14 +1161,94 @@ it('does not require a metadata write to keep an unavailable selection', async (
 });
 
 it('adopts already-published shells without repeated linear record lookup', async () => {
-  const repository = new ConversationRepository({ providers: ProviderRegistry, providerSettings: ProviderSettingsCoordinator, getSettings: () => ({}), getVaultPath: () => '/audit',
+  const repository = new ConversationRepository(partialMock<ConversationRepositoryDeps>({ providers: ProviderRegistry, providerSettings: ProviderSettingsCoordinator, getSettings: () => ({}), getVaultPath: () => '/audit',
     persistence: { saveMetadata: async () => {}, metadataReader: {} },
-  } as any);
+  }));
   const records = Array.from({ length: 512 }, (_, index) => ({ ...createConversation(`indexed-${index}`), providerId: 'audit-unregistered' }));
-  repository.replaceAll(records as any);
-  const find = jest.spyOn((repository as any).conversations, 'find');
-  await repository.adoptMetadataConversations(records.map(conversation => ({ conversation, needsMigration: false, source: 'device' })) as any);
+  repository.replaceAll(partialMock<Conversation[]>(records));
+  const find = vi.spyOn(repository['conversations'], 'find');
+  await repository.adoptMetadataConversations(partialMock<Parameters<ConversationRepository['adoptMetadataConversations']>[0]>(
+    records.map(conversation => ({ conversation, needsMigration: false, source: 'device' })),
+  ));
   expect(find).not.toHaveBeenCalled();
   expect(repository.getSync('indexed-511')?.id).toBe('indexed-511');
   expect(repository.list()).toHaveLength(512);
+});
+
+describe('ConversationRepository project membership', () => {
+  const live = new Set(['project-a', 'project-b']);
+
+  it('creates a member of a live project and omits an unknown project', async () => {
+    const { repository, persistence } = createRepository(createConversation(), live);
+
+    const member = await repository.create({ projectId: 'project-a' });
+    const stray = await repository.create({ projectId: 'project-deleted' });
+
+    expect(repository.getSync(member.id)!.projectId).toBe('project-a');
+    expect(persistence.saveMetadata).toHaveBeenCalledWith(
+      expect.objectContaining({ id: member.id, projectId: 'project-a' }),
+    );
+    expect(repository.getSync(stray.id)).not.toHaveProperty('projectId');
+    expect(persistence.saveMetadata.mock.calls.at(-1)?.[0].projectId).toBeUndefined();
+  });
+
+  it('joins, moves, and leaves a project through persisted metadata and the list projection', async () => {
+    const conversation = createConversation();
+    const { repository, persistence } = createRepository(conversation, live);
+
+    await repository.setPlacement(conversation.id, { projectId: 'project-a' });
+    expect(persistence.saveMetadata.mock.calls.at(-1)?.[0].projectId).toBe('project-a');
+    expect(repository.list()[0].projectId).toBe('project-a');
+
+    await repository.setPlacement(conversation.id, { projectId: 'project-b' });
+    expect(persistence.saveMetadata.mock.calls.at(-1)?.[0].projectId).toBe('project-b');
+    expect(repository.getSync(conversation.id)!.projectId).toBe('project-b');
+
+    await repository.setPlacement(conversation.id, { projectId: null });
+    expect(persistence.saveMetadata.mock.calls.at(-1)?.[0].projectId).toBeUndefined();
+    expect(repository.list()[0].projectId).toBeUndefined();
+  });
+
+  it('rejects joining a project that is not live and keeps the current placement', async () => {
+    const conversation = { ...createConversation(), projectId: 'project-a', isPinned: true };
+    const { repository, persistence } = createRepository(conversation, live);
+
+    await expect(repository.setPlacement(conversation.id, { projectId: 'project-deleted', isPinned: false }))
+      .rejects.toThrow('Unknown project: project-deleted');
+
+    expect(repository.getSync(conversation.id)).toMatchObject({ projectId: 'project-a', isPinned: true });
+    expect(persistence.saveMetadata).not.toHaveBeenCalled();
+  });
+
+  it('writes nothing when the conversation is already in place', async () => {
+    const conversation = { ...createConversation(), projectId: 'project-a', isPinned: false };
+    const { repository, persistence } = createRepository(conversation, live);
+
+    await repository.setPlacement(conversation.id, { projectId: 'project-a', isPinned: false });
+    await repository.setPlacement(conversation.id, {});
+
+    expect(persistence.saveMetadata).not.toHaveBeenCalled();
+  });
+
+  it('moves into a project and unpins in one metadata write', async () => {
+    const conversation = { ...createConversation(), isPinned: true };
+    const { repository, persistence } = createRepository(conversation, live);
+
+    await repository.setPlacement(conversation.id, { projectId: 'project-a', isPinned: false });
+
+    expect(persistence.saveMetadata).toHaveBeenCalledTimes(1);
+    expect(persistence.saveMetadata.mock.calls[0][0]).toMatchObject({ projectId: 'project-a', isPinned: false });
+    expect(repository.list()[0]).toMatchObject({ projectId: 'project-a', isPinned: false });
+  });
+
+  it('leaves the other placement field unchanged when it is omitted', async () => {
+    const conversation = { ...createConversation(), projectId: 'project-a', isPinned: true };
+    const { repository } = createRepository(conversation, live);
+
+    await repository.setPlacement(conversation.id, { projectId: 'project-b' });
+    expect(repository.getSync(conversation.id)).toMatchObject({ projectId: 'project-b', isPinned: true });
+
+    await repository.setPlacement(conversation.id, { isPinned: false });
+    expect(repository.getSync(conversation.id)).toMatchObject({ projectId: 'project-b', isPinned: false });
+  });
 });
