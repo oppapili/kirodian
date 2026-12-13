@@ -35,7 +35,8 @@ function createTestHost(enabled: boolean): {
   const settings: Record<string, unknown> = {};
   // Kiro defaults to enabled (#88); set enablement explicitly so the disabled
   // case persists enabled:false instead of relying on an empty settings bag.
-  updateKiroProviderSettings(settings, { enabled });
+  // These tests cover V2 `agent list` discovery, which V3 (the default) skips.
+  updateKiroProviderSettings(settings, { acpEngine: 'v2', enabled });
   const notified: string[] = [];
 
   const host = runtimeHostFor(
@@ -296,5 +297,22 @@ describe('KiroAgentCatalogCoordinator', () => {
     await coordinator.refresh();
 
     expect(getCurrentKiroAgentModes(settings)?.modes.map((mode) => mode.id)).toEqual(['vibe', 'plan']);
+  });
+
+  it('does not run agent discovery when no engine is stored, because V3 is the default', async () => {
+    const host = runtimeHostFor(
+      { settings: {}, notifyProviderChatOptionsChanged() {} },
+      'kiro',
+    );
+    const service = createFixedService({
+      agents: [agent('kiro_default', 'built-in', true)],
+      currentAgentId: 'kiro_default',
+      kind: 'completed',
+    });
+    const coordinator = new KiroAgentCatalogCoordinator(host, service);
+
+    await coordinator.refresh();
+
+    expect(service.calls).toBe(0);
   });
 });

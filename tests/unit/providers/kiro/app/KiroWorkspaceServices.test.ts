@@ -27,7 +27,8 @@ function createTestHost(enabled: boolean): {
   // enabled (#88), so the disabled case must persist enabled:false rather than
   // relying on an empty settings bag.
   const settings: Record<string, unknown> = {};
-  updateKiroProviderSettings(settings, { enabled });
+  // These tests cover V2 `agent list` discovery, which V3 (the default) skips.
+  updateKiroProviderSettings(settings, { acpEngine: 'v2', enabled });
   const notified: string[] = [];
 
   const host = withRuntimeHosts({
