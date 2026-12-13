@@ -588,6 +588,17 @@ describe('SubagentStreamRouter kiro lifecycle', () => {
       expect(h.toolCall(SPAWN)?.subagent).toMatchObject({ status: 'completed', result: 'all done' });
     });
 
+    it('should keep the session-reported agentId when neither input nor result carries an id', async () => {
+      h.use(spawnUse({ description: 'Investigate' }));
+      h.router.handleSubagentUpdate({
+        id: SPAWN, agentId: AGENT, description: 'Investigate', status: 'running', toolCalls: [], isExpanded: false,
+      });
+
+      await h.result(toolResult(SPAWN, 'all done'));
+
+      expect(h.toolCall(SPAWN)?.subagent?.agentId).toBe(AGENT);
+    });
+
     it('should show the thinking indicator when a subagent consumes a result', async () => {
       h.use(spawnUse({ description: 'Investigate' }));
       h.indicator.show.mockClear();
@@ -611,6 +622,18 @@ describe('SubagentStreamRouter kiro lifecycle', () => {
       await h.result(waitResult());
 
       expect(h.toolCall(SPAWN)?.subagent).toMatchObject({ asyncStatus: 'completed', status: 'completed', result: 'found it' });
+    });
+
+    it('should keep the session-reported agentId after an owned wait result', async () => {
+      h.use(spawnUse({ description: 'Investigate', run_in_background: true }));
+      h.router.handleSubagentUpdate({
+        id: SPAWN, agentId: AGENT, description: 'Investigate', mode: 'async', status: 'running', asyncStatus: 'running', toolCalls: [], isExpanded: false,
+      });
+      h.use(waitUse());
+
+      await h.result(waitResult());
+
+      expect(h.toolCall(SPAWN)?.subagent?.agentId).toBe(AGENT);
     });
 
     it('should remove the card of a wait tool that the spawn result binds to the subagent', async () => {

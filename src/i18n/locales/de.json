@@ -14,6 +14,9 @@
     "none": "Keine"
   },
   "chat": {
+    "errorDetails": {
+      "summary": "Fehlerdetails"
+    },
     "promptSuggestionHint": "Mit Tab übernehmen",
     "selectAvailableModel": "Wähle vor dem Senden ein verfügbares Modell aus.",
     "reloadingHistory": "Dieser Chat wurde außerhalb von Kirodian geändert und wird neu geladen. Sende erneut, sobald das abgeschlossen ist.",
@@ -84,7 +87,7 @@
       "busySide": "Der Nebenchat antwortet noch. Warte, bis er fertig ist."
     },
     "zen": {
-      "regionLabel": "Claudian-Chat",
+      "regionLabel": "Kirodian-Chat",
       "showHistory": "Unterhaltung anzeigen",
       "move": "Chat-Bereich verschieben",
       "working": "Arbeitet…",
@@ -713,6 +716,13 @@
     "grok": {
       "environment": {}
     },
+    "kiro": {
+      "cliName": "Kiro CLI",
+      "environment": {
+        "name": "Kiro-Umgebungsvariablen",
+        "desc": "Umgebungsvariablen, die nur an Kiro übergeben werden. Geheimnisse benutzerdefinierter Modelle bleiben in diesem Anbieter-Bereich und werden in der nativen Konfiguration über env_key referenziert."
+      }
+    },
     "deepseek": {
       "installation": {},
       "codeMode": {},
@@ -766,7 +776,7 @@
     "executionTarget": {
       "installationMethod": {
         "name": "Installationsmethode",
-        "desc": "Wie Claudian {provider} unter Windows starten soll. Native Windows verwendet einen Windows-Programmpfad. WSL startet die Linux-CLI in einer ausgewählten Distribution.",
+        "desc": "Wie Kirodian {provider} unter Windows starten soll. Native Windows verwendet einen Windows-Programmpfad. WSL startet die Linux-CLI in einer ausgewählten Distribution.",
         "nativeWindows": "Natives Windows",
         "wsl": "WSL"
       },

@@ -14,6 +14,9 @@
     "none": "なし"
   },
   "chat": {
+    "errorDetails": {
+      "summary": "エラーの詳細"
+    },
     "promptSuggestionHint": "Tab で採用",
     "selectAvailableModel": "送信する前に利用可能なモデルを選択してください。",
     "reloadingHistory": "このチャットは Kirodian の外で変更されたため再読み込み中です。完了したら再送信してください。",
@@ -84,7 +87,7 @@
       "busySide": "サイドチャットが応答中です。完了までお待ちください。"
     },
     "zen": {
-      "regionLabel": "Claudian チャット",
+      "regionLabel": "Kirodian チャット",
       "showHistory": "会話を表示",
       "move": "チャットパネルを移動",
       "working": "処理中…",
@@ -713,6 +716,13 @@
     "grok": {
       "environment": {}
     },
+    "kiro": {
+      "cliName": "Kiro CLI",
+      "environment": {
+        "name": "Kiro の環境変数",
+        "desc": "Kiro にのみ渡される環境変数です。カスタムモデルのシークレットはこのプロバイダーのスコープ内に保持され、ネイティブ設定から env_key で参照されます。"
+      }
+    },
     "deepseek": {
       "installation": {},
       "codeMode": {},
@@ -766,7 +776,7 @@
     "executionTarget": {
       "installationMethod": {
         "name": "インストール方式",
-        "desc": "Windows で Claudian が {provider} を起動する方法。ネイティブ Windows は Windows 実行ファイルパスを使い、WSL は選択したディストリビューション内で Linux CLI を起動します。",
+        "desc": "Windows で Kirodian が {provider} を起動する方法。ネイティブ Windows は Windows 実行ファイルパスを使い、WSL は選択したディストリビューション内で Linux CLI を起動します。",
         "nativeWindows": "ネイティブ Windows",
         "wsl": "WSL"
       },

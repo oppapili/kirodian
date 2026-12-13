@@ -16,6 +16,13 @@ import {
 //     skills (`.kiro/skills/*/SKILL.md` and `~/.kiro/skills/*/SKILL.md`) arrive
 //     with `serverName: "skill:config"`. Prompts from MCP servers carry a
 //     different `serverName` and are deliberately NOT surfaced as skills.
+// V3 (`kiro-cli acp --agent-engine v3`) sends no `_kiro.dev/commands/available`.
+// It pushes the standard `session/update` `available_commands_update` instead,
+// where every entry carries `_meta.kiro.type` (`skill` or `custom-agent`) and
+// there are no built-in slash commands. Only `skill` entries are surfaced;
+// `custom-agent` entries are sub-agent targets whose invocation path is
+// unverified. The payload shape (not the engine version) selects this path, so
+// V2 never reaches it.
 // Kiro excites a skill with `/<skillname>` (same wire form as a command), so the
 // composer inserts skills with `/` even though the dropdown advertises them as `$`.
 
@@ -65,6 +72,33 @@ export function parseKiroAvailableCommandsNotification(
       .map(mapKiroSkillPromptToSlashCommand)
     : [];
   return [...commands, ...skills];
+}
+
+/**
+ * Extract the skills from a standard `available_commands_update` in the V3 shape.
+ *
+ * Returns null when no entry carries `_meta.kiro.type` (not the V3 shape), so
+ * callers leave V2 handling untouched. Otherwise returns only `skill` entries as
+ * `kind: 'skill'` items (possibly empty); `custom-agent` entries are dropped.
+ */
+export function parseKiroAvailableCommandsUpdate(
+  availableCommands: unknown,
+): SlashCommand[] | null {
+  if (!Array.isArray(availableCommands)) return null;
+  const entries = availableCommands.filter(isAcpAvailableCommand);
+  const types = entries.map(getKiroCommandType);
+  if (!types.some(type => type !== undefined)) return null;
+  return entries
+    .filter((_, index) => types[index] === 'skill')
+    .map(command => ({
+      ...mapKiroSkillPromptToSlashCommand(command),
+      argumentHint: command.input?.hint ?? undefined,
+    }));
+}
+
+function getKiroCommandType(command: ACPAvailableCommand): string | undefined {
+  const kiro = isRecord(command._meta) ? command._meta.kiro : undefined;
+  return isRecord(kiro) && typeof kiro.type === 'string' ? kiro.type : undefined;
 }
 
 function isAcpAvailableCommand(value: unknown): value is ACPAvailableCommand {

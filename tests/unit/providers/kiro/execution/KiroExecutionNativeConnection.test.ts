@@ -1,5 +1,7 @@
 import type { ChildProcessWithoutNullStreams } from 'node:child_process';
 import { EventEmitter } from 'node:events';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
 import { PassThrough } from 'node:stream';
 
 vi.mock('cross-spawn', () => ({ default: vi.fn() }));
@@ -156,6 +158,111 @@ describe('KiroExecutionNativeConnection listCommands', () => {
     await tick();
     // A pre-aborted caller must not even open a session.
     expect(newSessionCalled).toBe(false);
+  });
+});
+
+function readFrames(name: string): Array<{ method: string; params: unknown }> {
+  const file = path.join(process.cwd(), 'tests/fixtures/providers/kiro/acp', name);
+  return readFileSync(file, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+}
+
+// Frames cut from kiro-cli 3.1.0 (`--agent-engine v2` / `v3`) `session/new` logs,
+// names sanitized. V3 sends 18 agents, 18 agents, then 18 agents + 12 skills.
+describe('KiroExecutionNativeConnection listCommands with recorded frames', () => {
+  const v2Frames = readFrames('commands-v2.jsonl');
+  const v3Frames = readFrames('commands-v3.jsonl');
+  let transport: ACPJSONRPCTransport;
+  let connection: KiroExecutionNativeConnectionImpl;
+
+  function connect(timeoutMs?: number): KiroExecutionNativeConnectionImpl {
+    return new KiroExecutionNativeConnectionImpl({
+      args: ['acp'],
+      command: '/opt/kiro-cli',
+      cwd: '/vault',
+      env: {},
+      requestExtension: async () => null,
+      requestPermission: async () => ({ outcome: { outcome: 'cancelled' } }),
+      version: 'test',
+    }, timeoutMs);
+  }
+
+  function replay(frames: typeof v3Frames): void {
+    for (const frame of frames) transport.notify(frame.method, frame.params);
+  }
+
+  beforeEach(async () => {
+    const proc = createNativeProcess();
+    transport = new ACPJSONRPCTransport({ input: proc.stdin, output: proc.stdout });
+    transport.onRequest('initialize', () => ({ protocolVersion: 1 }));
+    transport.start();
+    connection = connect(50);
+    await connection.initialize();
+  });
+
+  afterEach(async () => {
+    await connection.shutdown();
+    transport.dispose();
+  });
+
+  it('should return 25 commands and 12 skills from the V2 frame', async () => {
+    transport.onRequest('session/new', () => {
+      replay(v2Frames);
+      return { sessionId: 'sess_fixture' };
+    });
+
+    const commands = await connection.listCommands('/vault');
+
+    expect(commands.filter(c => c.kind === 'skill')).toHaveLength(12);
+    expect(commands.filter(c => c.kind !== 'skill')).toHaveLength(25);
+  });
+
+  it('should return only the 12 skills from V3 frames when one frame precedes and two follow the session/new response', async () => {
+    transport.onRequest('session/new', () => {
+      replay(v3Frames.slice(0, 1));
+      setTimeout(() => replay(v3Frames.slice(1)), 5);
+      return { sessionId: 'sess_fixture' };
+    });
+
+    const commands = await connection.listCommands('/vault');
+
+    expect(commands.map(c => c.kind)).toEqual(Array(12).fill('skill'));
+  });
+
+  it('should return only the 12 skills from V3 frames when all three follow the session/new response', async () => {
+    transport.onRequest('session/new', () => {
+      setTimeout(() => replay(v3Frames), 5);
+      return { sessionId: 'sess_fixture' };
+    });
+
+    const commands = await connection.listCommands('/vault');
+
+    expect(commands.map(c => c.kind)).toEqual(Array(12).fill('skill'));
+  });
+
+  it('should return no custom-agent entries from V3 frames', async () => {
+    transport.onRequest('session/new', () => {
+      replay(v3Frames);
+      return { sessionId: 'sess_fixture' };
+    });
+
+    const commands = await connection.listCommands('/vault');
+
+    expect(commands.some(c => c.name === 'general-task-execution')).toBe(false);
+  });
+
+  it('should return an empty list when V3 sends agents but no skills', async () => {
+    transport.onRequest('session/new', () => {
+      replay(v3Frames.slice(0, 2));
+      return { sessionId: 'sess_fixture' };
+    });
+
+    await expect(connection.listCommands('/vault')).resolves.toEqual([]);
+  });
+
+  it('should return an empty list after the timeout when no V3 frame arrives', async () => {
+    transport.onRequest('session/new', () => ({ sessionId: 'sess_fixture' }));
+
+    await expect(connection.listCommands('/vault')).resolves.toEqual([]);
   });
 });
 

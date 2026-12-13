@@ -14,6 +14,9 @@
     "none": "없음"
   },
   "chat": {
+    "errorDetails": {
+      "summary": "오류 세부 정보"
+    },
     "promptSuggestionHint": "Tab으로 수락",
     "selectAvailableModel": "전송하기 전에 사용 가능한 모델을 선택하세요.",
     "reloadingHistory": "이 채팅이 Kirodian 외부에서 변경되어 다시 불러오는 중입니다. 완료되면 다시 보내세요.",
@@ -84,7 +87,7 @@
       "busySide": "사이드 채팅이 아직 응답 중입니다. 완료될 때까지 기다려 주세요."
     },
     "zen": {
-      "regionLabel": "Claudian 채팅",
+      "regionLabel": "Kirodian 채팅",
       "showHistory": "대화 표시",
       "move": "채팅 패널 이동",
       "working": "작업 중…",
@@ -713,6 +716,13 @@
     "grok": {
       "environment": {}
     },
+    "kiro": {
+      "cliName": "Kiro CLI",
+      "environment": {
+        "name": "Kiro 환경 변수",
+        "desc": "Kiro에만 전달되는 환경 변수입니다. 사용자 지정 모델의 시크릿은 이 공급자 범위에 유지되며 네이티브 설정에서 env_key로 참조됩니다."
+      }
+    },
     "deepseek": {
       "installation": {},
       "codeMode": {},
@@ -766,7 +776,7 @@
     "executionTarget": {
       "installationMethod": {
         "name": "설치 방식",
-        "desc": "Windows에서 Claudian이 {provider}를 실행하는 방식입니다. 네이티브 Windows는 Windows 실행 파일 경로를 사용하고, WSL은 선택한 배포판 안에서 Linux CLI를 실행합니다.",
+        "desc": "Windows에서 Kirodian이 {provider}를 실행하는 방식입니다. 네이티브 Windows는 Windows 실행 파일 경로를 사용하고, WSL은 선택한 배포판 안에서 Linux CLI를 실행합니다.",
         "nativeWindows": "네이티브 Windows",
         "wsl": "WSL"
       },

@@ -40,6 +40,20 @@ Open the chat sidebar from the ribbon icon or command palette. Select text and u
 
 **Tabs & Session Management** — Use multiple tabs in [single-pane mode](assets/main-chat-single-pane.png) or a persistent session manager alongside the chat in [dual-pane mode](assets/main-chat-dual-pane.png).
 
+## Kirodian-specific features
+
+Features added by Kirodian on top of Claudian. Add new ones here as they land.
+
+### Agent selector
+
+Choose which Kiro agent handles the chat, right from the chat toolbar.
+
+- **How to use:** open the **Agent** chip in the chat input toolbar and pick an agent from the menu. The menu lists the agents that `kiro-cli agent list` reports (built-in, global, and workspace agents) with their descriptions. The chip is hidden when only one agent is available.
+- **When it applies:** the selected agent is sent to Kiro CLI with your next message.
+- **Model lock:** if the selected custom agent pins a `"model"` in its definition, the model selector is locked to that model and shows the reason.
+- **Side chat:** the selector applies to the main chat only. Changing it while a side chat is selected shows a notice and changes nothing.
+- **Zen Mode:** not supported. In the [compact composer](assets/zen-mode-collapsed.png) only the model controls are shown, so the Agent chip is hidden. Expand the chat to change the agent.
+
 ## Requirements
 
 - [Kiro CLI](https://kiro.dev/) v2.6.0+, installed and authenticated
@@ -86,6 +100,24 @@ npm run dev
 # Production build
 npm run build
 ```
+
+## Data location
+
+Kirodian stores its data in the plugin folder, `.obsidian/plugins/kirodian/` (the config folder name follows your vault setting). Removing the plugin removes this data with it.
+
+| Path | Contents |
+|---|---|
+| `kirodian-settings.json` | Settings |
+| `projects/` | Project records and the default project memory files |
+| `sessions/` | Session history, including per-device sessions |
+
+To keep session history out of Git, add one line to your vault's `.gitignore`:
+
+```gitignore
+.obsidian/plugins/kirodian/sessions/
+```
+
+If your vault has a `.claudian` folder from an earlier version, Kirodian copies its settings, sessions and projects into the plugin folder on first launch. It never deletes or edits `.claudian`, and never overwrites a file that already exists in the plugin folder. You can delete `.claudian` yourself once you have confirmed everything arrived.
 
 ## Privacy
 

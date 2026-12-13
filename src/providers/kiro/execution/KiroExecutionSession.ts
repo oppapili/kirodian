@@ -34,6 +34,7 @@ import {
   type ACPSessionNotification,
   ACPToolStreamAdapter,
   buildACPUsageInfo,
+  JSONRPCErrorResponse,
 } from '../../acp';
 import {
   decodeKiroConfig,
@@ -64,7 +65,7 @@ import { waitForKiroCancelDelivery } from '../runtime/KiroCancelDelivery';
 import type { KiroModelCatalogCoordinator } from '../runtime/KiroModelCatalogCoordinator';
 import { buildKiroRuntimeEnv, computeKiroRuntimeInputHash } from '../runtime/KiroRuntimeEnvironment';
 import { KiroSessionNotificationMirrorDeduplicator } from '../runtime/KiroSessionNotificationMirrorDeduplicator';
-import { parseKiroContextUsage } from '../runtime/KiroSessionNotifications';
+import { parseKiroAvailableCommandsUpdate, parseKiroContextUsage } from '../runtime/KiroSessionNotifications';
 import { parseKiroProviderState } from '../types';
 import type {
   KiroExecutionNativeConnection,
@@ -426,6 +427,7 @@ RewindableExecutionSession {
     } catch (error) {
       if (this.isCancellationRequested(active)) return;
       const category = classifyError(error);
+      const errorDetails = describeErrorResponse(error);
       this.updateSnapshot('invalidated', {
         message: error instanceof Error ? error.message : String(error),
         reason: category === 'provider-session-missing'
@@ -439,6 +441,7 @@ RewindableExecutionSession {
       active.run.finish({
         category,
         message: error instanceof Error ? error.message : String(error),
+        ...(errorDetails ? { details: errorDetails } : {}),
         ...(category === 'provider-session-missing' && this.providerSessionId
           ? { missingProviderSessionId: this.providerSessionId }
           : {}),
@@ -821,7 +824,12 @@ RewindableExecutionSession {
     }
     const result = active.normalizer.normalize(notification.update);
     if (result.metadata?.type === 'commands') {
-      this.#commandSnapshot = [...result.metadata.commands];
+      // V3 frames list sub-agents next to skills; keep only the skills there.
+      const update = notification.update;
+      const v3Skills = update.sessionUpdate === 'available_commands_update'
+        ? parseKiroAvailableCommandsUpdate(update.availableCommands)
+        : null;
+      this.#commandSnapshot = v3Skills ?? [...result.metadata.commands];
       return;
     }
     if (result.metadata?.type === 'config_options') {
@@ -1455,6 +1463,19 @@ function isTurnCompleted(update: unknown): boolean {
 function mapStopReason(reason: string): 'completed' | 'max-tokens' | 'provider-ended' {
   if (reason === 'max_tokens' || reason === 'max-tokens') return 'max-tokens';
   return reason === 'end_turn' || reason === 'completed' ? 'completed' : 'provider-ended';
+}
+
+const MAX_ERROR_DETAILS_LENGTH = 4000;
+
+/** Serializes a JSON-RPC error response (code, message, data) for display; undefined when it carries no data. */
+export function describeErrorResponse(error: unknown): string | undefined {
+  if (!(error instanceof JSONRPCErrorResponse) || error.data === undefined || error.data === null) return undefined;
+  try {
+    const text = JSON.stringify({ code: error.code, message: error.message, data: error.data }, null, 2);
+    return text.length > MAX_ERROR_DETAILS_LENGTH ? `${text.slice(0, MAX_ERROR_DETAILS_LENGTH)}…` : text;
+  } catch {
+    return undefined;
+  }
 }
 
 function classifyError(
