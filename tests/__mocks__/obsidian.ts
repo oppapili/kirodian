@@ -272,6 +272,7 @@ export const Platform = {
 };
 
 export class Vault extends Events {
+  configDir = '.obsidian';
   adapter = { basePath: '/mock/vault/path' };
   getAllLoadedFiles(): Array<TFile | TFolder> { return []; }
   getFiles(): TFile[] { return this.getAllLoadedFiles().filter((file): file is TFile => file instanceof TFile); }

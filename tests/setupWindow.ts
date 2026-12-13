@@ -7,6 +7,11 @@ import { ControlledResizeObserver, resetResizeObservers } from '@test/helpers/do
 import { resetObsidianKeymaps } from '@test/helpers/ObsidianKeymap';
 import { resetWorkspaceTimers } from '@test/helpers/ObsidianWorkspace';
 
+import { configureStoragePaths } from '@/core/bootstrap/storagePaths';
+
+// Storage paths come from the vault's config folder at runtime; tests use the standard layout.
+configureStoragePaths('.obsidian/plugins/kirodian');
+
 // Setup modules reload per VM file; the native process object lives for the worker.
 const originalEnvKey = Symbol.for('claudian.tests.originalProcessEnv');
 const workerProcess = process as NodeJS.Process & { [originalEnvKey]?: NodeJS.ProcessEnv };

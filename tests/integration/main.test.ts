@@ -69,6 +69,7 @@ import ClaudianPlugin from '@/main';
 /** The App surface the plugin touches, as the mocks the tests configure. */
 interface MockApp {
   vault: {
+    configDir: string;
     on: Mock;
     getAbstractFileByPath?: Mock;
     adapter: {
@@ -259,6 +260,7 @@ describe('ClaudianPlugin', () => {
 
     mockApp = {
       vault: {
+        configDir: '.obsidian',
         on: vi.fn().mockReturnValue({ id: 'vault-event' }),
         adapter: {
           basePath: '/test/vault',
@@ -297,7 +299,7 @@ describe('ClaudianPlugin', () => {
     };
 
     mockManifest = partialMock<PluginManifest>({
-      id: 'claudian',
+      id: 'kirodian',
       name: 'Claudian',
       version: '0.1.0',
     });
@@ -399,9 +401,9 @@ describe('ClaudianPlugin', () => {
 
   describe('onload', () => {
     it.each(['run', 'before-layout', 'before-timer'])('defers obsolete input cleanup until after layout and respects unload: %s', async mode => {
-      const inputPath = '.claudian/sessions/old.inputs.json';
+      const inputPath = '.obsidian/plugins/kirodian/sessions/old.inputs.json';
       const files = installVaultFiles({ [inputPath]: '{}' });
-      await mockApp.vault.adapter.mkdir('.claudian/sessions');
+      await mockApp.vault.adapter.mkdir('.obsidian/plugins/kirodian/sessions');
       mockApp.vault.adapter.list.mockResolvedValue({ files: [inputPath], folders: [] });
       await plugin.onload();
       expect(files.has(inputPath)).toBe(true);
@@ -414,9 +416,9 @@ describe('ClaudianPlugin', () => {
     });
 
     it('joins an admitted input deletion on unload and leaves remaining inputs for the next launch', async () => {
-      const inputs = ['.claudian/sessions/first.inputs.json', '.claudian/sessions/second.inputs.json'];
+      const inputs = ['.obsidian/plugins/kirodian/sessions/first.inputs.json', '.obsidian/plugins/kirodian/sessions/second.inputs.json'];
       const files = installVaultFiles(Object.fromEntries(inputs.map(file => [file, '{}'])));
-      await mockApp.vault.adapter.mkdir('.claudian/sessions');
+      await mockApp.vault.adapter.mkdir('.obsidian/plugins/kirodian/sessions');
       mockApp.vault.adapter.list.mockResolvedValue({ files: inputs, folders: [] });
       let entered!: () => void;
       const deleting = new Promise<void>(resolve => { entered = resolve; });
@@ -448,9 +450,9 @@ describe('ClaudianPlugin', () => {
     });
 
     it('retries a failed deferred input cleanup on the next launch', async () => {
-      const inputPath = '.claudian/sessions/old.inputs.json';
+      const inputPath = '.obsidian/plugins/kirodian/sessions/old.inputs.json';
       const files = installVaultFiles({ [inputPath]: '{}' });
-      await mockApp.vault.adapter.mkdir('.claudian/sessions');
+      await mockApp.vault.adapter.mkdir('.obsidian/plugins/kirodian/sessions');
       mockApp.vault.adapter.list.mockResolvedValue({ files: [inputPath], folders: [] });
       mockApp.vault.adapter.remove.mockRejectedValueOnce(new Error('Storage unavailable'));
       await plugin.onload();
@@ -1075,10 +1077,10 @@ describe('ClaudianPlugin', () => {
     it('should merge saved data with defaults', async () => {
       // Mock claudian-settings.json exists with custom values (Claudian-specific settings)
       mockApp.vault.adapter.exists.mockImplementation(async (path: string) => {
-        return path === '.claudian/claudian-settings.json';
+        return path === '.obsidian/plugins/kirodian/kirodian-settings.json';
       });
       mockApp.vault.adapter.read.mockImplementation(async (path: string) => {
-        if (path === '.claudian/claudian-settings.json') {
+        if (path === '.obsidian/plugins/kirodian/kirodian-settings.json') {
           return JSON.stringify({
             userName: 'TestUser',
           });
@@ -1121,10 +1123,10 @@ describe('ClaudianPlugin', () => {
     it('preserves the saved model while applying environment configuration', async () => {
       // Mock claudian-settings.json with environment variables
       mockApp.vault.adapter.exists.mockImplementation(async (path: string) => {
-        return path === '.claudian/claudian-settings.json';
+        return path === '.obsidian/plugins/kirodian/kirodian-settings.json';
       });
       mockApp.vault.adapter.read.mockImplementation(async (path: string) => {
-        if (path === '.claudian/claudian-settings.json') {
+        if (path === '.obsidian/plugins/kirodian/kirodian-settings.json') {
           return JSON.stringify({
             environmentVariables: 'KIRO_CUSTOM_ENV=changed',
             lastEnvHash: '',
@@ -1139,7 +1141,7 @@ describe('ClaudianPlugin', () => {
       // Env-hash reconciliation during load persists the normalized settings via
       // ClaudianSettingsStorage.save, observable as a write to the settings file.
       expect(mockApp.vault.adapter.write).toHaveBeenCalledWith(
-        '.claudian/claudian-settings.json',
+        '.obsidian/plugins/kirodian/kirodian-settings.json',
         expect.any(String),
       );
     });
@@ -1151,15 +1153,15 @@ describe('ClaudianPlugin', () => {
 
       await chatHostOf(plugin).mutateSettings(() => undefined);
 
-      // Claudian-specific settings should be written to .claudian/claudian-settings.json
+      // Claudian-specific settings should be written to .obsidian/plugins/kirodian/kirodian-settings.json
       expect(mockApp.vault.adapter.write).toHaveBeenCalledWith(
-        '.claudian/claudian-settings.json',
+        '.obsidian/plugins/kirodian/kirodian-settings.json',
         expect.any(String)
       );
 
       // The written content should include state fields
       const writeCall = (mockApp.vault.adapter.write as Mock).mock.calls.find(
-        ([path]) => path === '.claudian/claudian-settings.json'
+        ([path]) => path === '.obsidian/plugins/kirodian/kirodian-settings.json'
       );
       expect(writeCall).toBeDefined();
       const content = JSON.parse(writeCall![1]);
@@ -2343,7 +2345,7 @@ describe('ClaudianPlugin', () => {
     ];
 
     async function loadAllSessions(settings: Record<string, unknown>): Promise<Map<string, string>> {
-      const files = installVaultFiles({ '.claudian/claudian-settings.json': JSON.stringify(settings) });
+      const files = installVaultFiles({ '.obsidian/plugins/kirodian/kirodian-settings.json': JSON.stringify(settings) });
       vi.spyOn(SessionStorage.prototype, 'scan').mockImplementation(async (options) => {
         options?.onBatch?.(deviceMetadataRecords(...sessions));
         return { records: deviceMetadataRecords(...sessions), complete: true, invalidMetadataCount: 0 };

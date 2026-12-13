@@ -84,6 +84,8 @@ export async function startApplication(options: ApplicationStartupOptions): Prom
   const { plugin, providers, providerSettings } = options;
   const workspace = plugin.app.workspace;
   const storage = new SharedStorageService(plugin, options.defaultSettings);
+  // A failed migration stops startup here, so no storage is read from an incomplete target.
+  await storage.migrateLegacyStorage();
   // Projects load before any chat turn can resolve a member's project.
   const [{ claudian }, loadedProjects] = await Promise.all([
     storage.initialize(),

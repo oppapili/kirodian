@@ -1,6 +1,6 @@
 import { renderProjectMemberInstructions } from '@/core/prompt/projectPrompt';
 
-const MEMORY_PATH = '.claudian/projects/alpha-beta/MEMORY.md';
+const MEMORY_PATH = '.obsidian/plugins/kirodian/projects/alpha-beta/MEMORY.md';
 
 // Expected text is the v2 project prompt with name, instructions and memory path substituted.
 const MEMBER_TEXT = [
@@ -16,7 +16,7 @@ const MEMBER_TEXT = [
   '',
   '### Project Memory',
   '',
-  '`.claudian/projects/alpha-beta/MEMORY.md` (Vault-relative) is the project\'s shared memory file. Read it first and use it to guide your work and to assess whether the work meets the intended outcome. Treat the user\'s latest instructions as authoritative.',
+  '`.obsidian/plugins/kirodian/projects/alpha-beta/MEMORY.md` (Vault-relative) is the project\'s shared memory file. Read it first and use it to guide your work and to assess whether the work meets the intended outcome. Treat the user\'s latest instructions as authoritative.',
   '',
   'Keep it current as the user clarifies their intent: the project\'s goal, expected behavior, scope, constraints, acceptance criteria, and unresolved questions. Keep it concise. Distinguish explicit requirements from assumptions.',
   '',

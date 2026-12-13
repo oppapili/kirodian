@@ -51,6 +51,7 @@ function expectedDefaultStartupSettings(): Record<string, unknown> {
 /** The App surface startup touches, as the mocks the tests configure. */
 interface MockApp {
   vault: {
+    configDir: string;
     adapter: {
       basePath: string;
       exists: Mock;
@@ -68,7 +69,7 @@ interface MockApp {
 
 describe('startApplication', () => {
   let mockApp: MockApp;
-  let plugin: { app: MockApp | App; loadData: Mock; saveData: Mock };
+  let plugin: { app: MockApp | App; manifest?: { id: string }; loadData: Mock; saveData: Mock };
   const disposals: Array<() => Promise<void>> = [];
 
   async function loadApplication(
@@ -105,6 +106,7 @@ describe('startApplication', () => {
     vi.clearAllMocks();
     mockApp = {
       vault: {
+        configDir: '.obsidian',
         adapter: {
           basePath: '/test/vault',
           exists: vi.fn().mockResolvedValue(false),
@@ -124,6 +126,7 @@ describe('startApplication', () => {
     };
     plugin = {
       app: mockApp,
+      manifest: { id: 'kirodian' },
       loadData: vi.fn().mockResolvedValue({}),
       saveData: vi.fn().mockResolvedValue(undefined),
     };
@@ -135,12 +138,12 @@ describe('startApplication', () => {
 
   describe('settings', () => {
     it('should merge saved data with defaults', async () => {
-      // Mock claudian-settings.json exists with custom values (Claudian-specific settings)
+      // Mock kirodian-settings.json exists with custom values (Claudian-specific settings)
       mockApp.vault.adapter.exists.mockImplementation(async (path: string) => {
-        return path === '.claudian/claudian-settings.json';
+        return path === '.obsidian/plugins/kirodian/kirodian-settings.json';
       });
       mockApp.vault.adapter.read.mockImplementation(async (path: string) => {
-        if (path === '.claudian/claudian-settings.json') {
+        if (path === '.obsidian/plugins/kirodian/kirodian-settings.json') {
           return JSON.stringify({
             userName: 'TestUser',
           });
@@ -179,12 +182,12 @@ describe('startApplication', () => {
     });
 
     it('preserves the saved model while applying environment configuration', async () => {
-      // Mock claudian-settings.json with environment variables
+      // Mock kirodian-settings.json with environment variables
       mockApp.vault.adapter.exists.mockImplementation(async (path: string) => {
-        return path === '.claudian/claudian-settings.json';
+        return path === '.obsidian/plugins/kirodian/kirodian-settings.json';
       });
       mockApp.vault.adapter.read.mockImplementation(async (path: string) => {
-        if (path === '.claudian/claudian-settings.json') {
+        if (path === '.obsidian/plugins/kirodian/kirodian-settings.json') {
           return JSON.stringify({
             providerConfigs: { kiro: { environmentVariables: 'KIRO_CUSTOM_ENV=custom-value' } },
             lastEnvHash: '',
@@ -214,21 +217,21 @@ describe('startApplication', () => {
       });
 
       mockApp.vault.adapter.exists.mockImplementation(async (path: string) => {
-        return path === '.claudian/claudian-settings.json'
-          || path === '.claudian/sessions'
-          || path === '.claudian/sessions/conv-stale-1.meta.json';
+        return path === '.obsidian/plugins/kirodian/kirodian-settings.json'
+          || path === '.obsidian/plugins/kirodian/sessions'
+          || path === '.obsidian/plugins/kirodian/sessions/conv-stale-1.meta.json';
       });
       mockApp.vault.adapter.list.mockImplementation(async (path: string) => {
-        if (path === '.claudian/sessions') {
-          return { files: ['.claudian/sessions/conv-stale-1.meta.json'], folders: [] };
+        if (path === '.obsidian/plugins/kirodian/sessions') {
+          return { files: ['.obsidian/plugins/kirodian/sessions/conv-stale-1.meta.json'], folders: [] };
         }
         return { files: [], folders: [] };
       });
       mockApp.vault.adapter.read.mockImplementation(async (path: string) => {
-        if (path === '.claudian/sessions/conv-stale-1.meta.json') {
+        if (path === '.obsidian/plugins/kirodian/sessions/conv-stale-1.meta.json') {
           return sessionMeta;
         }
-        if (path === '.claudian/claudian-settings.json') {
+        if (path === '.obsidian/plugins/kirodian/kirodian-settings.json') {
           return JSON.stringify({});
         }
         return '';
@@ -238,7 +241,7 @@ describe('startApplication', () => {
 
       expect(domains.conversations.getConversationList()).toHaveLength(1);
       expect(mockApp.vault.adapter.remove).not.toHaveBeenCalledWith(
-        '.claudian/sessions/conv-stale-1.meta.json',
+        '.obsidian/plugins/kirodian/sessions/conv-stale-1.meta.json',
       );
     });
 
@@ -255,26 +258,26 @@ describe('startApplication', () => {
       // Mock files exist
       mockApp.vault.adapter.exists.mockImplementation(async (path: string) => {
         // Session files
-        if (path === '.claudian/sessions' || path === '.claudian/sessions/conv-saved-1.meta.json') {
+        if (path === '.obsidian/plugins/kirodian/sessions' || path === '.obsidian/plugins/kirodian/sessions/conv-saved-1.meta.json') {
           return true;
         }
-        // claudian-settings.json exists
-        if (path === '.claudian/claudian-settings.json') {
+        // kirodian-settings.json exists
+        if (path === '.obsidian/plugins/kirodian/kirodian-settings.json') {
           return true;
         }
         return false;
       });
       mockApp.vault.adapter.list.mockImplementation(async (path: string) => {
-        if (path === '.claudian/sessions') {
-          return { files: ['.claudian/sessions/conv-saved-1.meta.json'], folders: [] };
+        if (path === '.obsidian/plugins/kirodian/sessions') {
+          return { files: ['.obsidian/plugins/kirodian/sessions/conv-saved-1.meta.json'], folders: [] };
         }
         return { files: [], folders: [] };
       });
       mockApp.vault.adapter.read.mockImplementation(async (path: string) => {
-        if (path === '.claudian/sessions/conv-saved-1.meta.json') {
+        if (path === '.obsidian/plugins/kirodian/sessions/conv-saved-1.meta.json') {
           return sessionMeta;
         }
-        if (path === '.claudian/claudian-settings.json') {
+        if (path === '.obsidian/plugins/kirodian/kirodian-settings.json') {
           return JSON.stringify({});
         }
         return '';
@@ -322,21 +325,21 @@ describe('startApplication', () => {
       });
 
       mockApp.vault.adapter.exists.mockImplementation(async (path: string) => {
-        return path === '.claudian/claudian-settings.json' ||
-          path === '.claudian/sessions' ||
-          path === '.claudian/sessions/conv-multi-session.meta.json';
+        return path === '.obsidian/plugins/kirodian/kirodian-settings.json' ||
+          path === '.obsidian/plugins/kirodian/sessions' ||
+          path === '.obsidian/plugins/kirodian/sessions/conv-multi-session.meta.json';
       });
       mockApp.vault.adapter.list.mockImplementation(async (path: string) => {
-        if (path === '.claudian/sessions') {
-          return { files: ['.claudian/sessions/conv-multi-session.meta.json'], folders: [] };
+        if (path === '.obsidian/plugins/kirodian/sessions') {
+          return { files: ['.obsidian/plugins/kirodian/sessions/conv-multi-session.meta.json'], folders: [] };
         }
         return { files: [], folders: [] };
       });
       mockApp.vault.adapter.read.mockImplementation(async (path: string) => {
-        if (path === '.claudian/sessions/conv-multi-session.meta.json') {
+        if (path === '.obsidian/plugins/kirodian/sessions/conv-multi-session.meta.json') {
           return sessionMeta;
         }
-        if (path === '.claudian/claudian-settings.json') {
+        if (path === '.obsidian/plugins/kirodian/kirodian-settings.json') {
           return JSON.stringify({});
         }
         return '';
@@ -359,12 +362,12 @@ describe('startApplication', () => {
       const timestamp = Date.now();
       const vault = await DesktopVault.create();
       disposals.push(() => vault.dispose());
-      await vault.write('.claudian/projects/project-a.json', JSON.stringify({
-        id: 'project-a', name: 'Launch', instructions: 'Ship.', memoryPath: '.claudian/projects/launch-project.md',
+      await vault.write('.obsidian/plugins/kirodian/projects/project-a.json', JSON.stringify({
+        id: 'project-a', name: 'Launch', instructions: 'Ship.', memoryPath: '.obsidian/plugins/kirodian/projects/launch-project.md',
         isPinned: true, createdAt: timestamp,
       }));
-      await vault.write('.claudian/projects/broken.json', '{"id": "broken"');
-      await vault.write('.claudian/sessions/conv-member.meta.json', JSON.stringify({
+      await vault.write('.obsidian/plugins/kirodian/projects/broken.json', '{"id": "broken"');
+      await vault.write('.obsidian/plugins/kirodian/sessions/conv-member.meta.json', JSON.stringify({
         id: 'conv-member', title: 'Member', createdAt: timestamp, lastActivityAt: timestamp,
         sessionId: null, projectId: 'project-a',
       }));
@@ -377,7 +380,7 @@ describe('startApplication', () => {
         expect.objectContaining({ id: 'conv-member', projectId: 'project-a' }),
       ]);
       // The unparsable file is left untouched rather than rewritten or removed.
-      expect(await vault.read('.claudian/projects/broken.json')).toBe('{"id": "broken"');
+      expect(await vault.read('.obsidian/plugins/kirodian/projects/broken.json')).toBe('{"id": "broken"');
     });
   });
 });

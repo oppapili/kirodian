@@ -54,13 +54,6 @@ Choose which Kiro agent handles the chat, right from the chat toolbar.
 - **Side chat:** the selector applies to the main chat only. Changing it while a side chat is selected shows a notice and changes nothing.
 - **Zen Mode:** not supported. In the [compact composer](assets/zen-mode-collapsed.png) only the model controls are shown, so the Agent chip is hidden. Expand the chat to change the agent.
 
-## Notice: shared `.claudian` directory
-
-> [!WARNING]
-> Kirodian currently stores its settings and saved data (sessions, projects) in the vault's `.claudian` directory, the same one [Claudian](https://github.com/YishenTu/claudian) uses. If you use Claudian and Kirodian in the **same vault**, their settings and saved data can conflict. Until this is fixed, use a separate vault for each, or do not enable both in one vault.
->
-> A move to `.obsidian/plugins/kirodian/` is planned in [#42](https://github.com/oppapili/kirodian/issues/42). Remove this notice when #42 is released.
-
 ## Requirements
 
 - [Kiro CLI](https://kiro.dev/) v2.6.0+, installed and authenticated
@@ -107,6 +100,24 @@ npm run dev
 # Production build
 npm run build
 ```
+
+## Data location
+
+Kirodian stores its data in the plugin folder, `.obsidian/plugins/kirodian/` (the config folder name follows your vault setting). Removing the plugin removes this data with it.
+
+| Path | Contents |
+|---|---|
+| `kirodian-settings.json` | Settings |
+| `projects/` | Project records and the default project memory files |
+| `sessions/` | Session history, including per-device sessions |
+
+To keep session history out of Git, add one line to your vault's `.gitignore`:
+
+```gitignore
+.obsidian/plugins/kirodian/sessions/
+```
+
+If your vault has a `.claudian` folder from an earlier version, Kirodian copies its settings, sessions and projects into the plugin folder on first launch. It never deletes or edits `.claudian`, and never overwrites a file that already exists in the plugin folder. You can delete `.claudian` yourself once you have confirmed everything arrived.
 
 ## Privacy
 
