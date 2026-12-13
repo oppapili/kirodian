@@ -56,3 +56,10 @@ it.each([null, { contextTokens: 0, contextWindow: 200000, percentage: 0 } as Usa
     expect(within(host).queryByRole('progressbar')).toBeNull();
   },
 );
+
+it('shows a percentage-only report without token counts', () => {
+  const host = document.body.createDiv();
+  const meter = new ContextUsageMeter(host);
+  meter.update({ contextTokens: 0, contextWindow: 0, percentage: 12 } as UsageInfo);
+  expect(within(host).getByRole('progressbar', { name: 'Context usage: 12%' })).toBeDefined();
+});

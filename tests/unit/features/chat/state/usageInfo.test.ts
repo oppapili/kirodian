@@ -52,6 +52,12 @@ describe('usageInfo', () => {
       expect(projectContextUsageDisplay(usage(), context())).toBeNull();
     });
 
+    it('shows a percentage-only report without a window', () => {
+      const reported = usage({ contextTokens: 0, contextWindow: 0, percentage: 12 });
+
+      expect(projectContextUsageDisplay(reported, context())).toBe(reported);
+    });
+
     it('hides the meter without token usage', () => {
       expect(projectContextUsageDisplay(
         usage({ contextTokens: 0, contextWindow: 200_000 }),
@@ -113,6 +119,12 @@ describe('usageInfo', () => {
   });
 
   describe('mergeReportedUsage', () => {
+    it('keeps the reported percentage of a percentage-only update', () => {
+      const merged = mergeReportedUsage(null, usage({ contextTokens: 0, contextWindow: 0, percentage: 12 }));
+
+      expect(merged.percentage).toBe(12);
+    });
+
     it('retains a valid same-model window when a partial update omits it', () => {
       const merged = mergeReportedUsage(
         usage({ contextWindow: 200_000, percentage: 25 }),
