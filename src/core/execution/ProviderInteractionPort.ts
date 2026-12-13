@@ -24,6 +24,8 @@ export interface ProviderApprovalInteractionRequest
   readonly toolName: string;
   readonly input: Readonly<Record<string, unknown>>;
   readonly description: string;
+  /** Renders `description` with its line breaks and spacing kept. */
+  readonly descriptionPreformatted?: boolean;
   readonly decisionReason?: string;
   readonly blockedPath?: string;
   readonly decisionOptions?: readonly ProviderApprovalDecisionOption[];

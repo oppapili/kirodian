@@ -37,10 +37,14 @@ export function mapACPApprovalDecision(
 export function buildACPApprovalDecisionOptions(
   options: readonly ACPPermissionOption[],
 ): ProviderApprovalDecisionOption[] {
+  // A decision maps back to the first option of its kind, so a kind that appears more than
+  // once is left without a decision and selected by option id instead.
+  const isUnique = (option: ACPPermissionOption): boolean =>
+    options.filter((entry) => entry.kind === option.kind).length === 1;
   return options.map((option) => ({
     ...(option.kind === 'allow_once'
       ? { decision: 'allow' as const }
-      : option.kind === 'allow_always'
+      : option.kind === 'allow_always' && isUnique(option)
       ? { decision: 'allow-always' as const }
       : {}),
     label: option.name,

@@ -75,6 +75,8 @@ import { KiroSessionNotificationMirrorDeduplicator } from '../runtime/KiroSessio
 import { parseKiroAvailableCommandsUpdate, parseKiroContextUsage, parseKiroTurnCost } from '../runtime/KiroSessionNotifications';
 import { type KiroEngine, parseKiroProviderState } from '../types';
 import { ensureKiroSupervisedApproval, resolveKiroPermission } from './KiroApproval';
+import { applyKiroConsent } from './KiroApprovalConsent';
+import { KiroToolCallMemory, presentKiroPermission } from './KiroApprovalDiff';
 import type {
   KiroExecutionNativeConnection,
   KiroExecutionNativeFactory,
@@ -226,6 +228,7 @@ RewindableExecutionSession {
   private readonly interactionRouter: KiroExecutionInteractionRouter;
   private readonly listeners = new Set<(event: ProviderSessionEvent) => void>();
   private readonly mirrorDeduplicator = new KiroSessionNotificationMirrorDeduplicator();
+  private readonly toolCallMemory = new KiroToolCallMemory();
   private nativeConversationContextEstablished: boolean;
   private readonly providerStateDeletes = new Set<string>();
   private providerSessionId: string | undefined;
@@ -253,6 +256,7 @@ RewindableExecutionSession {
     this.interactionController = new ACPInteractionController({
       getTurnId: () => this.active?.run.turnId ?? null,
       interactionPort: config.interactionPort,
+      presentPermission: request => presentKiroPermission(request, this.toolCallMemory),
       sessionInstanceId: this.sessionInstanceId,
     });
     this.interactionRouter = new KiroExecutionInteractionRouter(
@@ -551,7 +555,7 @@ RewindableExecutionSession {
         return this.interactionController.requestPermission(
           resolution.request,
           signal ?? this.active?.abortController.signal,
-        );
+        ).then(response => applyKiroConsent(response, resolution.consent));
       },
       requestExtension: (method, params, signal) => this.interactionRouter.handle(
         method,
@@ -899,6 +903,7 @@ RewindableExecutionSession {
       || notification.sessionId !== this.providerSessionId
       || !this.mirrorDeduplicator.shouldProcess(notification, source)
     ) return;
+    this.toolCallMemory.observe(notification.update);
     if (isTurnCompleted(notification.update)) return;
     const contextUsage = parseKiroContextUsage(notification.update) ?? parseKiroTurnCost(notification.update);
     if (contextUsage) {
