@@ -13,6 +13,7 @@ import {
   normalizeKiroDiscoveredModels,
 } from './models';
 import type { KiroAgentDirectories } from './runtime/KiroAgentModelLock';
+import type { KiroEngine } from './types';
 
 /** Just the selections a runtime decode needs: the referenced model ids. */
 type KiroSelection = Pick<ProviderSelectionInputs, 'referencedModelIds'>;
@@ -45,6 +46,8 @@ export interface KiroAgentModeSnapshot {
 }
 
 export interface PersistedKiroProviderSettings {
+  /** The `kiro-cli acp` engine Kirodian launches. V3 is experimental; V2 is the default. */
+  acpEngine: KiroEngine;
   enabled: boolean;
   cliPath: string;
   cliPathsByHost: HostnameCLIPaths;
@@ -67,6 +70,7 @@ export interface KiroProviderSettings extends PersistedKiroProviderSettings {
 }
 
 export const DEFAULT_KIRO_PROVIDER_SETTINGS: Readonly<PersistedKiroProviderSettings> = Object.freeze({
+  acpEngine: 'v2',
   agentModesByHost: {},
   catalogsByHost: {},
   cliPath: '',
@@ -93,6 +97,11 @@ export function isKiroProviderEnabled(config: Readonly<Record<string, unknown>>)
   return typeof config.enabled === 'boolean'
     ? config.enabled
     : DEFAULT_KIRO_PROVIDER_SETTINGS.enabled;
+}
+
+/** Anything but a stored `v3` is V2, so an existing or corrupt setting never reaches V3 by accident. */
+export function normalizeKiroACPEngine(value: unknown): KiroEngine {
+  return value === 'v3' ? 'v3' : 'v2';
 }
 
 export function getOrderedKiroVisibleModelIds(
@@ -169,6 +178,7 @@ export function decodeKiroConfig(
   );
 
   return {
+    acpEngine: normalizeKiroACPEngine(config.acpEngine),
     catalogsByHost,
     cliPath: readTrimmedString(config.cliPath)
       || DEFAULT_KIRO_PROVIDER_SETTINGS.cliPath,
@@ -254,6 +264,7 @@ export function updateKiroConfig(
   );
 
   const next: PersistedKiroProviderSettings = {
+    acpEngine: normalizeKiroACPEngine(updates.acpEngine ?? current.acpEngine),
     agentModesByHost,
     catalogsByHost,
     cliPath,

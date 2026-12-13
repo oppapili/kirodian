@@ -28,7 +28,9 @@ export const kiroProviderRegistration: ProviderModule = {
   },
   displayName: 'Kiro',
   environmentKeyPatterns: [/^KIRO_/i, /^AWS_/i],
-  historyService: new KiroConversationHistoryService(),
+  historyService: new KiroConversationHistoryService(
+    (sessionId, vaultPath) => getKiroWorkspaceServices().loadReplayHistory(sessionId, vaultPath),
+  ),
   isEnabled: settings => getKiroProviderSettings(settings).enabled,
   setEnabled: (settings, enabled) => updateKiroProviderSettings(settings, { enabled }),
   settingsReconciler: kiroSettingsReconciler,

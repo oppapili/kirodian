@@ -7,6 +7,7 @@ import type {
 } from '@/providers/kiro/runtime/KiroAgentCatalogService';
 import {
   getCurrentKiroAgentModes,
+  updateCurrentKiroAgentModes,
   updateKiroProviderSettings,
 } from '@/providers/kiro/settings';
 
@@ -261,5 +262,39 @@ describe('KiroAgentCatalogCoordinator', () => {
     expect(result.changed).toBe(false);
     expect(getCurrentKiroAgentModes(settings)).toBeNull();
     expect(notified).toEqual([]);
+  });
+
+  it('does not run agent discovery while the V3 engine is selected', async () => {
+    const { host, settings } = createTestHost(true);
+    updateKiroProviderSettings(settings, { acpEngine: 'v3' });
+    const service = createFixedService({
+      agents: [agent('kiro_default', 'built-in', true)],
+      currentAgentId: 'kiro_default',
+      kind: 'completed',
+    });
+    const coordinator = new KiroAgentCatalogCoordinator(host, service);
+
+    const result = await coordinator.refresh();
+
+    expect(result).toEqual({ changed: false, kind: 'skipped' });
+    expect(service.calls).toBe(0);
+  });
+
+  it('keeps the V3 mode list when the V3 engine is selected', async () => {
+    const { host, settings } = createTestHost(true);
+    updateKiroProviderSettings(settings, { acpEngine: 'v3' });
+    updateCurrentKiroAgentModes(settings, {
+      currentModeId: 'vibe',
+      modes: [{ id: 'vibe', name: 'Default' }, { id: 'plan', name: 'Plan' }],
+    });
+    const coordinator = new KiroAgentCatalogCoordinator(host, createFixedService({
+      agents: [agent('kiro_default', 'built-in', true)],
+      currentAgentId: 'kiro_default',
+      kind: 'completed',
+    }));
+
+    await coordinator.refresh();
+
+    expect(getCurrentKiroAgentModes(settings)?.modes.map((mode) => mode.id)).toEqual(['vibe', 'plan']);
   });
 });

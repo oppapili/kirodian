@@ -162,8 +162,13 @@ export class KiroConversationHistoryService implements ProviderConversationHisto
     if (!sessionId || !this.replayLoader || conversation.messages.length > 0) {
       return conversation;
     }
-    const parsed = await this.replayLoader(sessionId, vaultPath);
-    if (parsed.messages.length > 0) conversation.messages = parsed.messages;
+    try {
+      const parsed = await this.replayLoader(sessionId, vaultPath);
+      if (parsed.messages.length > 0) conversation.messages = parsed.messages;
+    } catch {
+      // Opening the chat must not fail because kiro-cli could not replay it (not logged in,
+      // CLI missing, session deleted); the conversation opens empty and the next turn reports.
+    }
     return conversation;
   }
 

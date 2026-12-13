@@ -7,6 +7,7 @@ import type {
   ProviderWorkspaceServices,
 } from '../../../core/providers/types';
 import { KiroCommandCatalog } from '../commands/KiroCommandCatalog';
+import type { KiroReplayHistoryLoader } from '../history/KiroConversationHistoryService';
 import { KiroAgentCatalogCoordinator } from '../runtime/KiroAgentCatalogCoordinator';
 import {
   KiroAgentCatalogService,
@@ -19,6 +20,7 @@ import { createKiroModels } from '../runtime/KiroModels';
 import { kiroSettingsTabRenderer } from '../ui/KiroSettingsTab';
 import { KiroCommandLoader } from './KiroCommandLoader';
 import { KiroCommandMetadataProbe } from './KiroCommandMetadataProbe';
+import { createKiroReplayLoader } from './KiroReplayLoader';
 
 export interface KiroWorkspaceServices extends ProviderWorkspaceServices {
   cliResolver: KiroCLIResolver;
@@ -31,6 +33,8 @@ export interface KiroWorkspaceServices extends ProviderWorkspaceServices {
   refreshAgentCatalog(
     context?: ProviderTransitionOwnerContext,
   ): ReturnType<KiroAgentCatalogCoordinator['refresh']>;
+  /** Restores a V3 conversation by replaying `session/load` (see `createKiroReplayLoader`). */
+  loadReplayHistory: KiroReplayHistoryLoader;
   prepareSettings(): Promise<void>;
   dispose(): Promise<void>;
 }
@@ -121,6 +125,7 @@ export async function createKiroWorkspaceServices(
     commandLoader: new KiroCommandLoader(commandMetadataProbe),
     settingsTabRenderer: kiroSettingsTabRenderer,
     modelCatalog,
+    loadReplayHistory: createKiroReplayLoader(runtimeHost),
     refreshModelCatalog: context => modelCatalogCoordinator.refreshModelCatalog(context),
     refreshAgentCatalog: context => agentCatalogCoordinator.refresh(context),
     async prepareSettings() {

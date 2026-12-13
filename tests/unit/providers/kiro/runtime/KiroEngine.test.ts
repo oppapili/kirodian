@@ -1,5 +1,10 @@
+import * as fs from 'node:fs';
+import * as path from 'node:path';
+
+import type { ACPInitializeResponse } from '@/providers/acp';
 import {
   assertKiroSessionOpenable,
+  resolveKiroInitializedEngine,
   resolveKiroLaunchEngine,
 } from '@/providers/kiro/runtime/KiroEngine';
 import { buildPersistedKiroProviderState, parseKiroProviderState } from '@/providers/kiro/types';
@@ -45,5 +50,41 @@ describe('Kiro provider state engine', () => {
 
   it('should drop an unknown engine value', () => {
     expect(parseKiroProviderState({ engine: 'v9' })).toEqual({});
+  });
+});
+
+function readInitializeResponse(name: string): ACPInitializeResponse {
+  const file = path.join(process.cwd(), 'tests/fixtures/providers/kiro/acp', name);
+  return JSON.parse(fs.readFileSync(file, 'utf8').trim().split('\n')[0]).result;
+}
+
+describe('resolveKiroInitializedEngine', () => {
+  it('should read V3 from the kiro metadata of a real V3 initialize response', () => {
+    expect(resolveKiroInitializedEngine('v3', readInitializeResponse('initialize-v3.jsonl'))).toBe('v3');
+  });
+
+  it('should read V2 from a real V2 initialize response, which has no kiro metadata', () => {
+    expect(resolveKiroInitializedEngine('v2', readInitializeResponse('initialize-v2.jsonl'))).toBe('v2');
+  });
+
+  it('should fail with the selected and the actual engine when V3 was selected but V2 answered', () => {
+    expect(() => resolveKiroInitializedEngine('v3', readInitializeResponse('initialize-v2.jsonl')))
+      .toThrow(/V3.*V2/s);
+  });
+
+  it('should fail when V2 was selected but V3 answered', () => {
+    expect(() => resolveKiroInitializedEngine('v2', readInitializeResponse('initialize-v3.jsonl')))
+      .toThrow(/V2.*V3/s);
+  });
+
+  it.each(['v2', 'v3'] as const)(
+    'should not report an engine mismatch for a not-logged-in %s start, whose initialize carries no kiro metadata',
+    selected => {
+      expect(resolveKiroInitializedEngine(selected, readInitializeResponse('unauthenticated.jsonl'))).toBe(selected);
+    },
+  );
+
+  it('should trust the selection when the connection gives no initialize response', () => {
+    expect(resolveKiroInitializedEngine('v3', undefined)).toBe('v3');
   });
 });

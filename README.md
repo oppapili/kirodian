@@ -15,12 +15,7 @@ Kirodian is developed and released independently of Claudian, with its own relea
 
 ## Versioning
 
-Kirodian uses its own Semantic Versioning ([SemVer](https://semver.org/)) scheme. Each release identifies the Claudian version it was originally based on:
-
-```text
-Kirodian v0.4.0
-Based on Claudian v2.3.16
-```
+Kirodian uses its own Semantic Versioning ([SemVer](https://semver.org/)) scheme. The Claudian version that Kirodian has adopted is recorded in the `claudianVersion` field of `package.json` and in each release's notes. This README does not repeat the number, so it cannot go stale when Kirodian follows a new Claudian release.
 
 ## Features & Usage
 
@@ -64,10 +59,22 @@ See how many Kiro credits the chat has used, right in the chat toolbar.
 - **When it shows:** after a turn that Kiro CLI reports credits for (V2 `meteringUsage`, V3 `turn_completion`). Nothing is shown before that. The total is saved with the chat.
 - **Zen Mode:** hidden, like the other toolbar chips.
 
+### ACP engine (V2 / V3)
+
+Choose which `kiro-cli` engine Kirodian launches: **Settings -> Kirodian -> Kiro -> ACP engine**. The default is **V2**, so nothing changes for existing users. **V3 is experimental.** Kirodian always passes `--agent-engine` itself, so the `acp.agentEngine` setting of kiro-cli does not decide the engine. If the engine that actually starts differs from your choice (for example kiro-cli older than 2.36), the chat fails with an error that names both engines (not when kiro-cli is not logged in; see below).
+
+- **One way only:** a conversation created with V3 cannot be opened with V2. Switching back to V2 keeps the V3 conversations in the list, but opening one shows an error.
+- **Safe mode follows your Kiro settings:** actions you have allowed in Kiro (for example a shell command or an MCP tool in your allow list) run without asking, and everything else asks first. Kirodian switches the V3 `autopilot` option to `off` so approvals are requested. A shell command with output redirection (`>`) is not asked about by V3 itself; keep write protection in your Kiro permission settings. Kirodian does not create a Safe-only agent.
+- **Works on V3:** chat and streaming, approvals, YOLO, model / reasoning effort / mode selection (mode ids are V3's own: `vibe`, `plan`, ...), slash commands and skills, context usage, credit usage, and restoring a conversation after a restart (Kirodian replays it through `kiro-cli`, so it needs `kiro-cli` to start).
+- **Not supported on V3 yet:** the Agent selector lists V3 modes only (custom agents from `kiro-cli agent list` are not offered), fork and rewind, initial model / mode values for a new session, and the history files V2 conversations are read from.
+- **Not applied on V2 or V3 (checked on kiro-cli 3.10.2):** the Obsidian-specific system prompt that Kirodian sends as `_meta.systemPromptOverride`, and `_meta.yoloMode` / `_meta.modelId`. kiro-cli ignores them on both engines. YOLO still works because Kirodian answers approval requests itself; model and mode are set with separate calls.
+- **Slash skills run on V3 only:** on V2, `/<skill>` is treated as plain text.
+- **Not logged in:** run `kiro-cli login` first. A not-logged-in kiro-cli starts the same way on both engines, so Kirodian cannot tell which one started and shows the login message instead of an engine error.
+
 ## Requirements
 
 - [Kiro CLI](https://kiro.dev/) v2.6.0+, installed and authenticated
-- Kirodian drives `kiro-cli` on the V2 engine. If a session ever advertises the V3 `autopilot` option, Kirodian switches it to `off` so Safe mode keeps asking for approval; V3 itself cannot be selected yet. Safe mode follows your Kiro permission settings: actions you have allowed in Kiro run without asking, and everything else asks first.
+- Kirodian drives `kiro-cli` on the V2 engine by default. V3 is an experimental option (see [ACP engine (V2 / V3)](#acp-engine-v2--v3)); it needs Kiro CLI 2.36+.
 - An active Kiro subscription
 - Obsidian v1.13.0+
 - Obsidian desktop app (macOS, Linux, or Windows)
@@ -129,6 +136,18 @@ To keep session history out of Git, add one line to your vault's `.gitignore`:
 ```
 
 If your vault has a `.claudian` folder from an earlier version, Kirodian copies its settings, sessions and projects into the plugin folder on first launch. It never deletes or edits `.claudian`, and never overwrites a file that already exists in the plugin folder. You can delete `.claudian` yourself once you have confirmed everything arrived.
+
+## Network use and external access
+
+- **Network.** Kirodian itself makes no calls to remote servers. It has no update check, no analytics and no web requests of its own. All traffic to Kiro's services comes from the `kiro-cli` process that Kirodian starts. The only socket Kirodian opens is a local HTTP endpoint bound to `127.0.0.1` on a random port, which `kiro-cli` uses to call Kirodian's session tools. It is not reachable from other machines.
+- **Child process.** Kirodian starts `kiro-cli` as a child process (`kiro-cli acp`) and talks to it over standard input and output. This is how every chat turn runs.
+- **Files outside your vault.** Kirodian reads and writes outside the vault in these places:
+  - The `kiro-cli` executable, found on your `PATH` or at the path you set in settings. It is needed to start Kiro CLI.
+  - `~/.kiro/`, where Kiro CLI keeps its native session history (`~/.kiro/sessions`). Kirodian reads it to list and resume sessions.
+  - Anything your Kiro CLI permissions allow. Kiro works as an agent and can read and write files outside the vault. Safe mode asks before actions that your Kiro permission settings do not allow.
+  - Kirodian's own data stays inside the vault, in `.obsidian/plugins/kirodian/` (see [Data location](#data-location)).
+- **Account.** Kirodian requires an active Kiro subscription and a signed-in Kiro CLI.
+- **Telemetry.** Kirodian sends no telemetry. Kiro CLI has its own telemetry setting (see [Privacy](#privacy)).
 
 ## Privacy
 

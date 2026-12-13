@@ -724,6 +724,14 @@
     "kiro": {
       "cliName": "Kiro CLI",
       "autonomousModeWarning": "Kann Tools ausführen, ohne um Genehmigung zu bitten.",
+      "acpEngine": {
+        "name": "ACP-Engine",
+        "desc": "Die kiro-cli-Engine, die Kirodian startet. V3 ist experimentell: Mit V3 erstellte Unterhaltungen lassen sich mit V2 nicht öffnen, und einige Funktionen werden noch nicht unterstützt (siehe README). Der Safe-Modus folgt Ihren Kiro-Berechtigungseinstellungen.",
+        "v2": "V2 (Standard)",
+        "v3": "V3 (experimentell)",
+        "mismatch": "Kirodian hat die Engine {selected} gewählt, aber kiro-cli hat die Engine {actual} gestartet. Prüfen Sie die Einstellung für die ACP-Engine. V3 erfordert kiro-cli 2.36 oder neuer.",
+        "olderCli": "Die ACP-Engine ist auf V3 gestellt, aber dieses kiro-cli ist älter als 2.36 und kann sie nicht wählen. Aktualisieren Sie kiro-cli oder stellen Sie V2 ein."
+      },
       "environment": {
         "name": "Kiro-Umgebungsvariablen",
         "desc": "Umgebungsvariablen, die nur an Kiro übergeben werden. Geheimnisse benutzerdefinierter Modelle bleiben in diesem Anbieter-Bereich und werden in der nativen Konfiguration über env_key referenziert."
