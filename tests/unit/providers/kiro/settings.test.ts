@@ -1,7 +1,9 @@
 import {
   getCurrentKiroAgentModes,
+  getKiroProviderSettings,
   reconcileKiroSessionAgentModes,
   updateCurrentKiroAgentModes,
+  updateKiroProviderSettings,
 } from '@/providers/kiro/settings';
 
 function withPrefetchedCatalog(): Record<string, unknown> {
@@ -91,5 +93,34 @@ describe('reconcileKiroSessionAgentModes', () => {
       reconcileKiroSessionAgentModes(settings, { currentModeId: null, modes: [] }),
     ).toBeNull();
     expect(getCurrentKiroAgentModes(settings)?.modes).toHaveLength(3);
+  });
+});
+
+describe('Kiro ACP engine setting', () => {
+  it('should default to V2 so existing users keep their behavior', () => {
+    expect(getKiroProviderSettings({}).acpEngine).toBe('v2');
+  });
+
+  it('should persist V3 once the user selects it', () => {
+    const settings: Record<string, unknown> = {};
+
+    updateKiroProviderSettings(settings, { acpEngine: 'v3' });
+
+    expect(getKiroProviderSettings(settings).acpEngine).toBe('v3');
+  });
+
+  it('should fall back to V2 for a stored value that is not an engine', () => {
+    const settings: Record<string, unknown> = { providerConfigs: { kiro: { acpEngine: 'v9' } } };
+
+    expect(getKiroProviderSettings(settings).acpEngine).toBe('v2');
+  });
+
+  it('should keep the engine when other settings are updated', () => {
+    const settings: Record<string, unknown> = {};
+    updateKiroProviderSettings(settings, { acpEngine: 'v3' });
+
+    updateKiroProviderSettings(settings, { enabled: true });
+
+    expect(getKiroProviderSettings(settings).acpEngine).toBe('v3');
   });
 });

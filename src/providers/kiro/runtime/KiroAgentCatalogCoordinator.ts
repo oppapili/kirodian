@@ -42,7 +42,10 @@ export class KiroAgentCatalogCoordinator {
   refresh(
     context?: ProviderTransitionOwnerContext,
   ): Promise<KiroAgentCatalogRefreshResult> {
-    if (this.disposed || !decodeKiroConfig(this.host.config, this.host.selection).enabled) {
+    const settings = decodeKiroConfig(this.host.config, this.host.selection);
+    // `agent list` reports V2 agent ids; a V3 session advertises its own modes (`vibe`, `plan`),
+    // and a refresh would overwrite them with ids V3 does not know.
+    if (this.disposed || !settings.enabled || settings.acpEngine === 'v3') {
       return Promise.resolve({ changed: false, kind: 'skipped' });
     }
     if (this.inFlight) {

@@ -26,6 +26,7 @@ import type { KiroWorkspaceServices } from '../app/KiroWorkspaceServices';
 import {
   clearCurrentKiroCatalog,
   getKiroProviderSettings,
+  normalizeKiroACPEngine,
   updateKiroProviderSettings,
 } from '../settings';
 
@@ -131,6 +132,20 @@ export const kiroSettingsTabRenderer: ProviderSettingsTabRenderer = {
         : '/usr/local/bin/kiro',
       validate: validateCLIPath,
     });
+
+    new Setting(container)
+      .setName(t('settings.kiro.acpEngine.name'))
+      .setDesc(t('settings.kiro.acpEngine.desc'))
+      .addDropdown(dropdown => dropdown
+        .addOption('v2', t('settings.kiro.acpEngine.v2'))
+        .addOption('v3', t('settings.kiro.acpEngine.v3'))
+        .setValue(getKiroProviderSettings(settingsBag).acpEngine)
+        .onChange(async (value) => {
+          await context.plugin.applyProviderRuntimeSettings(
+            [KIRO_PROVIDER_ID],
+            settings => { updateKiroProviderSettings(settings, { acpEngine: normalizeKiroACPEngine(value) }); },
+          );
+        }));
 
     new Setting(container).setName(t('settings.models')).setHeading();
     const modelPicker = renderProviderModelsSection(

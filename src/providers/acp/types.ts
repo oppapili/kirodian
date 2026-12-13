@@ -29,6 +29,8 @@ export interface ACPAgentCapabilities {
 export interface ACPInitializeResponse {
   _meta?: ACPMetadata | null;
   agentCapabilities?: ACPAgentCapabilities;
+  /** Authentication methods the agent still requires; empty or absent once signed in. */
+  authMethods?: readonly { id: string }[];
   protocolVersion: ACPProtocolVersion;
 }
 

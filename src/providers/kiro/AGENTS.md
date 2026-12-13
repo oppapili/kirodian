@@ -34,10 +34,14 @@ transport in `src/providers/acp/` and keeps Kiro-specific policy here.
 
 ## Protocol and Session Rules
 
-- Launch `kiro-cli acp --agent-engine v2` so a user-level `acp.agentEngine=v3`
-  cannot move Kirodian to the V3 engine, which this adapter does not support
-  yet (#103). The flag exists from kiro-cli 2.36; `resolveKiroACPArgs` omits it
-  for older CLIs and adds it when the version cannot be read.
+- Launch `kiro-cli acp --agent-engine <v2|v3>` from the `acpEngine` setting (default `v2`, #118), so a
+  user-level `acp.agentEngine` never decides the engine. V3 rejects `--agent`, `--model`, `--effort` and
+  the trust flags: add none. The flag exists from kiro-cli 2.36; `resolveKiroACPLaunch` omits it for older
+  CLIs (a V3 request then warns) and adds it when the version cannot be read. After `initialize`, the
+  engine is read from `agentCapabilities._meta.kiro` (V3 only) and a mismatch with the setting fails the
+  startup (`resolveKiroInitializedEngine`). While V3 is selected the `agent list` prefetch is skipped,
+  because it reports V2 ids that would overwrite the V3 modes. V3 conversations are restored by
+  `createKiroReplayLoader` (a short-lived V3 process running `session/load`), never from files.
 - When a session response advertises a `configOptions` entry `autopilot` (V3,
   default `on`, which suppresses `session/request_permission`), send
   `session/set_config_option autopilot=off` before any turn and fail the turn if

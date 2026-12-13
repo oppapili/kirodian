@@ -6,6 +6,7 @@ import type {
 import type { ProviderRuntimeHost } from '../../../core/providers/ProviderRuntimeHost';
 import type { SlashCommand } from '../../../core/types';
 import type {
+  ACPInitializeResponse,
   ACPLoadSessionRequest,
   ACPLoadSessionResponse,
   ACPNewSessionRequest,
@@ -41,7 +42,8 @@ export interface KiroExecutionNativeConnection {
     newSessionId: string;
     parentSessionId: string;
   }>;
-  initialize(): Promise<void>;
+  /** Resolves with the `initialize` response when the connection exposes it. */
+  initialize(): Promise<ACPInitializeResponse | void>;
   isAlive?(): boolean;
   interject?(request: {
     content: ACPPromptRequest['prompt'];

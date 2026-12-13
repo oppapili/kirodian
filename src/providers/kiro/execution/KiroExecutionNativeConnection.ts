@@ -2,6 +2,7 @@ import type { SlashCommand } from '../../../core/types';
 import { toAbortError } from '../../../utils/abort';
 import {
   ACPClientConnection,
+  type ACPInitializeResponse,
   ACPJSONRPCTransport,
   ACPSubprocess,
 } from '../../acp';
@@ -99,8 +100,8 @@ implements KiroExecutionNativeConnection {
     return this.transport.flush();
   }
 
-  async initialize(): Promise<void> {
-    await this.connection.initialize();
+  async initialize(): Promise<ACPInitializeResponse> {
+    return this.connection.initialize();
   }
 
   isAlive(): boolean {

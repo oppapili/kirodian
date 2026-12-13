@@ -67,4 +67,14 @@ describe('KiroConversationHistoryService V3 sessions', () => {
 
     expect(await service.readNativeHistoryRevision(conversation(), '/vault', PATH_CONTEXT)).toBeNull();
   });
+
+  it('should leave the conversation empty instead of failing when the replay cannot run', async () => {
+    const service = new KiroConversationHistoryService(async () => {
+      throw new Error('kiro-cli is not logged in');
+    });
+
+    const result = await service.hydrateConversationHistory(conversation(), '/vault', PATH_CONTEXT);
+
+    expect(result.messages).toEqual([]);
+  });
 });

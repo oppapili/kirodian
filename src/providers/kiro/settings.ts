@@ -34,6 +34,7 @@ export {
   type KiroAgentModeSnapshot,
   type KiroCatalogSnapshot,
   type KiroProviderSettings,
+  normalizeKiroACPEngine,
   normalizeKiroCatalogSnapshot,
   normalizeKiroModelAliases,
   normalizeKiroPreferredReasoningByModel,
