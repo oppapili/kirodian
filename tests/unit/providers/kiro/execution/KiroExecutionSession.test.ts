@@ -1,8 +1,8 @@
+import { JSONRPCErrorResponse } from '@/core/rpc/JSONRPCTransport';
 import type {
   KiroExecutionNativeConnection,
   KiroExecutionNativeCreateOptions,
 } from '@/providers/kiro/execution/KiroExecutionBackend';
-import { JSONRPCErrorResponse } from '@/core/rpc/JSONRPCTransport';
 import { KiroExecutionSession } from '@/providers/kiro/execution/KiroExecutionSession';
 
 interface FakeNative extends KiroExecutionNativeConnection {
