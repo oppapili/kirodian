@@ -10,6 +10,7 @@ import type { ImageContextManager } from '@/features/chat/composer/ImageContextM
 import type { MainChatComposerDropdown } from '@/features/chat/composer/MainChatComposerDropdown';
 import type { PromptHistoryNavigation } from '@/features/chat/composer/PromptHistoryNavigation';
 import type { ContextUsageMeter } from '@/features/chat/composer/toolbar/ContextUsageMeter';
+import type { CreditUsageIndicator } from '@/features/chat/composer/toolbar/CreditUsageIndicator';
 import type { ModeSelector } from '@/features/chat/composer/toolbar/ModeSelector';
 import type { PermissionToggle } from '@/features/chat/composer/toolbar/PermissionToggle';
 import type { ServiceTierToggle } from '@/features/chat/composer/toolbar/ServiceTierToggle';
@@ -110,6 +111,7 @@ export interface TabUIComponents {
   readonly serviceTierToggle: ServiceTierToggle;
   readonly composerDropdown: MainChatComposerDropdown;
   readonly contextUsageMeter: ContextUsageMeter;
+  readonly creditUsageIndicator: CreditUsageIndicator;
   /** Toolbar menus; Escape closes an open one before it can cancel a turn. */
   readonly toolbarMenus: ToolbarMenus;
   readonly navigationSidebar: NavigationSidebar;

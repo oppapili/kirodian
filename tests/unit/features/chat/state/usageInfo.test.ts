@@ -156,4 +156,39 @@ describe('usageInfo', () => {
     });
   });
 
+  describe('credit cost', () => {
+    const costOnly = (amount: number, currency = 'credit'): UsageInfo => (
+      { contextTokens: 0, contextWindow: 0, inputTokens: 0, percentage: 0, cost: { amount, currency } }
+    );
+    const context = (percentage: number): UsageInfo => (
+      { contextTokens: 0, contextWindow: 0, inputTokens: 0, percentage }
+    );
+
+    it('should keep the context percentage when a cost-only report arrives', () => {
+      expect(mergeReportedUsage(context(7), costOnly(0.1)).percentage).toBe(7);
+    });
+
+    it('should set the turn cost and the total on the first cost report', () => {
+      expect(mergeReportedUsage(null, costOnly(0.1))).toMatchObject({ cost: { amount: 0.1 }, totalCost: { amount: 0.1 } });
+    });
+
+    it('should add each turn cost to the total', () => {
+      const merged = mergeReportedUsage(mergeReportedUsage(null, costOnly(0.1)), costOnly(0.25));
+
+      expect(merged).toMatchObject({ cost: { amount: 0.25 }, totalCost: { amount: 0.35 } });
+    });
+
+    it('should keep the costs when a later context report arrives', () => {
+      const merged = mergeReportedUsage(mergeReportedUsage(null, costOnly(0.1)), context(9));
+
+      expect(merged).toMatchObject({ percentage: 9, cost: { amount: 0.1 }, totalCost: { amount: 0.1 } });
+    });
+
+    it('should restart the total from the latest turn when the currency changes', () => {
+      const merged = mergeReportedUsage(mergeReportedUsage(null, costOnly(0.1, 'credit')), costOnly(2, 'USD'));
+
+      expect(merged.totalCost).toEqual({ amount: 2, currency: 'USD' });
+    });
+  });
+
 });

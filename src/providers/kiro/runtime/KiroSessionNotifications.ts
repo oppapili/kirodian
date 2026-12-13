@@ -171,3 +171,59 @@ export function parseKiroContextUsage(update: unknown): UsageInfo | null {
     percentage: Math.min(100, Math.max(0, Math.round(percentage))),
   };
 }
+
+/** Unit name kiro-cli uses for its billing credits. */
+const KIRO_CREDIT_UNIT = 'credit';
+
+/**
+ * Re-expresses the credits of a V2 `_kiro.dev/metadata` payload (`meteringUsage`,
+ * one entry per turn) as a V3 `turn_completion` frame, so one parser reads both.
+ * Returns null when the payload reports no credits (or zero).
+ */
+export function kiroMetadataToTurnCompletionNotification(
+  params: unknown,
+): ACPSessionNotification | null {
+  if (!isRecord(params) || typeof params.sessionId !== 'string' || !Array.isArray(params.meteringUsage)) {
+    return null;
+  }
+  const summaries = params.meteringUsage
+    .filter((entry): entry is Record<string, unknown> => isRecord(entry))
+    .map(entry => ({ unit: entry.unit, usage: entry.value }));
+  const notification: ACPSessionNotification = {
+    sessionId: params.sessionId,
+    update: {
+      _meta: { kiro: { kind: 'turn_completion', promptTurnSummaries: summaries } },
+      sessionUpdate: 'session_info_update',
+    },
+  };
+  return parseKiroTurnCost(notification.update) ? notification : null;
+}
+
+/**
+ * Reads the credits one turn consumed from a `session_info_update`
+ * (`_meta.kiro.kind: "turn_completion"`) as a cost-only `UsageInfo`.
+ * The cumulative `session_usage` frame is ignored: the chat state sums turns itself.
+ * Replayed frames and zero-credit turns return null.
+ */
+export function parseKiroTurnCost(update: unknown): UsageInfo | null {
+  if (!isRecord(update) || update.sessionUpdate !== 'session_info_update') return null;
+  const meta = isRecord(update._meta) ? update._meta : null;
+  const kiro = meta && isRecord(meta.kiro) ? meta.kiro : null;
+  if (kiro?.kind !== 'turn_completion' || kiro.replay === true || !Array.isArray(kiro.promptTurnSummaries)) {
+    return null;
+  }
+  let amount = 0;
+  for (const summary of kiro.promptTurnSummaries) {
+    if (isRecord(summary) && summary.unit === KIRO_CREDIT_UNIT && typeof summary.usage === 'number' && Number.isFinite(summary.usage)) {
+      amount += summary.usage;
+    }
+  }
+  if (amount <= 0) return null;
+  return {
+    contextTokens: 0,
+    contextWindow: 0,
+    cost: { amount, currency: KIRO_CREDIT_UNIT },
+    inputTokens: 0,
+    percentage: 0,
+  };
+}

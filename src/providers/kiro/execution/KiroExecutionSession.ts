@@ -67,7 +67,7 @@ import { assertKiroSessionOpenable,resolveKiroLaunchEngine } from '../runtime/Ki
 import type { KiroModelCatalogCoordinator } from '../runtime/KiroModelCatalogCoordinator';
 import { buildKiroRuntimeEnv, computeKiroRuntimeInputHash } from '../runtime/KiroRuntimeEnvironment';
 import { KiroSessionNotificationMirrorDeduplicator } from '../runtime/KiroSessionNotificationMirrorDeduplicator';
-import { parseKiroAvailableCommandsUpdate, parseKiroContextUsage } from '../runtime/KiroSessionNotifications';
+import { parseKiroAvailableCommandsUpdate, parseKiroContextUsage, parseKiroTurnCost } from '../runtime/KiroSessionNotifications';
 import { type KiroEngine, parseKiroProviderState } from '../types';
 import { ensureKiroSupervisedApproval, resolveKiroPermission } from './KiroApproval';
 import type {
@@ -816,7 +816,7 @@ RewindableExecutionSession {
       || !this.mirrorDeduplicator.shouldProcess(notification, source)
     ) return;
     if (isTurnCompleted(notification.update)) return;
-    const contextUsage = parseKiroContextUsage(notification.update);
+    const contextUsage = parseKiroContextUsage(notification.update) ?? parseKiroTurnCost(notification.update);
     if (contextUsage) {
       if (!active.acceptingLiveOutput) return;
       this.accept(active);

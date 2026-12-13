@@ -326,7 +326,7 @@ test('context controls read detached metadata without copying the transcript', a
     conversationId: conversation.id, providerId: 'kiro', draftModel: null,
     session: { runtime, reasoningSelections: new Map() },
     state: { usage: { model: 'sonnet', contextTokens: 50_000, inputTokens: 50_000 } },
-    ui: { contextUsageMeter: { update } },
+    ui: { contextUsageMeter: { update }, creditUsageIndicator: { update: vi.fn() } },
   } as unknown as AssembledTabRuntime;
   const host = {
     getCommittedSettings: () => settings,

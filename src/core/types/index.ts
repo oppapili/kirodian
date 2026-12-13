@@ -22,6 +22,7 @@ export {
   settleInterruptedTurn,
   type StreamChunk,
   type TurnStats,
+  type UsageCost,
   type UsageInfo,
   VIEW_TYPE_CLAUDIAN,
 } from './chat';

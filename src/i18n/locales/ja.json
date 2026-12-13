@@ -14,6 +14,10 @@
     "none": "なし"
   },
   "chat": {
+    "credit": {
+      "tooltip": "クレジット: 今回のターン {turn} {unit} / このセッション {total} {unit}",
+      "unit": "クレジット"
+    },
     "errorDetails": {
       "summary": "エラーの詳細"
     },

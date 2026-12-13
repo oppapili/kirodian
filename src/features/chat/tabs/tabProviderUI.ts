@@ -96,6 +96,7 @@ export function refreshTabContextUsage(
 ): void {
   const conversation = tab.conversationId ? plugin.getConversationSummary(tab.conversationId) : null;
   const settings = getSessionSettingsSnapshot(tab.session.runtime, plugin, conversation);
+  tab.ui.creditUsageIndicator.update(tab.state.usage);
   tab.ui.contextUsageMeter.update(projectContextUsageDisplay(tab.state.usage, {
     providerId: getSessionProviderId(tab, plugin, conversation),
     model: settings.model,

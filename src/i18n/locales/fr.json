@@ -14,6 +14,10 @@
     "none": "Aucun"
   },
   "chat": {
+    "credit": {
+      "tooltip": "Crédits : {turn} {unit} sur ce tour / {total} {unit} sur cette session",
+      "unit": "crédits"
+    },
     "errorDetails": {
       "summary": "Détails de l'erreur"
     },

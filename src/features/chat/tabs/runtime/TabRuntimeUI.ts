@@ -440,6 +440,7 @@ export function buildTabRuntimeUI(
     serviceTierToggle: toolbar.serviceTierToggle,
     composerDropdown,
     contextUsageMeter: toolbar.contextUsageMeter,
+    creditUsageIndicator: toolbar.creditUsageIndicator,
     toolbarMenus: toolbar.menus,
     navigationSidebar,
     projectChip,

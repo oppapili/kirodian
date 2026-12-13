@@ -9,6 +9,7 @@ import {
   KIRO_COMMANDS_AVAILABLE_NOTIFICATION_METHODS,
   KIRO_METADATA_NOTIFICATION_METHODS,
   kiroMetadataToContextUsageNotification,
+  kiroMetadataToTurnCompletionNotification,
   parseKiroAvailableCommandsNotification,
   parseKiroAvailableCommandsUpdate,
 } from '../runtime/KiroSessionNotifications';
@@ -83,6 +84,9 @@ implements KiroExecutionNativeConnection {
       this.unsubscribers.push(this.transport.onNotification(method, params => {
         const notification = kiroMetadataToContextUsageNotification(params);
         if (notification) this.notify(notification, 'extension');
+        // One V2 metadata frame carries both the percentage and the turn's metering.
+        const turnCompletion = kiroMetadataToTurnCompletionNotification(params);
+        if (turnCompletion) this.notify(turnCompletion, 'extension');
       }));
     }
   }

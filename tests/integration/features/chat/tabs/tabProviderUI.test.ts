@@ -24,7 +24,7 @@ function createTab(model: string, customContextLimits: Record<string, number>, u
     providerId: 'kiro',
     draftModel: model,
     state: { usage },
-    ui: { contextUsageMeter: { update } },
+    ui: { contextUsageMeter: { update }, creditUsageIndicator: { update: vi.fn() } },
   } as unknown as AssembledTabRuntime;
   Object.assign(tab, { session: createTabSession({ id: 'test', lifecycleState: 'open', conversationId: null, providerId: 'kiro', draftModel: model }, {} as never) });
   const plugin = {

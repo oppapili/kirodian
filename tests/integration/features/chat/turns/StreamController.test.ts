@@ -1177,6 +1177,16 @@ describe('StreamController - Text Content', () => {
       expect(deps.state.usage).toBeNull();
     });
 
+    it('should still count a turn cost when subagentsSpawnedThisStream > 0', async () => {
+      const msg = createTestMessage();
+      vi.spyOn(deps.subagentManager, 'subagentsSpawnedThisStream', 'get').mockReturnValue(1);
+      const usage = createMockUsage({ contextTokens: 0, contextWindow: 0, percentage: 0, cost: { amount: 0.2, currency: 'credit' } });
+
+      await controller.handleStreamChunk({ type: 'usage', usage }, msg);
+
+      expect(deps.state.usage?.totalCost).toEqual({ amount: 0.2, currency: 'credit' });
+    });
+
     it('should update usage when no sessionId on chunk', async () => {
       const msg = createTestMessage();
       const usage = createMockUsage();

@@ -14,6 +14,10 @@
     "none": "无"
   },
   "chat": {
+    "credit": {
+      "tooltip": "积分：本轮 {turn} {unit} / 本会话 {total} {unit}",
+      "unit": "积分"
+    },
     "errorDetails": {
       "summary": "错误详情"
     },

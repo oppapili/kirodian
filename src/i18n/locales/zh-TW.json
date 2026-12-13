@@ -14,6 +14,10 @@
     "none": "無"
   },
   "chat": {
+    "credit": {
+      "tooltip": "點數：本輪 {turn} {unit} / 本工作階段 {total} {unit}",
+      "unit": "點數"
+    },
     "errorDetails": {
       "summary": "錯誤詳細資料"
     },
