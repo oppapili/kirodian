@@ -14,7 +14,10 @@ transport in `src/providers/acp/` and keeps Kiro-specific policy here.
 - Kiro does NOT implement xAI's `x.ai/*` fork, rewind, or interject extensions.
   `KIRO_PROVIDER_CAPABILITIES` sets `supportsFork`/`supportsRewind`/
   `supportsTurnSteer` to false; it supports `reasoningControl: 'effort'`, image
-  attachments, native history, and provider commands.
+  attachments, native history, and provider commands. A conversation whose
+  `providerState.engine` is `v3` gets `supportsFork` through
+  `getKiroConversationCapabilities` (V3 `session/fork`, #119); the static value
+  stays false, so `/side` and V2 conversations are unchanged.
 
 ## Ownership
 
@@ -58,6 +61,19 @@ transport in `src/providers/acp/` and keeps Kiro-specific policy here.
   session's `modes.availableModes` lists it, after mapping `kiro_default` to `vibe`
   and `kiro_planner` to `plan`; otherwise a warning notice is emitted. V3 session
   modes replace the `agent list` ids in the selector (#115).
+- V3 fork (#119): send `session/fork` only when `initialize` advertised
+  `sessionCapabilities.fork` with `_meta.kiro.messageId`
+  (`advertisesKiroForkByMessageId`), with `_meta.kiro.messageId` set to the
+  reply to resume at. The child keeps the whole turn that holds that id, so a
+  user id, a reply id and a `turn-end` id of one turn give the same child.
+  The reply id is `_meta.kiro.replayId` on a live `agent_message_chunk` (sent on
+  `turn_completed.nativeAssistantId`) and `_meta.kiro.messageId` in a replay
+  (`KiroReplayCollector`); a subagent chunk (`agentSubtaskId`) never counts.
+  The fork is created lazily on the first prompt of the child conversation
+  (`forkSource` in `providerState`, which also copies the parent's `engine`),
+  then the child is opened with `session/load`. A V3 parent under a V2 launch
+  fails through `assertKiroSessionOpenable`; an empty parent
+  ("No effective messages to fork from") is reported with a translated message.
 - Recognize subagent spawns by `_meta.kiro` (V2 `toolName: "subagent"`, V3
   `kind: "agent-subtask"`), never by `title`, which varies per call.
 - Kiro streams session updates over standard ACP `session/update` (no `x.ai/*`

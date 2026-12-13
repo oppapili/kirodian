@@ -58,7 +58,9 @@
       "errorNoSession": "No hay ningún ID de sesión disponible",
       "errorNoActiveTab": "No hay ninguna pestaña activa",
       "commandNoMessages": "No se puede bifurcar: no hay mensajes en la conversación",
-      "commandNoAssistantUuid": "No se puede bifurcar: no hay respuesta del asistente con identificadores"
+      "commandNoAssistantUuid": "No se puede bifurcar: no hay respuesta del asistente con identificadores",
+      "errorKiroUnsupported": "Fork requiere el motor V3",
+      "errorKiroEmptySession": "Esta conversación aún no tiene ninguna respuesta desde la que hacer fork"
     },
     "quote": {
       "buttonLabel": "Citar"
@@ -726,7 +728,7 @@
       "autonomousModeWarning": "Puede ejecutar herramientas sin pedir aprobación.",
       "acpEngine": {
         "name": "Motor ACP",
-        "desc": "El motor de kiro-cli que Kirodian inicia. El valor predeterminado es V3. Las conversaciones creadas con V3 no se pueden abrir con V2 y algunas funciones aún no son compatibles con V3 (consulta el README). Cambia a V2 para usar agentes personalizados, fork y rewind. El modo Safe sigue tus ajustes de permisos de Kiro.",
+        "desc": "El motor de kiro-cli que Kirodian inicia. El valor predeterminado es V3. Las conversaciones creadas con V3 no se pueden abrir con V2 y algunas funciones aún no son compatibles con V3 (consulta el README). Cambia a V2 para usar agentes personalizados y rewind. El modo Safe sigue tus ajustes de permisos de Kiro.",
         "v2": "V2",
         "v3": "V3 (predeterminado)",
         "mismatch": "Kirodian seleccionó el motor {selected}, pero kiro-cli inició el motor {actual}. Revisa el ajuste del motor ACP. V3 requiere kiro-cli 2.36 o posterior.",

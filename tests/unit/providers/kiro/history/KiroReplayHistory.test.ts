@@ -53,6 +53,12 @@ describe('KiroReplayCollector', () => {
     expect(assistant.toolCalls?.map(call => call.status)).toEqual(['completed', 'completed']);
   });
 
+  it('should use the id of the main-agent reply, the id session/fork accepts, as the assistant message id', () => {
+    const [, assistant] = collect(readReplayFrames());
+
+    expect(assistant.assistantMessageId).toBe('a6c21990-cd9a-4bbe-8d68-1444d35a2785-say');
+  });
+
   it('should ignore frames that are not marked as replayed', () => {
     const live = readReplayFrames().map(frame => ({
       ...frame,

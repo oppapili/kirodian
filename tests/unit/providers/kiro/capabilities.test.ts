@@ -1,4 +1,4 @@
-import { KIRO_PROVIDER_CAPABILITIES } from '@/providers/kiro/capabilities';
+import { getKiroConversationCapabilities, KIRO_PROVIDER_CAPABILITIES } from '@/providers/kiro/capabilities';
 
 describe('KIRO_PROVIDER_CAPABILITIES', () => {
   // Kiro does not implement xAI's fork/rewind/interject ACP extensions, so these
@@ -20,5 +20,23 @@ describe('KIRO_PROVIDER_CAPABILITIES', () => {
   // (in-memory-only) session mode -- this must stay false.
   it('disables ephemeral sessions because Kiro always persists native history', () => {
     expect(KIRO_PROVIDER_CAPABILITIES.supportsEphemeralSessions).toBe(false);
+  });
+});
+
+describe('getKiroConversationCapabilities', () => {
+  it('should offer fork for a conversation created by the V3 engine', () => {
+    expect(getKiroConversationCapabilities({ engine: 'v3' }).supportsFork).toBe(true);
+  });
+
+  it('should keep rewind off for a V3 conversation', () => {
+    expect(getKiroConversationCapabilities({ engine: 'v3' }).supportsRewind).toBe(false);
+  });
+
+  it('should not offer fork for a V2 conversation', () => {
+    expect(getKiroConversationCapabilities({ engine: 'v2' }).supportsFork).toBe(false);
+  });
+
+  it('should not offer fork for a conversation without a recorded engine', () => {
+    expect(getKiroConversationCapabilities(undefined).supportsFork).toBe(false);
   });
 });

@@ -51,9 +51,15 @@ export function getSessionCapabilities(
   conversation?: Conversation | null,
 ): ProviderCapabilities {
   const providerId = getSessionProviderId(tab, plugin, conversation);
-  return providerId && ProviderRegistry.getRegisteredProviderIds().includes(providerId)
-    ? ProviderRegistry.getCapabilities(providerId)
-    : UNRESOLVED_TAB_CAPABILITIES;
+  if (!providerId || !ProviderRegistry.getRegisteredProviderIds().includes(providerId)) {
+    return UNRESOLVED_TAB_CAPABILITIES;
+  }
+  // A provider may narrow its capabilities by the conversation's own state (for example its engine).
+  if (conversation) return ProviderRegistry.getCapabilities(providerId, conversation.providerState);
+  const summary = tab.conversationId ? plugin.getConversationSummary(tab.conversationId) : null;
+  return summary?.providerId === providerId && summary.capabilities
+    ? summary.capabilities
+    : ProviderRegistry.getCapabilities(providerId);
 }
 
 export function getSessionChatUIConfig(

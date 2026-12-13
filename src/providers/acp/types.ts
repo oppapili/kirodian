@@ -21,9 +21,11 @@ export interface ACPInitializeRequest {
   protocolVersion: ACPProtocolVersion;
 }
 
-/** Only provider extension metadata is read from agent capabilities. */
+/** Provider extension metadata and the advertised session-level capabilities are read from agent capabilities. */
 export interface ACPAgentCapabilities {
   _meta?: ACPMetadata | null;
+  /** Present only for the optional session methods the agent implements (for example `fork`). */
+  sessionCapabilities?: { fork?: ACPMetadata | null } & Record<string, unknown> | null;
 }
 
 export interface ACPInitializeResponse {
@@ -141,6 +143,20 @@ export interface ACPLoadSessionRequest {
   additionalDirectories?: string[];
   cwd: string;
   mcpServers: ACPMCPServer[];
+  sessionId: ACPSessionId;
+}
+
+export interface ACPForkSessionRequest {
+  _meta?: ACPMetadata | null;
+  cwd: string;
+  mcpServers: ACPMCPServer[];
+  /** The session to fork from. */
+  sessionId: ACPSessionId;
+}
+
+export interface ACPForkSessionResponse {
+  _meta?: ACPMetadata | null;
+  /** The new child session. */
   sessionId: ACPSessionId;
 }
 
