@@ -109,7 +109,7 @@ export function parseKiroModelsOutput(output: string): {
 } {
   // `kiro-cli chat --list-models --format json` emits a single JSON object:
   //   { "models": [{ "model_id", "model_name", "description",
-  //                  "context_window_tokens", ... }], "default_model": "auto" }
+  //                  "context_window_tokens", "rate_multiplier", "rate_unit" }], "default_model": "auto" }
   // Map the snake_case CLI keys onto the fields normalizeKiroDiscoveredModel reads.
   let payload: unknown;
   try {
@@ -138,6 +138,8 @@ export function parseKiroModelsOutput(output: string): {
       contextWindow: entry.context_window_tokens,
       description: typeof entry.description === 'string' ? entry.description : undefined,
       displayName: typeof entry.model_name === 'string' ? entry.model_name : rawId,
+      rateMultiplier: entry.rate_multiplier,
+      rateUnit: entry.rate_unit,
       rawId,
     }];
   });
