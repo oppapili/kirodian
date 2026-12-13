@@ -62,11 +62,12 @@ import {
 } from '../normalization/kiroToolNormalization';
 import { resolveKiroACPArgs } from '../runtime/KiroACPLaunchArgs';
 import { waitForKiroCancelDelivery } from '../runtime/KiroCancelDelivery';
+import { assertKiroSessionOpenable,resolveKiroLaunchEngine } from '../runtime/KiroEngine';
 import type { KiroModelCatalogCoordinator } from '../runtime/KiroModelCatalogCoordinator';
 import { buildKiroRuntimeEnv, computeKiroRuntimeInputHash } from '../runtime/KiroRuntimeEnvironment';
 import { KiroSessionNotificationMirrorDeduplicator } from '../runtime/KiroSessionNotificationMirrorDeduplicator';
 import { parseKiroAvailableCommandsUpdate, parseKiroContextUsage } from '../runtime/KiroSessionNotifications';
-import { parseKiroProviderState } from '../types';
+import { type KiroEngine, parseKiroProviderState } from '../types';
 import { ensureKiroSupervisedApproval, resolveKiroPermission } from './KiroApproval';
 import type {
   KiroExecutionNativeConnection,
@@ -175,6 +176,7 @@ interface ActiveExecution {
 }
 
 interface KiroNativeOwner {
+  readonly engine: KiroEngine;
   readonly generation: number;
   initialized: boolean;
   loadedSessionConfigurationKey: string | null;
@@ -523,6 +525,7 @@ RewindableExecutionSession {
       version: this.host.clientVersion ?? '0.0.0',
     });
     const owner: KiroNativeOwner = {
+      engine: resolveKiroLaunchEngine(args),
       generation,
       initialized: false,
       loadedSessionConfigurationKey: null,
@@ -674,6 +677,11 @@ RewindableExecutionSession {
     sessionConfigurationKey: string | null,
   ): Promise<string> {
     const owner = this.getNativeOwner(native);
+    assertKiroSessionOpenable(
+      parseKiroProviderState(this.providerState).engine,
+      owner.engine,
+      targetSessionId,
+    );
     const response = await native.loadSession({
       _meta: this.buildSessionMeta(request),
       cwd: this.config.workingDirectory,
@@ -1111,12 +1119,13 @@ RewindableExecutionSession {
         environment: buildKiroRuntimeEnv(this.host.environmentText, ''),
       },
     );
-    if (sessionDirectory) {
-      this.providerState = {
-        ...this.providerState,
-        sessionDirectory,
-      };
-    }
+    // The engine that opened the session decides which engines can open it later.
+    const engine = this.nativeOwner?.engine;
+    this.providerState = {
+      ...this.providerState,
+      ...(engine ? { engine } : {}),
+      ...(sessionDirectory ? { sessionDirectory } : {}),
+    };
   }
 
   private setNativeConversationContextEstablished(established: boolean): void {

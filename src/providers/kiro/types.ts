@@ -1,6 +1,10 @@
 import * as path from 'path';
 
+/** The kiro-cli ACP engine that created a session. A missing value means V2. */
+export type KiroEngine = 'v2' | 'v3';
+
 export interface KiroProviderState {
+  engine?: KiroEngine;
   forkSource?: KiroForkSource;
   forkSourceSessionDirectory?: string;
   nativeConversationContextEstablished?: boolean;
@@ -18,6 +22,7 @@ export function parseKiroProviderState(value: unknown): KiroProviderState {
   }
 
   const record = value as Record<string, unknown>;
+  const engine = record.engine === 'v2' || record.engine === 'v3' ? record.engine : undefined;
   const forkSource = parseForkSource(record.forkSource);
   const forkSourceSessionDirectory = parseAbsolutePath(record.forkSourceSessionDirectory);
   const nativeConversationContextEstablished = typeof record.nativeConversationContextEstablished
@@ -26,6 +31,7 @@ export function parseKiroProviderState(value: unknown): KiroProviderState {
     : undefined;
   const sessionDirectory = parseAbsolutePath(record.sessionDirectory);
   return {
+    ...(engine ? { engine } : {}),
     ...(forkSource ? { forkSource } : {}),
     ...(forkSourceSessionDirectory ? { forkSourceSessionDirectory } : {}),
     ...(nativeConversationContextEstablished !== undefined

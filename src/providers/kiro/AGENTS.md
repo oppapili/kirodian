@@ -62,6 +62,13 @@ transport in `src/providers/acp/` and keeps Kiro-specific policy here.
   and environment changes. Recycle the process and `session/load` the same
   native session; never silently fall back to `session/new` when a saved id
   exists.
+- `providerState.engine` records the engine that created a session (`v2` or
+  `v3`; missing means `v2`). `loadProviderSession` refuses a `v3` session when
+  the launch is `v2` (V2 cannot open V3 sessions) instead of falling back to
+  `session/new`. A `v3` session is never read from files: its conversation comes
+  from the `_meta.kiro.replay: true` frames of `session/load`
+  (`KiroReplayCollector`, registered before the request is sent). The replay
+  loader is not wired yet; it needs the V3 launch (#118).
 - Native history lives under `~/.kiro/sessions/`. Resolve the v2 layout
   (`cli/<sessionId>.jsonl`, cwd recorded in the sibling `<sessionId>.json`)
   first, then fall back to the v1 directory layout. Read-only.
