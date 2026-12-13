@@ -1,5 +1,6 @@
 import { parseCLIVersion } from '@/core/providers/cli/CLIInstallationProbe';
 
+import type { KiroEngine } from '../types';
 import {
   type KiroCatalogCommandRunner,
   SpawnKiroCatalogCommandRunner,
@@ -16,24 +17,42 @@ export interface KiroACPLaunchContext {
   readonly env: NodeJS.ProcessEnv;
 }
 
-/**
- * Builds `kiro-cli acp` arguments that pin the V2 engine (the one Kirodian is written against)
- * whenever the CLI accepts `--agent-engine`. Without the pin, a user-level `acp.agentEngine=v3`
- * silently moves Kirodian to V3. An unknown version is treated as new enough: a missing or
- * unparsable `--version` is far more likely on a current CLI than on one older than 2.36.
- */
-export function buildKiroACPArgs(versionOutput: string | null): string[] {
-  const version = parseCLIVersion(versionOutput);
-  if (version && !isAtLeast(version, AGENT_ENGINE_FLAG_MIN_VERSION)) return ['acp'];
-  return ['acp', '--agent-engine', 'v2'];
+export interface KiroACPLaunch {
+  readonly args: string[];
+  /** False when `engine` was requested but the CLI predates `--agent-engine`, so it cannot be honored. */
+  readonly engineFlagSupported: boolean;
 }
 
-/** Reads `kiro-cli --version` and builds the `acp` arguments for it. */
-export async function resolveKiroACPArgs(
+/**
+ * Builds `kiro-cli acp` arguments that select `engine` whenever the CLI accepts
+ * `--agent-engine`. Always passing the flag keeps a user-level `acp.agentEngine` in the kiro-cli
+ * settings from overriding Kirodian's own setting. V3 rejects `--agent`, `--model`, `--effort`
+ * and the trust flags, so none is ever added. An unknown version is treated as new enough: a
+ * missing or unparsable `--version` is far more likely on a current CLI than on one older than 2.36.
+ */
+export function buildKiroACPArgs(versionOutput: string | null, engine: KiroEngine): string[] {
+  return supportsAgentEngineFlag(versionOutput) ? ['acp', '--agent-engine', engine] : ['acp'];
+}
+
+/** Reads `kiro-cli --version` and builds the `acp` launch for `engine`. */
+export async function resolveKiroACPLaunch(
   context: KiroACPLaunchContext,
+  engine: KiroEngine,
   signal?: AbortSignal,
   runner: KiroCatalogCommandRunner = new SpawnKiroCatalogCommandRunner(),
-): Promise<string[]> {
+): Promise<KiroACPLaunch> {
+  const versionOutput = await readVersionOutput(context, signal, runner);
+  return {
+    args: buildKiroACPArgs(versionOutput, engine),
+    engineFlagSupported: supportsAgentEngineFlag(versionOutput),
+  };
+}
+
+async function readVersionOutput(
+  context: KiroACPLaunchContext,
+  signal: AbortSignal | undefined,
+  runner: KiroCatalogCommandRunner,
+): Promise<string | null> {
   try {
     const result = await runner.run({
       args: ['--version'],
@@ -43,10 +62,15 @@ export async function resolveKiroACPArgs(
       signal,
       timeoutMs: VERSION_COMMAND_TIMEOUT_MS,
     });
-    return buildKiroACPArgs(result.exitCode === 0 && !result.termination ? result.stdout : null);
+    return result.exitCode === 0 && !result.termination ? result.stdout : null;
   } catch {
-    return buildKiroACPArgs(null);
+    return null;
   }
+}
+
+function supportsAgentEngineFlag(versionOutput: string | null): boolean {
+  const version = parseCLIVersion(versionOutput);
+  return !version || isAtLeast(version, AGENT_ENGINE_FLAG_MIN_VERSION);
 }
 
 function isAtLeast(version: string, minimum: readonly [number, number, number]): boolean {

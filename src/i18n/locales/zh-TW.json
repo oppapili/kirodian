@@ -724,6 +724,14 @@
     "kiro": {
       "cliName": "Kiro CLI",
       "autonomousModeWarning": "可能在不請求核准的情況下執行工具。",
+      "acpEngine": {
+        "name": "ACP 引擎",
+        "desc": "Kirodian 啟動的 kiro-cli 引擎。V3 為實驗性：以 V3 建立的對話無法用 V2 開啟，部分功能尚未支援（見 README）。Safe 模式遵循你的 Kiro 權限設定。",
+        "v2": "V2（預設）",
+        "v3": "V3（實驗性）",
+        "mismatch": "Kirodian 選擇了 {selected} 引擎，但 kiro-cli 啟動的是 {actual} 引擎。請檢查 ACP 引擎設定。V3 需要 kiro-cli 2.36 或更新版本。",
+        "olderCli": "ACP 引擎設為 V3，但此 kiro-cli 低於 2.36，無法選擇引擎。請更新 kiro-cli，或將設定改回 V2。"
+      },
       "environment": {
         "name": "Kiro 環境變數",
         "desc": "僅傳遞給 Kiro 的環境變數。自訂模型的密鑰保留在此提供者範圍內，並在原生設定中透過 env_key 引用。"

@@ -724,6 +724,14 @@
     "kiro": {
       "cliName": "Kiro CLI",
       "autonomousModeWarning": "Puede ejecutar herramientas sin pedir aprobación.",
+      "acpEngine": {
+        "name": "Motor ACP",
+        "desc": "El motor de kiro-cli que Kirodian inicia. V3 es experimental: las conversaciones creadas con V3 no se pueden abrir con V2 y algunas funciones aún no son compatibles (consulta el README). El modo Safe sigue tus ajustes de permisos de Kiro.",
+        "v2": "V2 (predeterminado)",
+        "v3": "V3 (experimental)",
+        "mismatch": "Kirodian seleccionó el motor {selected}, pero kiro-cli inició el motor {actual}. Revisa el ajuste del motor ACP. V3 requiere kiro-cli 2.36 o posterior.",
+        "olderCli": "El motor ACP está en V3, pero este kiro-cli es anterior a 2.36 y no puede seleccionarlo. Actualiza kiro-cli o vuelve a V2."
+      },
       "environment": {
         "name": "Variables de entorno de Kiro",
         "desc": "Variables de entorno que se pasan solo a Kiro. Los secretos de los modelos personalizados permanecen en el ámbito de este proveedor y se referencian desde la configuración nativa mediante env_key."

@@ -3,12 +3,13 @@ import { ProviderTransitionFence } from '@/core/providers/metadata/ProviderTrans
 import type { ProviderRuntimeHost } from '@/core/providers/ProviderRuntimeHost';
 import type { SlashCommand } from '@/core/types';
 
+import { decodeKiroConfig } from '../config';
 import type {
   KiroExecutionNativeConnection,
   KiroExecutionNativeFactory,
 } from '../execution/KiroExecutionBackend';
 import { KiroExecutionNativeConnectionImpl } from '../execution/KiroExecutionNativeConnection';
-import { resolveKiroACPArgs } from '../runtime/KiroACPLaunchArgs';
+import { resolveKiroACPLaunch } from '../runtime/KiroACPLaunchArgs';
 import { buildKiroRuntimeEnv } from '../runtime/KiroRuntimeEnvironment';
 
 const DEFAULT_NATIVE_FACTORY: KiroExecutionNativeFactory = {
@@ -53,7 +54,11 @@ export class KiroCommandMetadataProbe {
         ownedSignal.throwIfAborted();
         const cwd = this.host.workingDirectory ?? process.cwd();
         const env = buildKiroRuntimeEnv(this.host.environmentText, command);
-        const args = await resolveKiroACPArgs({ command, cwd, env }, ownedSignal);
+        const { args } = await resolveKiroACPLaunch(
+          { command, cwd, env },
+          decodeKiroConfig(this.host.config, this.host.selection).acpEngine,
+          ownedSignal,
+        );
         ownedSignal.throwIfAborted();
         return {
           cwd,
@@ -68,7 +73,7 @@ export class KiroCommandMetadataProbe {
           }),
         };
       },
-      initialize: resource => resource.native.initialize(),
+      initialize: async (resource) => { await resource.native.initialize(); },
       query: (resource, ownedSignal) => resource.native.listCommands(
         resource.cwd,
         ownedSignal,

@@ -62,9 +62,13 @@ import {
   normalizeKiroToolUseResult,
   resolveKiroRawToolName,
 } from '../normalization/kiroToolNormalization';
-import { resolveKiroACPArgs } from '../runtime/KiroACPLaunchArgs';
+import { resolveKiroACPLaunch } from '../runtime/KiroACPLaunchArgs';
 import { waitForKiroCancelDelivery } from '../runtime/KiroCancelDelivery';
-import { assertKiroSessionOpenable,resolveKiroLaunchEngine } from '../runtime/KiroEngine';
+import {
+  assertKiroSessionOpenable,
+  resolveKiroInitializedEngine,
+  resolveKiroLaunchEngine,
+} from '../runtime/KiroEngine';
 import type { KiroModelCatalogCoordinator } from '../runtime/KiroModelCatalogCoordinator';
 import { buildKiroRuntimeEnv, computeKiroRuntimeInputHash } from '../runtime/KiroRuntimeEnvironment';
 import { KiroSessionNotificationMirrorDeduplicator } from '../runtime/KiroSessionNotificationMirrorDeduplicator';
@@ -184,7 +188,8 @@ interface ActiveExecution {
 }
 
 interface KiroNativeOwner {
-  readonly engine: KiroEngine;
+  /** The engine that answered `initialize`; set once startup completes. */
+  engine: KiroEngine;
   readonly generation: number;
   initialized: boolean;
   loadedSessionConfigurationKey: string | null;
@@ -510,9 +515,21 @@ RewindableExecutionSession {
     if (previousOwner) await this.shutdownNativeOwner(previousOwner);
     const command = await this.host.resolveCliPath() ?? 'kiro-cli';
     const env = buildKiroRuntimeEnv(this.host.environmentText, command);
-    const args = await resolveKiroACPArgs({ command, cwd: this.config.workingDirectory, env });
+    const selectedEngine = decodeKiroConfig(this.host.config, this.host.selection).acpEngine;
+    const { args, engineFlagSupported } = await resolveKiroACPLaunch(
+      { command, cwd: this.config.workingDirectory, env },
+      selectedEngine,
+    );
     if (quarantineGeneration !== this.quarantineGeneration || this.disposed) {
       throw new Error('Kiro native startup was cancelled.');
+    }
+    if (selectedEngine === 'v3' && !engineFlagSupported) {
+      this.active?.run.emit({
+        level: 'warning',
+        message: t('settings.kiro.acpEngine.olderCli'),
+        scope: this.nextScope(this.active),
+        type: 'notice',
+      });
     }
     const generation = ++this.nativeGeneration;
     const native = this.options.nativeFactory.create({
@@ -576,7 +593,8 @@ RewindableExecutionSession {
           // Catalog synchronization is best-effort and cannot disrupt the session.
         });
       }) ?? (() => {});
-      await native.initialize();
+      const initializeResponse = await native.initialize();
+      owner.engine = resolveKiroInitializedEngine(selectedEngine, initializeResponse ?? undefined);
       if (
         quarantineGeneration !== this.quarantineGeneration
         || this.disposed
@@ -746,6 +764,8 @@ RewindableExecutionSession {
   private buildSessionConfigurationKey(request: ProviderExecutionRequest): string {
     const meta = this.buildSessionMeta(request);
     return JSON.stringify({
+      // A changed engine setting restarts the native process on the next turn.
+      engine: decodeKiroConfig(this.host.config, this.host.selection).acpEngine,
       systemPromptOverride: meta.systemPromptOverride ?? null,
       yoloMode: meta.yoloMode === true,
     });

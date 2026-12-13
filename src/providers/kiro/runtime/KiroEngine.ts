@@ -1,3 +1,5 @@
+import { t } from '../../../i18n/i18n';
+import type { ACPInitializeResponse } from '../../acp';
 import type { KiroEngine } from '../types';
 
 /**
@@ -25,4 +27,25 @@ export function assertKiroSessionOpenable(
       `Kiro session ${sessionId} was created by the V3 engine and cannot be opened by the V2 engine this client launches.`,
     );
   }
+}
+
+/**
+ * Reads the engine that answered `initialize`: only V3 advertises `agentCapabilities._meta.kiro`
+ * (`protocolVersion` and `agentInfo.version` do not tell the engines apart). Throws when it is
+ * not the engine the launch selected, so a user-level kiro-cli setting or an old CLI cannot
+ * silently run the wrong engine. A connection that returns no response is trusted.
+ */
+export function resolveKiroInitializedEngine(
+  selected: KiroEngine,
+  response: ACPInitializeResponse | undefined,
+): KiroEngine {
+  if (!response) return selected;
+  const actual: KiroEngine = response.agentCapabilities?._meta?.kiro ? 'v3' : 'v2';
+  if (actual !== selected) {
+    throw new Error(t('settings.kiro.acpEngine.mismatch', {
+      actual: actual.toUpperCase(),
+      selected: selected.toUpperCase(),
+    }));
+  }
+  return actual;
 }
