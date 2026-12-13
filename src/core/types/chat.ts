@@ -349,4 +349,14 @@ export interface UsageInfo {
   contextWindow: number;
   contextTokens: number;
   percentage: number;
+  /** Provider-reported consumption of the latest turn (e.g. `credit`). Absent when not reported. */
+  cost?: UsageCost;
+  /** Running sum of `cost` over the session; set by the chat state, not by providers. */
+  totalCost?: UsageCost;
+}
+
+/** A consumption amount with its unit, as reported by the provider. */
+export interface UsageCost {
+  amount: number;
+  currency: string;
 }

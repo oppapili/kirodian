@@ -28,6 +28,12 @@ describe('buildACPUsageInfo', () => {
     });
   });
 
+  it('passes the reported cost through to the usage info', () => {
+    const usage = buildACPUsageInfo({ contextWindow: { size: 100, used: 10, cost: { amount: 0.5, currency: 'credit' } } });
+
+    expect(usage?.cost).toEqual({ amount: 0.5, currency: 'credit' });
+  });
+
   it('returns null when no ACP usage data exists', () => {
     expect(buildACPUsageInfo({})).toBeNull();
   });

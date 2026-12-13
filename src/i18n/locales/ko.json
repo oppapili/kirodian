@@ -14,6 +14,10 @@
     "none": "없음"
   },
   "chat": {
+    "credit": {
+      "tooltip": "크레딧: 이번 턴 {turn} {unit} / 이 세션 {total} {unit}",
+      "unit": "크레딧"
+    },
     "errorDetails": {
       "summary": "오류 세부 정보"
     },

@@ -1,10 +1,16 @@
+// @test-ci {"inputs":["tests/fixtures/providers/kiro/acp/credit-*.jsonl"]}
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+
 import {
   KIRO_COMMANDS_AVAILABLE_NOTIFICATION_METHODS,
   KIRO_SKILL_PROMPT_SERVER_NAME,
   kiroMetadataToContextUsageNotification,
+  kiroMetadataToTurnCompletionNotification,
   parseKiroAvailableCommandsNotification,
   parseKiroAvailableCommandsUpdate,
   parseKiroContextUsage,
+  parseKiroTurnCost,
 } from '@/providers/kiro/runtime/KiroSessionNotifications';
 
 describe('parseKiroAvailableCommandsNotification', () => {
@@ -165,5 +171,52 @@ describe('parseKiroAvailableCommandsUpdate', () => {
 
   it('should return null when the payload is not an array', () => {
     expect(parseKiroAvailableCommandsUpdate(undefined)).toBeNull();
+  });
+});
+
+function readFrames<P>(name: string): Array<{ method: string; params: P }> {
+  const file = path.join(process.cwd(), 'tests/fixtures/providers/kiro/acp', name);
+  return readFileSync(file, 'utf8').trim().split('\n').map(line => JSON.parse(line));
+}
+
+// Frames cut from kiro-cli 3.10.2 (`--agent-engine v2` / `v3`), two short turns each.
+describe('Kiro per-turn credit usage', () => {
+  const v2Frames = readFrames<unknown>('credit-v2.jsonl');
+  const v3Frames = readFrames<{ update: { _meta: { kiro: Record<string, unknown> } } }>('credit-v3.jsonl');
+
+  it('should read the credits of a V3 turn_completion frame', () => {
+    expect(parseKiroTurnCost(v3Frames[0].params.update)?.cost).toEqual({ amount: 0.05227422736318408, currency: 'credit' });
+  });
+
+  it('should ignore the cumulative V3 session_usage frame', () => {
+    expect(parseKiroTurnCost(v3Frames[1].params.update)).toBeNull();
+  });
+
+  it('should ignore replayed V3 turn_completion frames', () => {
+    const update = { sessionUpdate: 'session_info_update', _meta: { kiro: { ...v3Frames[0].params.update._meta.kiro, replay: true } } };
+
+    expect(parseKiroTurnCost(update)).toBeNull();
+  });
+
+  it('should read the metering of a V2 metadata frame through the same parser', () => {
+    const notification = kiroMetadataToTurnCompletionNotification(v2Frames[0].params);
+
+    expect(parseKiroTurnCost(notification?.update)?.cost).toEqual({ amount: 0.12610639983416252, currency: 'credit' });
+  });
+
+  it('should sum several credit entries and skip other units', () => {
+    const params = { sessionId: 's1', meteringUsage: [{ value: 0.5, unit: 'credit' }, { value: 0.25, unit: 'credit' }, { value: 9, unit: 'token' }] };
+
+    expect(parseKiroTurnCost(kiroMetadataToTurnCompletionNotification(params)?.update)?.cost?.amount).toBe(0.75);
+  });
+
+  it('should ignore a V2 metadata frame without metering', () => {
+    expect(kiroMetadataToTurnCompletionNotification({ sessionId: 's1', contextUsagePercentage: 4 })).toBeNull();
+  });
+
+  it('should ignore a zero-credit turn', () => {
+    const params = { sessionId: 's1', meteringUsage: [{ value: 0, unit: 'credit' }] };
+
+    expect(kiroMetadataToTurnCompletionNotification(params)).toBeNull();
   });
 });

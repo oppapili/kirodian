@@ -56,6 +56,14 @@ Choose which Kiro agent handles the chat, right from the chat toolbar.
 - **Side chat:** the selector applies to the main chat only. Changing it while a side chat is selected shows a notice and changes nothing.
 - **Zen Mode:** not supported. In the [compact composer](assets/zen-mode-collapsed.png) only the model controls are shown, so the Agent chip is hidden. Expand the chat to change the agent.
 
+### Credit usage
+
+See how many Kiro credits the chat has used, right in the chat toolbar.
+
+- **How to read it:** the chip next to the context gauge shows the credits used in this chat so far (for example `0.35 credits`). Hover it for the last turn's credits and the total.
+- **When it shows:** after a turn that Kiro CLI reports credits for (V2 `meteringUsage`, V3 `turn_completion`). Nothing is shown before that. The total is saved with the chat.
+- **Zen Mode:** hidden, like the other toolbar chips.
+
 ## Requirements
 
 - [Kiro CLI](https://kiro.dev/) v2.6.0+, installed and authenticated

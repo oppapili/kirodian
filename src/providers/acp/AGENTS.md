@@ -18,6 +18,7 @@ guide (`../kiro/AGENTS.md`) states how it uses this layer.
   through the delegates and adapter interfaces this layer exposes
   (`ACPClientConnectionDelegate`, `ACPToolStreamPresentationAdapter`,
   `resolveToolScope`, `mapUsage`, `presentPermission`, `methodOverrides`).
+- `buildACPUsageInfo` passes a standard `usage_update.cost` through to `UsageInfo.cost` unchanged; it never converts units or sums turns (the chat state accumulates).
 - Do not add a generic ACP runtime superclass providers must extend. Share
   primitives; keep provider policy and lifecycle explicit in each provider.
 - Depend only on `../../core/*` contracts. Never import a concrete provider.

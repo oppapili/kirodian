@@ -1,6 +1,6 @@
 import { toProviderRuntimeModelId } from '@/core/providers/modelSelection';
 import type { ProviderId } from '@/core/providers/types';
-import type { UsageInfo } from '@/core/types';
+import type { UsageCost, UsageInfo } from '@/core/types';
 
 export interface ContextUsageDisplayContext {
   providerId: ProviderId | null;
@@ -84,6 +84,30 @@ export function projectContextUsageDisplay(
  * previous report until a complete report arrives, so counts and windows agree.
  */
 export function mergeReportedUsage(previous: UsageInfo | null, next: UsageInfo): UsageInfo {
+  // A cost-only report (no context data) must not reset the context meter.
+  const merged = next.cost && previous && isContextEmpty(next)
+    ? previous
+    : mergeContext(previous, next);
+  const cost = next.cost ?? previous?.cost;
+  const totalCost = accumulateCost(previous, next);
+  if (!cost) return merged;
+  return { ...merged, cost, totalCost };
+}
+
+function isContextEmpty(usage: UsageInfo): boolean {
+  return usage.contextTokens <= 0 && usage.percentage <= 0 && !isValidContextWindow(usage.contextWindow);
+}
+
+/** Adds the turn's cost to the running total; a currency change restarts it from the latest turn. */
+function accumulateCost(previous: UsageInfo | null, next: UsageInfo): UsageCost | undefined {
+  if (!next.cost) return previous?.totalCost;
+  const total = previous?.totalCost;
+  return total && total.currency === next.cost.currency
+    ? { amount: total.amount + next.cost.amount, currency: total.currency }
+    : next.cost;
+}
+
+function mergeContext(previous: UsageInfo | null, next: UsageInfo): UsageInfo {
   if (isValidContextWindow(next.contextWindow)) return next;
 
   if (previous && previous.model !== next.model && isValidContextWindow(previous.contextWindow)) {

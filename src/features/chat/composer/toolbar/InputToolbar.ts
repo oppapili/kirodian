@@ -1,4 +1,5 @@
 import { ContextUsageMeter } from '@/features/chat/composer/toolbar/ContextUsageMeter';
+import { CreditUsageIndicator } from '@/features/chat/composer/toolbar/CreditUsageIndicator';
 import { ModeSelector } from '@/features/chat/composer/toolbar/ModeSelector';
 import { PermissionToggle } from '@/features/chat/composer/toolbar/PermissionToggle';
 import { ServiceTierToggle } from '@/features/chat/composer/toolbar/ServiceTierToggle';
@@ -15,6 +16,7 @@ export function createInputToolbar(
   modeSelector: ModeSelector;
   effortSelector: EffortSelector;
   contextUsageMeter: ContextUsageMeter;
+  creditUsageIndicator: CreditUsageIndicator;
   menus: ToolbarMenus;
   permissionToggle: PermissionToggle;
   serviceTierToggle: ServiceTierToggle;
@@ -23,6 +25,7 @@ export function createInputToolbar(
   const modelSelector = new ModelSelector(parentEl, callbacks, menuGroup);
   // The read-only context gauge sits right after the model picker.
   const contextUsageMeter = new ContextUsageMeter(parentEl);
+  const creditUsageIndicator = new CreditUsageIndicator(parentEl);
   const effortSelector = new EffortSelector(modelSelector, callbacks);
   const serviceTierToggle = new ServiceTierToggle(modelSelector, callbacks);
   const modeSelector = new ModeSelector(parentEl, callbacks, menuGroup);
@@ -35,6 +38,7 @@ export function createInputToolbar(
     effortSelector,
     serviceTierToggle,
     contextUsageMeter,
+    creditUsageIndicator,
     menus: menuGroup,
     permissionToggle,
   };

@@ -25,6 +25,7 @@ export function buildACPUsageInfo(params: BuildACPUsageInfoParams): UsageInfo | 
     cacheCreationInputTokens: promptUsage?.cachedWriteTokens ?? 0,
     cacheReadInputTokens: promptUsage?.cachedReadTokens ?? 0,
     contextTokens,
+    ...(contextWindow?.cost ? { cost: contextWindow.cost } : {}),
     contextWindow: contextWindowSize,
     inputTokens: promptUsage?.inputTokens ?? 0,
     model: params.model,

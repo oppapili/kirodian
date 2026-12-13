@@ -10,6 +10,13 @@
   cursor: default;
 }
 
+.claudian-credit-usage {
+  font-size: 11px;
+  color: var(--text-muted);
+  cursor: default;
+  white-space: nowrap;
+}
+
 .claudian-context-meter-gauge {
   display: flex;
   align-items: center;

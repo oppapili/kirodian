@@ -303,8 +303,9 @@ export class StreamController {
         break;
 
       case 'usage':
-        // Skip usage updates when subagents ran (SDK reports cumulative usage including subagents)
-        if (this.deps.subagentManager.subagentsSpawnedThisStream > 0) {
+        // Skip usage updates when subagents ran (SDK reports cumulative usage including subagents).
+        // A cost report is per turn and already includes them, so it still counts.
+        if (this.deps.subagentManager.subagentsSpawnedThisStream > 0 && !chunk.usage.cost) {
           break;
         }
         state.reportUsage(chunk.usage);
