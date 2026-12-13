@@ -48,6 +48,8 @@ Features added by Kirodian on top of Claudian. Add new ones here as they land.
 
 Choose which Kiro agent handles the chat, right from the chat toolbar.
 
+![Agent selector](assets/agent-selector.png)
+
 - **How to use:** open the **Agent** chip in the chat input toolbar and pick an agent from the menu. The menu lists the agents that `kiro-cli agent list` reports (built-in, global, and workspace agents) with their descriptions. The chip is hidden when only one agent is available.
 - **When it applies:** the selected agent is sent to Kiro CLI with your next message.
 - **Model lock:** if the selected custom agent pins a `"model"` in its definition, the model selector is locked to that model and shows the reason.
