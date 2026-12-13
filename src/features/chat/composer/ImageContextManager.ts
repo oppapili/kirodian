@@ -4,6 +4,7 @@ import * as path from 'path';
 import { normalizeImageMediaType } from '@/core/execution/imageAttachment';
 import type { ImageAttachment, ImageMediaType } from '@/core/types';
 import { ComposerContextTray } from '@/features/chat/composer/ComposerContextTray';
+import { getDroppedFilePath } from '@/features/chat/composer/droppedFileMentions';
 import { t } from '@/i18n/i18n';
 import type { ComposerInputElement } from '@/shared/composer-dropdown/types';
 import { ImagePreviewModal } from '@/shared/modals/ImagePreviewModal';
@@ -19,6 +20,8 @@ const IMAGE_EXTENSIONS: Record<string, ImageMediaType> = {
 };
 
 export interface ImageContextCallbacks {
+  /** Receives absolute paths of dropped files that are neither images nor Markdown. */
+  onFilesDropped?: (filePaths: string[]) => void;
   onUserImagesChanged?: () => void;
 }
 
@@ -205,6 +208,15 @@ export class ImageContextManager {
       new Notice(t('chat.images.unsupportedProvider'));
       return;
     }
+
+    const filePaths: string[] = [];
+    for (const file of Array.from(files)) {
+      const filePath = getDroppedFilePath(file);
+      if (filePath && !this.isImageFile(file) && path.extname(file.name).toLowerCase() !== '.md') {
+        filePaths.push(filePath);
+      }
+    }
+    if (filePaths.length > 0) this.callbacks.onFilesDropped?.(filePaths);
 
     const generation = this.attachmentGeneration;
     for (let i = 0; i < files.length; i++) {

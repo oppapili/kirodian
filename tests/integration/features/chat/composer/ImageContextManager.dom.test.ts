@@ -308,3 +308,32 @@ it.each([[500, '500 B'], [2048, '2.0 KB'], [5 * 1024 * 1024, '5.0 MB'], [1536, '
     expect(within(host).getByRole('button', { name: `Remove Image attachment: photo.png · ${expectedSize}` })).toBeDefined();
   },
 );
+
+describe('dropped non-image files', () => {
+  function pathFile(name: string, filePath: string, type = '') {
+    return Object.assign(new File(['x'], name, { type }), { path: filePath });
+  }
+
+  function dropFiles(files: File[]) {
+    const event = createEvent.drop(wrapper, { dataTransfer: { files } });
+    fireEvent(wrapper, event);
+    return event;
+  }
+
+  it('should report the paths of all dropped files in order without sending anything', () => {
+    const onFilesDropped = vi.fn();
+    manager.destroy();
+    manager = new ImageContextManager(new App().keymap, host, input, { onFilesDropped });
+    const event = dropFiles([pathFile('a b.pdf', '/data/a b.pdf'), pathFile('日本語.txt', '/data/日本語.txt')]);
+    expect(onFilesDropped).toHaveBeenCalledWith(['/data/a b.pdf', '/data/日本語.txt']);
+    expect(event.defaultPrevented).toBe(true);
+  });
+
+  it('should leave Markdown and image files out of the reported paths', () => {
+    const onFilesDropped = vi.fn();
+    manager.destroy();
+    manager = new ImageContextManager(new App().keymap, host, input, { onFilesDropped });
+    dropFiles([pathFile('note.MD', '/data/note.MD'), imageFile('p.png') as unknown as File]);
+    expect(onFilesDropped).not.toHaveBeenCalled();
+  });
+});
