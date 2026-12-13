@@ -732,6 +732,22 @@
         "mismatch": "Kirodian は {selected} エンジンを選びましたが、kiro-cli は {actual} エンジンで起動しました。ACP エンジンの設定を確認してください。V3 には kiro-cli 2.36 以降が必要です。",
         "olderCli": "ACP エンジンは V3 ですが、この kiro-cli は 2.36 より古く、エンジンを選べません。kiro-cli を更新するか、設定を V2 に戻してください。"
       },
+      "loadedContext": {
+        "title": "読み込み済みコンテキスト",
+        "desc": "直近の Kiro V3 チャットセッションが読み込んだ MCP サーバー、steering、スキルです。セッション開始後に表示されます。V2 では報告されません。",
+        "empty": "まだセッションから報告がありません。V3 エンジンでチャットを始めるとここに表示されます。",
+        "mcp": "MCP サーバー",
+        "steering": "steering",
+        "skills": "スキル",
+        "none": "なし",
+        "toolCount": "ツール {count} 件",
+        "status": {
+          "connecting": "接続中",
+          "connected": "接続済み",
+          "failed": "失敗"
+        },
+        "mcpFailedNotice": "MCP サーバーの接続に失敗しました: {servers}"
+      },
       "environment": {
         "name": "Kiro の環境変数",
         "desc": "Kiro にのみ渡される環境変数です。カスタムモデルのシークレットはこのプロバイダーのスコープ内に保持され、ネイティブ設定から env_key で参照されます。"

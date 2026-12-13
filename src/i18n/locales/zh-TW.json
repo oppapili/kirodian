@@ -732,6 +732,22 @@
         "mismatch": "Kirodian 選擇了 {selected} 引擎，但 kiro-cli 啟動的是 {actual} 引擎。請檢查 ACP 引擎設定。V3 需要 kiro-cli 2.36 或更新版本。",
         "olderCli": "ACP 引擎設為 V3，但此 kiro-cli 低於 2.36，無法選擇引擎。請更新 kiro-cli，或將設定改回 V2。"
       },
+      "loadedContext": {
+        "title": "已載入的內容",
+        "desc": "最近一次 Kiro V3 聊天工作階段載入的 MCP 伺服器、steering 文件與技能。工作階段開始後顯示；V2 不會回報這些資訊。",
+        "empty": "尚無工作階段回報。使用 V3 引擎開始聊天後會顯示在這裡。",
+        "mcp": "MCP 伺服器",
+        "steering": "Steering",
+        "skills": "技能",
+        "none": "無",
+        "toolCount": "{count} 個工具",
+        "status": {
+          "connecting": "連線中",
+          "connected": "已連線",
+          "failed": "失敗"
+        },
+        "mcpFailedNotice": "MCP 伺服器連線失敗：{servers}"
+      },
       "environment": {
         "name": "Kiro 環境變數",
         "desc": "僅傳遞給 Kiro 的環境變數。自訂模型的密鑰保留在此提供者範圍內，並在原生設定中透過 env_key 引用。"

@@ -59,6 +59,15 @@ See how many Kiro credits the chat has used, right in the chat toolbar.
 - **When it shows:** after a turn that Kiro CLI reports credits for (V2 `meteringUsage`, V3 `turn_completion`). Nothing is shown before that. The total is saved with the chat.
 - **Zen Mode:** hidden, like the other toolbar chips.
 
+### Loaded context (MCP, steering, skills)
+
+See what the Kiro session loaded, and whether an MCP server failed to start.
+
+- **How to read it:** open **Settings -> Kirodian -> Kiro -> Loaded context**. It lists the MCP servers with their state (connecting, connected, failed) and tool count, the steering documents, and the skills of the latest chat session. A failed server is shown in red with its error text.
+- **Warning in the chat:** when an MCP server fails while a message is being sent, the chat shows a warning notice with the server name.
+- **When it shows:** after a session starts on the **V3** engine. kiro-cli V2 does not report this, so the section stays empty there. Nothing breaks if kiro-cli sends nothing.
+- **What is kept:** names and states only. Tool descriptions and schemas, file paths and request headers are not stored or shown, and error texts are cut to 200 characters with tokens and URL query strings removed.
+
 ### ACP engine (V2 / V3)
 
 Choose which `kiro-cli` engine Kirodian launches: **Settings -> Kirodian -> Kiro -> ACP engine**. The default is **V3**. Choose **V2** to use features V3 does not support yet (see below). Kirodian always passes `--agent-engine` itself, so the `acp.agentEngine` setting of kiro-cli does not decide the engine. If the engine that actually starts differs from your choice (for example kiro-cli older than 2.36), the chat fails with an error that names both engines (not when kiro-cli is not logged in; see below).

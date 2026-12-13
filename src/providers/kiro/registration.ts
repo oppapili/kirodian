@@ -23,6 +23,7 @@ export const kiroProviderRegistration: ProviderModule = {
   createExecutionBackend: (plugin) => {
     const workspace = getKiroWorkspaceServices();
     return new KiroExecutionBackend(plugin.getRuntimeHost('kiro'), {
+      loadedContextStore: workspace.loadedContextStore,
       modelCatalogCoordinator: workspace.modelCatalogCoordinator,
     });
   },

@@ -7,6 +7,15 @@ import {
   ACPSubprocess,
 } from '../../acp';
 import {
+  KIRO_MCP_STATUS_METHOD,
+  KIRO_SKILL_ITEMS_METHOD,
+  KIRO_STEERING_DOCUMENTS_METHOD,
+  type KiroLoadedContextEvent,
+  parseKiroMcpStatus,
+  parseKiroSkillItems,
+  parseKiroSteeringDocuments,
+} from '../runtime/KiroLoadedContext';
+import {
   KIRO_COMMANDS_AVAILABLE_NOTIFICATION_METHODS,
   KIRO_METADATA_NOTIFICATION_METHODS,
   kiroMetadataToContextUsageNotification,
@@ -41,6 +50,7 @@ implements KiroExecutionNativeConnection {
   private commandsAvailableReceived = false;
   private readonly commandsAvailableWaiters = new Set<() => void>();
   private latestCommands: SlashCommand[] = [];
+  private readonly loadedContextListeners = new Set<(event: KiroLoadedContextEvent) => void>();
   private readonly listeners = new Set<Parameters<KiroExecutionNativeConnection['onNotification']>[0]>();
   private readonly process: ACPSubprocess;
   private readonly transport: ACPJSONRPCTransport;
@@ -90,6 +100,22 @@ implements KiroExecutionNativeConnection {
         if (turnCompletion) this.notify(turnCompletion, 'extension');
       }));
     }
+    const loadedContextParsers = [
+      [KIRO_MCP_STATUS_METHOD, parseKiroMcpStatus],
+      [KIRO_STEERING_DOCUMENTS_METHOD, parseKiroSteeringDocuments],
+      [KIRO_SKILL_ITEMS_METHOD, parseKiroSkillItems],
+    ] as const;
+    for (const [method, parse] of loadedContextParsers) {
+      this.unsubscribers.push(this.transport.onNotification(method, params => {
+        const event = parse(params);
+        if (event) for (const listener of [...this.loadedContextListeners]) listener(event);
+      }));
+    }
+  }
+
+  onLoadedContext(listener: (event: KiroLoadedContextEvent) => void): () => void {
+    this.loadedContextListeners.add(listener);
+    return () => { this.loadedContextListeners.delete(listener); };
   }
 
   cancel(sessionId: string): void {

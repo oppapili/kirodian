@@ -320,3 +320,38 @@ describe('KiroExecutionNativeConnection context usage', () => {
     transport.dispose();
   });
 });
+
+describe('KiroExecutionNativeConnection loaded context', () => {
+  it('should report an MCP status snapshot to the loaded-context listener', async () => {
+    const proc = createNativeProcess();
+    const transport = new ACPJSONRPCTransport({ input: proc.stdin, output: proc.stdout });
+    transport.onRequest('initialize', () => ({ protocolVersion: 1 }));
+    transport.start();
+    const connection = new KiroExecutionNativeConnectionImpl({
+      args: ['acp'],
+      command: '/opt/kiro-cli',
+      cwd: '/vault',
+      env: {},
+      requestExtension: async () => null,
+      requestPermission: async () => ({ outcome: { outcome: 'cancelled' } }),
+      version: 'test',
+    });
+    await connection.initialize();
+    const events: unknown[] = [];
+    connection.onLoadedContext(event => events.push(event));
+
+    transport.notify('_kiro/mcp/status', {
+      servers: [{ name: 'demo', status: 'connected', tools: [{ name: 'ping', inputSchema: {} }] }],
+      sessionId: 'session-kiro',
+    });
+    await tick();
+
+    expect(events).toEqual([{
+      kind: 'mcp',
+      servers: [{ errorMessage: undefined, name: 'demo', status: 'connected', toolNames: ['ping'] }],
+      sessionId: 'session-kiro',
+    }]);
+    await connection.shutdown();
+    transport.dispose();
+  });
+});
