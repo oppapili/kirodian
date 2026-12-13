@@ -235,6 +235,16 @@ export interface ACPSetSessionModeRequest {
 
 export type ACPSetSessionModeResponse = Record<string, never>;
 
+export interface ACPSetSessionConfigOptionRequest {
+  configId: ACPSessionConfigId;
+  sessionId: ACPSessionId;
+  value: ACPSessionConfigValueId;
+}
+
+export interface ACPSetSessionConfigOptionResponse {
+  configOptions?: ACPSessionConfigOption[] | null;
+}
+
 export interface ACPSetSessionModelRequest {
   _meta?: ACPMetadata | null;
   modelId: string;
@@ -398,6 +408,7 @@ export interface ACPPermissionOption {
 }
 
 export interface ACPRequestPermissionRequest {
+  _meta?: ACPMetadata | null;
   options: ACPPermissionOption[];
   sessionId: ACPSessionId;
   toolCall: ACPToolCallUpdate;
