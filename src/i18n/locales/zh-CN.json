@@ -716,6 +716,13 @@
     "grok": {
       "environment": {}
     },
+    "kiro": {
+      "cliName": "Kiro CLI",
+      "environment": {
+        "name": "Kiro 环境变量",
+        "desc": "仅传递给 Kiro 的环境变量。自定义模型的密钥保留在此提供商范围内，并在原生配置中通过 env_key 引用。"
+      }
+    },
     "deepseek": {
       "installation": {},
       "codeMode": {},

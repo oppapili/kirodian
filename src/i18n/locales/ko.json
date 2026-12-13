@@ -716,6 +716,13 @@
     "grok": {
       "environment": {}
     },
+    "kiro": {
+      "cliName": "Kiro CLI",
+      "environment": {
+        "name": "Kiro 환경 변수",
+        "desc": "Kiro에만 전달되는 환경 변수입니다. 사용자 지정 모델의 시크릿은 이 공급자 범위에 유지되며 네이티브 설정에서 env_key로 참조됩니다."
+      }
+    },
     "deepseek": {
       "installation": {},
       "codeMode": {},

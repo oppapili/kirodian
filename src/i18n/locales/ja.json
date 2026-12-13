@@ -716,6 +716,13 @@
     "grok": {
       "environment": {}
     },
+    "kiro": {
+      "cliName": "Kiro CLI",
+      "environment": {
+        "name": "Kiro の環境変数",
+        "desc": "Kiro にのみ渡される環境変数です。カスタムモデルのシークレットはこのプロバイダーのスコープ内に保持され、ネイティブ設定から env_key で参照されます。"
+      }
+    },
     "deepseek": {
       "installation": {},
       "codeMode": {},
