@@ -97,30 +97,44 @@ describe('reconcileKiroSessionAgentModes', () => {
 });
 
 describe('Kiro ACP engine setting', () => {
-  it('should default to V2 so existing users keep their behavior', () => {
-    expect(getKiroProviderSettings({}).acpEngine).toBe('v2');
+  it('should default to V3 when nothing is stored', () => {
+    expect(getKiroProviderSettings({}).acpEngine).toBe('v3');
   });
 
-  it('should persist V3 once the user selects it', () => {
-    const settings: Record<string, unknown> = {};
-
-    updateKiroProviderSettings(settings, { acpEngine: 'v3' });
-
-    expect(getKiroProviderSettings(settings).acpEngine).toBe('v3');
-  });
-
-  it('should fall back to V2 for a stored value that is not an engine', () => {
-    const settings: Record<string, unknown> = { providerConfigs: { kiro: { acpEngine: 'v9' } } };
+  it('should keep an explicit V2 instead of rewriting it to the default', () => {
+    const settings: Record<string, unknown> = { providerConfigs: { kiro: { acpEngine: 'v2' } } };
 
     expect(getKiroProviderSettings(settings).acpEngine).toBe('v2');
   });
 
-  it('should keep the engine when other settings are updated', () => {
-    const settings: Record<string, unknown> = {};
-    updateKiroProviderSettings(settings, { acpEngine: 'v3' });
+  it('should keep an explicit V2 when other settings are updated', () => {
+    const settings: Record<string, unknown> = { providerConfigs: { kiro: { acpEngine: 'v2' } } };
 
     updateKiroProviderSettings(settings, { enabled: true });
 
+    expect(getKiroProviderSettings(settings).acpEngine).toBe('v2');
+  });
+
+  it('should persist V2 once the user selects it', () => {
+    const settings: Record<string, unknown> = {};
+
+    updateKiroProviderSettings(settings, { acpEngine: 'v2' });
+
+    expect(getKiroProviderSettings(settings).acpEngine).toBe('v2');
+  });
+
+  it('should fall back to V3 for a stored value that is not an engine', () => {
+    const settings: Record<string, unknown> = { providerConfigs: { kiro: { acpEngine: 'v9' } } };
+
     expect(getKiroProviderSettings(settings).acpEngine).toBe('v3');
+  });
+
+  it('should keep the engine when other settings are updated', () => {
+    const settings: Record<string, unknown> = {};
+    updateKiroProviderSettings(settings, { acpEngine: 'v2' });
+
+    updateKiroProviderSettings(settings, { enabled: true });
+
+    expect(getKiroProviderSettings(settings).acpEngine).toBe('v2');
   });
 });
