@@ -735,9 +735,9 @@
       "autonomousModeWarning": "승인을 요청하지 않고 도구를 실행할 수 있습니다.",
       "acpEngine": {
         "name": "ACP 엔진",
-        "desc": "Kirodian이 실행하는 kiro-cli 엔진입니다. V3는 실험적입니다. V3로 만든 대화는 V2로 열 수 없고, 일부 기능은 아직 지원되지 않습니다(README 참조). Safe 모드는 Kiro 권한 설정을 따릅니다.",
-        "v2": "V2 (기본값)",
-        "v3": "V3 (실험적)",
+        "desc": "Kirodian이 실행하는 kiro-cli 엔진입니다. 기본값은 V3입니다. V3로 만든 대화는 V2로 열 수 없고, V3에서 아직 지원되지 않는 기능이 있습니다(README 참조). 사용자 지정 에이전트, fork, rewind를 쓰려면 V2로 전환하세요. Safe 모드는 Kiro 권한 설정을 따릅니다.",
+        "v2": "V2",
+        "v3": "V3 (기본값)",
         "mismatch": "Kirodian은 {selected} 엔진을 선택했지만 kiro-cli는 {actual} 엔진으로 시작되었습니다. ACP 엔진 설정을 확인하세요. V3에는 kiro-cli 2.36 이상이 필요합니다.",
         "olderCli": "ACP 엔진이 V3로 설정되어 있지만, 이 kiro-cli는 2.36보다 오래되어 엔진을 선택할 수 없습니다. kiro-cli를 업데이트하거나 설정을 V2로 되돌리세요."
       },

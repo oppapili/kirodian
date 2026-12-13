@@ -70,7 +70,7 @@ export interface KiroProviderSettings extends PersistedKiroProviderSettings {
 }
 
 export const DEFAULT_KIRO_PROVIDER_SETTINGS: Readonly<PersistedKiroProviderSettings> = Object.freeze({
-  acpEngine: 'v2',
+  acpEngine: 'v3',
   agentModesByHost: {},
   catalogsByHost: {},
   cliPath: '',
@@ -99,9 +99,9 @@ export function isKiroProviderEnabled(config: Readonly<Record<string, unknown>>)
     : DEFAULT_KIRO_PROVIDER_SETTINGS.enabled;
 }
 
-/** Anything but a stored `v3` is V2, so an existing or corrupt setting never reaches V3 by accident. */
+/** A stored `v2` or `v3` is kept as is; anything else (missing, corrupt) becomes the default engine, V3. */
 export function normalizeKiroACPEngine(value: unknown): KiroEngine {
-  return value === 'v3' ? 'v3' : 'v2';
+  return value === 'v2' || value === 'v3' ? value : DEFAULT_KIRO_PROVIDER_SETTINGS.acpEngine;
 }
 
 export function getOrderedKiroVisibleModelIds(

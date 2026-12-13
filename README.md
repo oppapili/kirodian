@@ -61,7 +61,7 @@ See how many Kiro credits the chat has used, right in the chat toolbar.
 
 ### ACP engine (V2 / V3)
 
-Choose which `kiro-cli` engine Kirodian launches: **Settings -> Kirodian -> Kiro -> ACP engine**. The default is **V2**, so nothing changes for existing users. **V3 is experimental.** Kirodian always passes `--agent-engine` itself, so the `acp.agentEngine` setting of kiro-cli does not decide the engine. If the engine that actually starts differs from your choice (for example kiro-cli older than 2.36), the chat fails with an error that names both engines (not when kiro-cli is not logged in; see below).
+Choose which `kiro-cli` engine Kirodian launches: **Settings -> Kirodian -> Kiro -> ACP engine**. The default is **V3**. Choose **V2** to use features V3 does not support yet (see below). Kirodian always passes `--agent-engine` itself, so the `acp.agentEngine` setting of kiro-cli does not decide the engine. If the engine that actually starts differs from your choice (for example kiro-cli older than 2.36), the chat fails with an error that names both engines (not when kiro-cli is not logged in; see below).
 
 - **One way only:** a conversation created with V3 cannot be opened with V2. Switching back to V2 keeps the V3 conversations in the list, but opening one shows an error.
 - **Safe mode follows your Kiro settings:** actions you have allowed in Kiro (for example a shell command or an MCP tool in your allow list) run without asking, and everything else asks first. Kirodian switches the V3 `autopilot` option to `off` so approvals are requested. A shell command with output redirection (`>`) is not asked about by V3 itself; keep write protection in your Kiro permission settings. Kirodian does not create a Safe-only agent.
@@ -82,8 +82,8 @@ Shrink a long conversation's context, or save the conversation as a file, from t
 
 ## Requirements
 
-- [Kiro CLI](https://kiro.dev/) v2.6.0+, installed and authenticated
-- Kirodian drives `kiro-cli` on the V2 engine by default. V3 is an experimental option (see [ACP engine (V2 / V3)](#acp-engine-v2--v3)); it needs Kiro CLI 2.36+.
+- [Kiro CLI](https://kiro.dev/) v2.6.0+ (2.36+ for the default V3 engine; see below), installed and authenticated
+- Kirodian drives `kiro-cli` on the V3 engine by default, which needs Kiro CLI 2.36+. V2 is a setting you can choose (see [ACP engine (V2 / V3)](#acp-engine-v2--v3)).
 - An active Kiro subscription
 - Obsidian v1.13.0+
 - Obsidian desktop app (macOS, Linux, or Windows)
