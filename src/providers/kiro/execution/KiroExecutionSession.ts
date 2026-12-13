@@ -14,6 +14,10 @@ import type {
   ProviderSessionSnapshot,
   ProviderSessionStatus,
   RewindableExecutionSession,
+  SessionAction,
+  SessionActionsExecutionSession,
+  SessionCompactResult,
+  SessionExportArtifact,
   SteerableExecutionSession,
 } from '../../../core/execution';
 import {
@@ -23,7 +27,7 @@ import {
 import { appendExecutionContext } from '../../../core/prompt/promptContext';
 import type { ProviderRuntimeHost } from '../../../core/providers/ProviderRuntimeHost';
 import { normalizeToolResultDetails } from '../../../core/tools/toolResultDetails';
-import type { ChatMessage, SlashCommand } from '../../../core/types';
+import type { ChatMessage, SlashCommand, UsageInfo } from '../../../core/types';
 import { t } from '../../../i18n/i18n';
 import {
   type ACPContentBlock,
@@ -80,6 +84,13 @@ import type {
   KiroExecutionNativeFactory,
 } from './KiroExecutionBackend';
 import { KiroExecutionInteractionRouter } from './KiroExecutionInteractionRouter';
+import {
+  assertKiroCompactSucceeded,
+  KIRO_SESSION_ACTION_METHODS,
+  parseKiroExportResult,
+  readKiroExtensionMethods,
+  resolveKiroSessionActions,
+} from './KiroSessionActions';
 import {
   applyKiroV3Configuration,
   applyKiroV3Mode,
@@ -199,6 +210,8 @@ interface KiroNativeOwner {
   modelsUnsubscribe: () => void;
   readonly native: KiroExecutionNativeConnection;
   notificationUnsubscribe: () => void;
+  /** Session actions the CLI advertised in `initialize`; empty on V2. */
+  sessionActions: readonly SessionAction[];
   shutdownFlight: Promise<void> | null;
 }
 
@@ -206,7 +219,8 @@ export class KiroExecutionSession
 implements
 ProviderExecutionSession,
 SteerableExecutionSession,
-RewindableExecutionSession {
+RewindableExecutionSession,
+SessionActionsExecutionSession {
   readonly providerId = 'kiro' as const;
   readonly sessionInstanceId = randomUUID();
 
@@ -343,6 +357,45 @@ RewindableExecutionSession {
       this.updateSnapshot('disposed');
     })();
     return this.disposalFlight;
+  }
+
+  /** Idle, loaded sessions only: the extension methods act on the native session that exists now. */
+  get availableSessionActions(): readonly SessionAction[] {
+    const owner = this.nativeOwner;
+    return !this.active && owner?.initialized && owner.native.callExtension
+      && this.providerSessionId && owner.loadedSessionId === this.providerSessionId
+      ? owner.sessionActions
+      : [];
+  }
+
+  async compactSession(): Promise<SessionCompactResult> {
+    const { native, sessionId } = this.requireSessionAction('compact');
+    let usage: UsageInfo | undefined;
+    const unsubscribe = native.onNotification(notification => {
+      if (notification.sessionId === sessionId) usage = parseKiroContextUsage(notification.update) ?? usage;
+    });
+    try {
+      assertKiroCompactSucceeded(await native.callExtension!(KIRO_SESSION_ACTION_METHODS.compact, { sessionId }));
+    } finally {
+      unsubscribe();
+    }
+    return usage ? { usage } : {};
+  }
+
+  async exportSession(): Promise<SessionExportArtifact> {
+    const { native, sessionId } = this.requireSessionAction('export');
+    return parseKiroExportResult(await native.callExtension!(KIRO_SESSION_ACTION_METHODS.export, { sessionId }));
+  }
+
+  private requireSessionAction(action: SessionAction): {
+    native: KiroExecutionNativeConnection;
+    sessionId: string;
+  } {
+    const owner = this.nativeOwner;
+    if (!this.availableSessionActions.includes(action) || !owner || !this.providerSessionId) {
+      throw new Error(`Kiro cannot ${action} this session right now.`);
+    }
+    return { native: owner.native, sessionId: this.providerSessionId };
   }
 
   async steer(request: ProviderExecutionRequest): Promise<boolean> {
@@ -574,6 +627,7 @@ RewindableExecutionSession {
       modelsUnsubscribe: () => {},
       native,
       notificationUnsubscribe: () => {},
+      sessionActions: [],
       shutdownFlight: null,
     };
     this.nativeOwner = owner;
@@ -602,6 +656,7 @@ RewindableExecutionSession {
       ) {
         throw new Error('Kiro native startup was cancelled.');
       }
+      owner.sessionActions = resolveKiroSessionActions(readKiroExtensionMethods(initializeResponse));
       owner.initialized = true;
       return native;
     } catch (error) {

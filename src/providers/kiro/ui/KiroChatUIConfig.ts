@@ -68,6 +68,13 @@ export const kiroChatUIConfig: ProviderChatUIConfig & Pick<ProviderModelPolicy, 
     return firstVisibleModelId ? encodeKiroModelId(firstVisibleModelId) : null;
   },
 
+  // V3 has no `/compact`; compaction is a command (session actions, #124). V2 keeps the default advice.
+  getCompactAdvice(settings): string | null {
+    return getKiroProviderSettings(settings).acpEngine === 'v3'
+      ? ` (${t('chat.sessionActions.compactAdvice')})`
+      : null;
+  },
+
   ownsModel(model, settings): boolean {
     return isKiroModelSelectionId(model)
       && this.getModelOptions(settings)

@@ -71,6 +71,15 @@ Choose which `kiro-cli` engine Kirodian launches: **Settings -> Kirodian -> Kiro
 - **Slash skills run on V3 only:** on V2, `/<skill>` is treated as plain text.
 - **Not logged in:** run `kiro-cli login` first. A not-logged-in kiro-cli starts the same way on both engines, so Kirodian cannot tell which one started and shows the login message instead of an engine error.
 
+### Compact and export a session (V3)
+
+Shrink a long conversation's context, or save the conversation as a file, from the command palette. Both need the **V3** engine (see [ACP engine](#acp-engine-v2--v3)).
+
+- **How to use:** open the command palette and run **Compact session** or **Export session**. The commands appear only while the active chat has a running Kiro session that has finished its turn, and only when your `kiro-cli` advertises them in its `initialize` response (`extensionMethods`: `_kiro/session/compact`, `_kiro/session/export`). They are hidden on V2, while a turn is running, and after Kiro was released for being idle (send a message to bring it back).
+- **Compact:** Kiro summarizes the conversation, so it uses a model call and credits. The context gauge shows the lower usage afterwards.
+- **Export:** a save dialog lets you choose where the `.zip` goes (`session.json` and `messages.jsonl`). Kirodian then deletes the temporary copy `kiro-cli` made, so nothing is left behind and nothing is written to your vault unless you choose it. If your Obsidian build has no save dialog, the file goes through a browser download instead.
+- **Context gauge tooltip:** on V3 it points to **Compact session** instead of `/compact`, which V3 does not have. V2 still says `/compact`.
+
 ## Requirements
 
 - [Kiro CLI](https://kiro.dev/) v2.6.0+, installed and authenticated

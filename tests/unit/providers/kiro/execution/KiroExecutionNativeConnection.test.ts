@@ -320,3 +320,31 @@ describe('KiroExecutionNativeConnection context usage', () => {
     transport.dispose();
   });
 });
+
+describe('KiroExecutionNativeConnection callExtension', () => {
+  it('should send the extension method with its params and return the result', async () => {
+    const proc = createNativeProcess();
+    const transport = new ACPJSONRPCTransport({ input: proc.stdin, output: proc.stdout });
+    let received: unknown;
+    transport.onRequest('_kiro/session/compact', params => {
+      received = params;
+      return { success: true };
+    });
+    transport.start();
+    const connection = new KiroExecutionNativeConnectionImpl({
+      args: ['acp'],
+      command: '/opt/kiro-cli',
+      cwd: '/vault',
+      env: {},
+      requestExtension: async () => null,
+      requestPermission: async () => ({ outcome: { outcome: 'cancelled' } }),
+      version: 'test',
+    });
+
+    const result = await connection.callExtension('_kiro/session/compact', { sessionId: 'sess_1' });
+
+    expect({ received, result }).toEqual({ received: { sessionId: 'sess_1' }, result: { success: true } });
+    await connection.shutdown();
+    transport.dispose();
+  });
+});

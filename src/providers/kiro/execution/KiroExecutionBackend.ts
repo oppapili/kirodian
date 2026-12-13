@@ -30,6 +30,8 @@ import { KiroExecutionSession } from './KiroExecutionSession';
 
 export interface KiroExecutionNativeConnection {
   cancel(sessionId: string): void;
+  /** Calls a vendor extension method (`_kiro/*`) with no timeout; absent on connections that cannot. */
+  callExtension?(method: string, params: unknown): Promise<unknown>;
   flush?(): Promise<void>;
   fork?(request: {
     newCwd: string;

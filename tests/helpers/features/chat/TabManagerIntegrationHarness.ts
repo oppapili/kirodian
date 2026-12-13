@@ -86,6 +86,7 @@ export async function createManager(
     startNewConversation: async () => { await manager.createTab(); },
     focusActiveInput: () => manager.getActiveTab()?.composer.focus(),
     isTabBarVisible: () => manager.getTabCount() > 1, renameActiveTab: () => false,
+    getActiveSessionActions: () => null,
     notifyConversationListChanged: () => undefined, refreshModelSelector: () => undefined,
     refreshTabControls: () => undefined, refreshDualPaneLayout: () => undefined,
     refreshMessageTimestamps: () => undefined, updateHiddenCommands: () => undefined,

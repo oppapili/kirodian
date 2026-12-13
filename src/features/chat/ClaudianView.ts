@@ -6,6 +6,7 @@ import { getHiddenCommandSet } from '@/core/providers/commands/hiddenCommands';
 import { DEFAULT_CHAT_PROVIDER_ID, type ProviderId } from '@/core/providers/types';
 import { VIEW_TYPE_CLAUDIAN } from '@/core/types';
 import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
+import { type ChatSessionActions,createChatSessionActions } from '@/features/chat/session-actions/ChatSessionActions';
 import { SessionManagerSurface, setControlAvailability } from '@/features/chat/session-manager/SessionManagerSurface';
 import { SessionNavigation } from '@/features/chat/session-manager/SessionNavigation';
 import { getSessionProviderId } from '@/features/chat/sessions/sessionProvider';
@@ -698,6 +699,11 @@ export class ClaudianView extends ItemView implements ZenModeSource {
   /** Focuses the active tab's composer. */
   focusActiveInput(): void {
     this.tabManager?.getActiveTab()?.composer.focus();
+  }
+
+  getActiveSessionActions(): ChatSessionActions | null {
+    const activeTab = this.tabManager?.getActiveTab();
+    return activeTab ? createChatSessionActions(activeTab) : null;
   }
 
   renameActiveTab(): boolean {

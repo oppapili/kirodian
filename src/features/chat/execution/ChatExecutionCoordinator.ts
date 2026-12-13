@@ -21,10 +21,15 @@ import type {
   ProviderSessionSnapshot,
   ProviderSystemInstructions,
   ProviderToolPolicy,
+  SessionAction,
+  SessionActionsExecutionSession,
+  SessionCompactResult,
+  SessionExportArtifact,
 } from '@/core/execution';
 import {
   isBranchableExecutionSession,
   isRewindableExecutionSession,
+  isSessionActionsExecutionSession,
   isSteerableExecutionSession,
 } from '@/core/execution';
 import type {
@@ -225,6 +230,7 @@ export class ChatExecutionCoordinator {
   #conversation: ChatExecutionConversationBinding | null = null;
   #sessionBinding: SessionBinding | null = null;
   #activeExecution: ActiveExecution | null = null;
+  #sessionActionRunning = false;
   #requestController: AbortController | null = null;
   #branchRecoveryRequired = false;
   readonly #pendingSteerAttempts = new Map<string, PendingSteerAttempt>();
@@ -621,6 +627,42 @@ export class ChatExecutionCoordinator {
     if (!binding || !this.#isBindingCurrent(binding) || !isBranchableExecutionSession(binding.session)) return { branches: {}, userMessageIds: {} };
     const result = await binding.session.getConversationBranches(messages);
     return this.#isBindingCurrent(binding) ? result : { branches: {}, userMessageIds: {} };
+  }
+
+  /** Session actions the bound provider session offers now; none while a turn or another action runs. */
+  get availableSessionActions(): readonly SessionAction[] {
+    const binding = this.#sessionBinding;
+    if (
+      !binding || this.#sessionActionRunning || this.#activeExecution
+      || !this.#isBindingCurrent(binding) || !isSessionActionsExecutionSession(binding.session)
+    ) return [];
+    return binding.session.availableSessionActions;
+  }
+
+  compactSession(): Promise<SessionCompactResult> {
+    return this.#runSessionAction('compact', session => session.compactSession());
+  }
+
+  exportSession(): Promise<SessionExportArtifact> {
+    return this.#runSessionAction('export', session => session.exportSession());
+  }
+
+  async #runSessionAction<T>(
+    action: SessionAction,
+    run: (session: SessionActionsExecutionSession) => Promise<T>,
+  ): Promise<T> {
+    const binding = this.#sessionBinding;
+    const session = binding?.session;
+    if (
+      !binding || !session || !this.#isBindingCurrent(binding) || !isSessionActionsExecutionSession(session)
+      || !this.availableSessionActions.includes(action)
+    ) throw new Error(`This session cannot ${action} right now.`);
+    this.#sessionActionRunning = true;
+    try {
+      return await this.#runProtectedOperation(() => run(session));
+    } finally {
+      this.#sessionActionRunning = false;
+    }
   }
 
   get supportsConversationBranches(): boolean {

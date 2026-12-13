@@ -18,6 +18,15 @@
       "tooltip": "Crédits : {turn} {unit} sur ce tour / {total} {unit} sur cette session",
       "unit": "crédits"
     },
+    "sessionActions": {
+      "compactCommand": "Compacter la session",
+      "exportCommand": "Exporter la session",
+      "compacting": "Compactage de la session…",
+      "compacted": "Session compactée.",
+      "exported": "Session exportée.",
+      "failed": "L'action sur la session a échoué : {error}",
+      "compactAdvice": "Limite proche, exécutez la commande « Compacter la session »"
+    },
     "errorDetails": {
       "summary": "Détails de l'erreur"
     },

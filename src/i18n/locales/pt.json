@@ -18,6 +18,15 @@
       "tooltip": "Créditos: {turn} {unit} neste turno / {total} {unit} nesta sessão",
       "unit": "créditos"
     },
+    "sessionActions": {
+      "compactCommand": "Compactar sessão",
+      "exportCommand": "Exportar sessão",
+      "compacting": "Compactando a sessão…",
+      "compacted": "Sessão compactada.",
+      "exported": "Sessão exportada.",
+      "failed": "A ação da sessão falhou: {error}",
+      "compactAdvice": "Perto do limite, execute o comando \"Compactar sessão\""
+    },
     "errorDetails": {
       "summary": "Detalhes do erro"
     },

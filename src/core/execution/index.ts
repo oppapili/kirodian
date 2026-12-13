@@ -122,6 +122,13 @@ export {
   type SteerableExecutionSession,
 } from './RewindableExecutionSession';
 export {
+  isSessionActionsExecutionSession,
+  type SessionAction,
+  type SessionActionsExecutionSession,
+  type SessionCompactResult,
+  type SessionExportArtifact,
+} from './SessionActionsExecutionSession';
+export {
   SessionSnapshotState,
   type SessionSnapshotStateOptions,
 } from './SessionSnapshotState';

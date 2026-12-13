@@ -101,7 +101,7 @@ export function refreshTabContextUsage(
     providerId: getSessionProviderId(tab, plugin, conversation),
     model: settings.model,
     customContextLimits: settings.customContextLimits,
-  }));
+  }), getSessionChatUIConfig(tab, plugin).getCompactAdvice?.(settings));
 }
 
 export function refreshTabWorkspaceServices(

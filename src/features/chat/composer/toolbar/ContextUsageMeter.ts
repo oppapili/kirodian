@@ -73,7 +73,8 @@ export class ContextUsageMeter {
     this.percentEl = this.container.createSpan({ cls: 'claudian-context-meter-percent' });
   }
 
-  update(usage: UsageInfo | null): void {
+  /** `compactAdvice` replaces the default `/compact` hint, for providers that have no such command. */
+  update(usage: UsageInfo | null, compactAdvice?: string | null): void {
     if (!usage || (usage.contextTokens <= 0 && usage.percentage <= 0)) {
       this.container.addClass('claudian-hidden');
       return;
@@ -98,7 +99,7 @@ export class ContextUsageMeter {
     // The percentage leads because zen shows the gauge without its number.
     let tooltip = usage.contextWindow > 0 ? `${usage.percentage}% · ${usageText}` : usageText;
     if (usage.percentage > 80) {
-      tooltip += ' (Approaching limit, run `/compact` to continue)';
+      tooltip += compactAdvice ?? ' (Approaching limit, run `/compact` to continue)';
     }
     this.container.setAttribute('aria-label', `Context usage: ${tooltip}`);
     this.container.setAttribute('aria-valuenow', String(usage.percentage));

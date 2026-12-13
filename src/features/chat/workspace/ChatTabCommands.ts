@@ -1,7 +1,9 @@
 import type { Command, Workspace } from 'obsidian';
 
+import type { SessionAction } from '@/core/execution';
 import { VIEW_TYPE_CLAUDIAN } from '@/core/types';
 import type { ChatViewHost } from '@/features/chat/ChatFeatureHost';
+import { t } from '@/i18n/i18n';
 
 export interface ChatTabCommandsDeps {
   readonly workspace: Pick<Workspace, 'getLeavesOfType'>;
@@ -32,6 +34,18 @@ export function createChatTabCommands(deps: ChatTabCommandsDeps): Command[] {
   };
 
   const getCompactTabManager = () => views.getView()?.getCompactTabManager() ?? null;
+
+  /** Offered only while the active tab's provider session advertises the action. */
+  const sessionActionCommand = (action: SessionAction, name: string): Command => ({
+    id: `${action}-session`,
+    name,
+    checkCallback: (checking: boolean) => {
+      const actions = views.getView()?.getActiveSessionActions();
+      if (!actions?.available.includes(action)) return false;
+      if (!checking) void actions[action]();
+      return true;
+    },
+  });
 
   return [
     {
@@ -77,5 +91,7 @@ export function createChatTabCommands(deps: ChatTabCommandsDeps): Command[] {
         return true;
       },
     },
+    sessionActionCommand('compact', t('chat.sessionActions.compactCommand')),
+    sessionActionCommand('export', t('chat.sessionActions.exportCommand')),
   ];
 }
