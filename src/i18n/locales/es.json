@@ -729,8 +729,8 @@
         "desc": "El motor de kiro-cli que Kirodian inicia. El valor predeterminado es V3. Las conversaciones creadas con V3 no se pueden abrir con V2 y algunas funciones aún no son compatibles con V3 (consulta el README). Cambia a V2 para usar agentes personalizados, fork y rewind. El modo Safe sigue tus ajustes de permisos de Kiro.",
         "v2": "V2",
         "v3": "V3 (predeterminado)",
-        "mismatch": "Kirodian seleccionó el motor {selected}, pero kiro-cli inició el motor {actual}. Revisa el ajuste del motor ACP. V3 requiere kiro-cli 2.36 o posterior.",
-        "olderCli": "El motor ACP está en V3, pero este kiro-cli es anterior a 2.36 y no puede seleccionarlo. Actualiza kiro-cli o vuelve a V2."
+        "mismatch": "Kirodian seleccionó el motor {selected}, pero kiro-cli inició el motor {actual}. Revisa el ajuste del motor ACP. V3 requiere kiro-cli 2.36 o posterior. Para usar V2, elige Ajustes -> Kirodian -> Kiro -> Motor ACP -> V2.",
+        "olderCli": "El motor ACP está en V3, pero este kiro-cli es anterior a 2.36 y no puede seleccionarlo. Actualiza kiro-cli o elige Ajustes -> Kirodian -> Kiro -> Motor ACP -> V2."
       },
       "environment": {
         "name": "Variables de entorno de Kiro",

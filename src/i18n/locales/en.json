@@ -729,8 +729,8 @@
         "desc": "The kiro-cli engine Kirodian launches. V3 is the default. Conversations created with V3 cannot be opened with V2, and some features are not supported on V3 yet (see the README). Switch to V2 to use custom agents, fork and rewind. Safe mode follows your Kiro permission settings.",
         "v2": "V2",
         "v3": "V3 (default)",
-        "mismatch": "Kirodian selected the {selected} engine, but kiro-cli started the {actual} engine. Check the ACP engine setting. V3 needs kiro-cli 2.36 or later.",
-        "olderCli": "The ACP engine is set to V3, but this kiro-cli is older than 2.36 and cannot select it. Update kiro-cli or switch the setting to V2."
+        "mismatch": "Kirodian selected the {selected} engine, but kiro-cli started the {actual} engine. Check the ACP engine setting. V3 needs kiro-cli 2.36 or later. To use V2, choose Settings -> Kirodian -> Kiro -> ACP engine -> V2.",
+        "olderCli": "The ACP engine is set to V3, but this kiro-cli is older than 2.36 and cannot select it. Update kiro-cli, or choose V2 in Settings -> Kirodian -> Kiro -> ACP engine -> V2."
       },
       "environment": {
         "name": "Kiro environment variables",

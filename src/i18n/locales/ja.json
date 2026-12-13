@@ -729,8 +729,8 @@
         "desc": "Kirodian が起動する kiro-cli のエンジンです。既定は V3 です。V3 で作った会話は V2 で開けません。V3 では未対応の機能もあります（README を参照）。カスタムエージェントや fork・rewind を使うときは V2 に切り替えてください。Safe モードは Kiro の権限設定に従います。",
         "v2": "V2",
         "v3": "V3（既定）",
-        "mismatch": "Kirodian は {selected} エンジンを選びましたが、kiro-cli は {actual} エンジンで起動しました。ACP エンジンの設定を確認してください。V3 には kiro-cli 2.36 以降が必要です。",
-        "olderCli": "ACP エンジンは V3 ですが、この kiro-cli は 2.36 より古く、エンジンを選べません。kiro-cli を更新するか、設定を V2 に戻してください。"
+        "mismatch": "Kirodian は {selected} エンジンを選びましたが、kiro-cli は {actual} エンジンで起動しました。ACP エンジンの設定を確認してください。V3 には kiro-cli 2.36 以降が必要です。V2 を使うには 設定 -> Kirodian -> Kiro -> ACP エンジン -> V2 を選んでください。",
+        "olderCli": "ACP エンジンは V3 ですが、この kiro-cli は 2.36 より古く、エンジンを選べません。kiro-cli を更新するか、設定 -> Kirodian -> Kiro -> ACP エンジン -> V2 を選んでください。"
       },
       "environment": {
         "name": "Kiro の環境変数",
