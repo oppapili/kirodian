@@ -1,8 +1,10 @@
 import {
   KIRO_COMMANDS_AVAILABLE_NOTIFICATION_METHODS,
   KIRO_SKILL_PROMPT_SERVER_NAME,
+  kiroMetadataToContextUsageNotification,
   parseKiroAvailableCommandsNotification,
   parseKiroAvailableCommandsUpdate,
+  parseKiroContextUsage,
 } from '@/providers/kiro/runtime/KiroSessionNotifications';
 
 describe('parseKiroAvailableCommandsNotification', () => {
@@ -90,6 +92,44 @@ describe('parseKiroAvailableCommandsNotification', () => {
     expect(result).toHaveLength(1);
     expect(result?.[0]).toMatchObject({ name: 'agent' });
     expect(result?.some((entry) => entry.kind === 'skill')).toBe(false);
+  });
+});
+
+// Minimal frames from kiro-cli 3.1.0 (V3) and 2.x (V2) prompt logs; names and paths removed.
+const V2_METADATA = { sessionId: 's1', contextUsagePercentage: 12.407999992370605, reasoning: { support: 'unavailable', effortLevels: [] } };
+const V3_CONTEXT_USAGE = {
+  sessionUpdate: 'session_info_update',
+  _meta: { kiro: { contextUsage: { usagePercentage: 2.8983002 }, kind: 'context_usage', usagePercentage: 2.8983002 } },
+};
+
+describe('kiro context usage notifications', () => {
+  it('should read the V3 context_usage frame as a percentage-only usage', () => {
+    expect(parseKiroContextUsage(V3_CONTEXT_USAGE)).toEqual({
+      contextTokens: 0,
+      contextWindow: 0,
+      inputTokens: 0,
+      percentage: 3,
+    });
+  });
+
+  it('should read a V2 metadata frame through the same parser', () => {
+    const notification = kiroMetadataToContextUsageNotification(V2_METADATA);
+
+    expect(parseKiroContextUsage(notification?.update)?.percentage).toBe(12);
+  });
+
+  it('should ignore a V2 metadata frame without a percentage', () => {
+    expect(kiroMetadataToContextUsageNotification({ sessionId: 's1', meteringUsage: [] })).toBeNull();
+  });
+
+  it('should ignore session_info_update frames of other kinds', () => {
+    expect(parseKiroContextUsage({ sessionUpdate: 'session_info_update', _meta: { kiro: { kind: 'other' } } })).toBeNull();
+  });
+
+  it('should clamp the percentage to 0-100', () => {
+    const update = { sessionUpdate: 'session_info_update', _meta: { kiro: { kind: 'context_usage', usagePercentage: 140 } } };
+
+    expect(parseKiroContextUsage(update)?.percentage).toBe(100);
   });
 });
 

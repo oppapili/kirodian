@@ -289,3 +289,34 @@ describe('KiroExecutionNativeConnection launch', () => {
     expect(vi.mocked(spawn).mock.calls.at(-1)?.[1]).toEqual(['acp', '--agent-engine', 'v2']);
   });
 });
+
+describe('KiroExecutionNativeConnection context usage', () => {
+  it('should forward a V2 _kiro.dev/metadata percentage as a context_usage notification', async () => {
+    const proc = createNativeProcess();
+    const transport = new ACPJSONRPCTransport({ input: proc.stdin, output: proc.stdout });
+    transport.onRequest('initialize', () => ({ protocolVersion: 1 }));
+    transport.start();
+    const connection = new KiroExecutionNativeConnectionImpl({
+      args: ['acp'],
+      command: '/opt/kiro-cli',
+      cwd: '/vault',
+      env: {},
+      requestExtension: async () => null,
+      requestPermission: async () => ({ outcome: { outcome: 'cancelled' } }),
+      version: 'test',
+    });
+    await connection.initialize();
+    const received: unknown[] = [];
+    connection.onNotification(notification => received.push(notification.update));
+
+    transport.notify('_kiro.dev/metadata', { sessionId: 's1', contextUsagePercentage: 12.4 });
+    await tick();
+
+    expect(received).toEqual([{
+      _meta: { kiro: { kind: 'context_usage', usagePercentage: 12.4 } },
+      sessionUpdate: 'session_info_update',
+    }]);
+    await connection.shutdown();
+    transport.dispose();
+  });
+});

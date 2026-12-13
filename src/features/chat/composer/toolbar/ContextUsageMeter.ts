@@ -74,7 +74,7 @@ export class ContextUsageMeter {
   }
 
   update(usage: UsageInfo | null): void {
-    if (!usage || usage.contextTokens <= 0) {
+    if (!usage || (usage.contextTokens <= 0 && usage.percentage <= 0)) {
       this.container.addClass('claudian-hidden');
       return;
     }
@@ -91,9 +91,12 @@ export class ContextUsageMeter {
     this.container.toggleClass('warning', usage.percentage > 80);
 
     // Set tooltip with detailed usage
-    const usageText = `${this.#formatTokens(usage.contextTokens)} / ${this.#formatTokens(usage.contextWindow)}`;
+    // A percentage-only report (kiro-cli) has no token counts to show.
+    const usageText = usage.contextWindow > 0
+      ? `${this.#formatTokens(usage.contextTokens)} / ${this.#formatTokens(usage.contextWindow)}`
+      : `${usage.percentage}%`;
     // The percentage leads because zen shows the gauge without its number.
-    let tooltip = `${usage.percentage}% · ${usageText}`;
+    let tooltip = usage.contextWindow > 0 ? `${usage.percentage}% · ${usageText}` : usageText;
     if (usage.percentage > 80) {
       tooltip += ' (Approaching limit, run `/compact` to continue)';
     }
