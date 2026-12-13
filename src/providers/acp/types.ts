@@ -94,6 +94,7 @@ export interface ACPSessionModelState {
 }
 
 export interface ACPSessionConfigSelectOption {
+  _meta?: ACPMetadata | null;
   description?: string | null;
   name: string;
   value: ACPSessionConfigValueId;

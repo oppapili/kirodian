@@ -68,6 +68,11 @@ On a conversation created with the V3 engine, the fork button on a reply starts 
 - **Needs a finished reply:** a conversation with no completed reply, or a reply that was cancelled, cannot be forked.
 - **Files are not touched:** rewinding file changes (checkpoints) is not supported yet.
 
+### Model credit rate
+
+- **What it shows:** in the model selector, each model's description ends with the rate kiro-cli reports, for example `Claude Sonnet 5.5 model with 1M context window · 1.3 Credit`. The unit is shown as reported, because what a multiplier means depends on your Kiro plan.
+- **When it shows:** after the model list is refreshed. Models for which kiro-cli reports no rate show nothing. Works on V2 (`--list-models`) and V3 (session model options).
+
 ### ACP engine (V2 / V3)
 
 Choose which `kiro-cli` engine Kirodian launches: **Settings -> Kirodian -> Kiro -> ACP engine**. The default is **V3**. Choose **V2** to use features V3 does not support yet (see below). Kirodian always passes `--agent-engine` itself, so the `acp.agentEngine` setting of kiro-cli does not decide the engine. If the engine that actually starts differs from your choice (for example kiro-cli older than 2.36), the chat fails with an error that names both engines (not when kiro-cli is not logged in; see below).

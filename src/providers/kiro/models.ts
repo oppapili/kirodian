@@ -16,6 +16,8 @@ export interface KiroDiscoveredModel {
   defaultReasoningEffort?: string;
   description?: string;
   displayName: string;
+  rateMultiplier?: number;
+  rateUnit?: string;
   rawId: string;
   reasoningMetadataResolved?: boolean;
   reasoningEfforts: KiroReasoningEffort[];
@@ -204,6 +206,13 @@ function normalizeKiroDiscoveredModel(value: unknown): KiroDiscoveredModel | nul
       ?? value.totalContextTokens
       ?? value.total_context_tokens,
   );
+  const kiroMeta = isRecord(value.kiro) ? value.kiro : {};
+  const rawRate = value.rateMultiplier ?? value.rate_multiplier ?? kiroMeta.rateMultiplier;
+  // Not readPositiveFiniteNumber: that floors, and rates such as 0.05 or 1.3 are fractional.
+  const rateMultiplier = isPositiveFiniteNumber(rawRate) ? rawRate : undefined;
+  const rateUnit = readTrimmedString(
+    value.rateUnit ?? value.rate_unit ?? kiroMeta.rateUnit,
+  );
   const description = readTrimmedString(value.description);
   const displayName = readTrimmedString(
     value.displayName ?? value.display_name ?? value.name ?? value.label,
@@ -216,6 +225,8 @@ function normalizeKiroDiscoveredModel(value: unknown): KiroDiscoveredModel | nul
       : {}),
     ...(description ? { description } : {}),
     displayName,
+    ...(rateMultiplier !== undefined ? { rateMultiplier } : {}),
+    ...(rateMultiplier !== undefined && rateUnit ? { rateUnit } : {}),
     rawId,
     ...(value.reasoningMetadataResolved === true
       ? { reasoningMetadataResolved: true }
@@ -306,6 +317,14 @@ function mergeKiroModelMetadata(
       ? { description: incoming.description ?? current.description }
       : {}),
     displayName: incomingDisplayNameIsRich ? incoming.displayName : current.displayName,
+    ...(incoming.rateMultiplier ?? current.rateMultiplier
+      ? {
+        rateMultiplier: incoming.rateMultiplier ?? current.rateMultiplier,
+        ...((incoming.rateMultiplier !== undefined ? incoming.rateUnit : current.rateUnit)
+          ? { rateUnit: incoming.rateMultiplier !== undefined ? incoming.rateUnit : current.rateUnit }
+          : {}),
+      }
+      : {}),
     rawId: current.rawId,
     ...(incoming.reasoningMetadataResolved || current.reasoningMetadataResolved
       ? { reasoningMetadataResolved: true }
@@ -333,4 +352,18 @@ function readPositiveFiniteNumber(value: unknown): number | undefined {
 
 function isPositiveFiniteNumber(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value > 0;
+}
+
+/**
+ * Format a model's credit rate for display (e.g. `1.3 Credit`). The unit is shown
+ * as reported by kiro-cli because the meaning of the multiplier depends on the plan.
+ *
+ * @param model - Discovered model carrying optional rate metadata.
+ * @returns The label, or `null` when the CLI reported no multiplier.
+ */
+export function formatKiroRateLabel(
+  model: Pick<KiroDiscoveredModel, 'rateMultiplier' | 'rateUnit'>,
+): string | null {
+  if (model.rateMultiplier === undefined) return null;
+  return model.rateUnit ? `${model.rateMultiplier} ${model.rateUnit}` : `${model.rateMultiplier}`;
 }
