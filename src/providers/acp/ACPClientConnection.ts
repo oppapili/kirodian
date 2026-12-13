@@ -19,6 +19,8 @@ import type {
   ACPRequestPermissionRequest,
   ACPRequestPermissionResponse,
   ACPSessionNotification,
+  ACPSetSessionConfigOptionRequest,
+  ACPSetSessionConfigOptionResponse,
   ACPSetSessionModelRequest,
   ACPSetSessionModelResponse,
   ACPSetSessionModeRequest,
@@ -82,6 +84,12 @@ export class ACPClientConnection {
 
   cancel(notification: ACPCancelNotification): void {
     this.options.transport.notify(ACP_METHOD_NAMES.cancel, notification);
+  }
+
+  setConfigOption(
+    request: ACPSetSessionConfigOptionRequest,
+  ): Promise<ACPSetSessionConfigOptionResponse> {
+    return this.#request<ACPSetSessionConfigOptionResponse>('setConfigOption', request);
   }
 
   setMode(request: ACPSetSessionModeRequest): Promise<ACPSetSessionModeResponse> {
