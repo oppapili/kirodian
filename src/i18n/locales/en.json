@@ -17,6 +17,7 @@
     "errorDetails": {
       "summary": "Error details"
     },
+    "loginRequired": "Kiro CLI is not logged in. Run `kiro-cli login` in a terminal, then send your message again.",
     "promptSuggestionHint": "Tab to accept",
     "selectAvailableModel": "Select an available model before sending.",
     "reloadingHistory": "This chat changed outside Kirodian and is reloading. Send again when it finishes.",
