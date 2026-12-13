@@ -45,6 +45,15 @@ transport in `src/providers/acp/` and keeps Kiro-specific policy here.
   version; V2 has none and sends nothing. YOLO auto-approves client-side by
   choosing the `allow_once` kind only. V3 requests (`_meta.kiro`) hide persistent
   options in the approval UI (#114).
+- When a session response advertises a `configOptions` entry `model` (V3), apply
+  model, effort and mode through `session/set_config_option` / `session/set_mode`
+  (`KiroSessionConfigOptions.ts`), never `session/set_model`, which V3 rejects.
+  `effortLevel` appears only after a model that supports it is selected, so it is
+  read from that response and only a listed value is sent. V2 sends `set_model` as
+  before. V3 silently ignores unknown mode ids, so a mode is sent only when the
+  session's `modes.availableModes` lists it, after mapping `kiro_default` to `vibe`
+  and `kiro_planner` to `plan`; otherwise a warning notice is emitted. V3 session
+  modes replace the `agent list` ids in the selector (#115).
 - Recognize subagent spawns by `_meta.kiro` (V2 `toolName: "subagent"`, V3
   `kind: "agent-subtask"`), never by `title`, which varies per call.
 - Kiro streams session updates over standard ACP `session/update` (no `x.ai/*`

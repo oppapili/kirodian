@@ -32,6 +32,7 @@ import {
   type ACPPromptResponse,
   type ACPSessionConfigOption,
   type ACPSessionModelState,
+  type ACPSessionModeState,
   type ACPSessionNotification,
   ACPToolStreamAdapter,
   buildACPUsageInfo,
@@ -75,6 +76,12 @@ import type {
   KiroExecutionNativeFactory,
 } from './KiroExecutionBackend';
 import { KiroExecutionInteractionRouter } from './KiroExecutionInteractionRouter';
+import {
+  applyKiroV3Configuration,
+  applyKiroV3Mode,
+  hasKiroModelConfigOption,
+  type KiroV3SessionState,
+} from './KiroSessionConfigOptions';
 import {
   normalizeKiroModelUpdateMetadata,
   normalizeKiroSessionModelMetadata,
@@ -203,6 +210,8 @@ RewindableExecutionSession {
   private cancellationGeneration = 0;
   private disposalFlight: Promise<void> | null = null;
   private disposed = false;
+  /** Set only while the current session advertises a `model` config option (V3). */
+  private v3State: KiroV3SessionState | null = null;
   private forkCreationFlight: Promise<string> | null = null;
   private nativeGeneration = 0;
   private nativeOwner: KiroNativeOwner | null = null;
@@ -360,7 +369,11 @@ RewindableExecutionSession {
       const native = await this.ensureNative();
       const sessionId = await this.ensureSession(native, undefined);
       const kiroModeId = mode === 'plan' ? 'kiro_planner' : 'kiro_default';
-      await native.setMode({ modeId: kiroModeId, sessionId });
+      if (this.v3State) {
+        if (await applyKiroV3Mode(native, sessionId, this.v3State, kiroModeId)) return false;
+      } else {
+        await native.setMode({ modeId: kiroModeId, sessionId });
+      }
       this.updateSnapshot(this.active ? 'executing' : 'idle');
       return true;
     } catch {
@@ -663,6 +676,7 @@ RewindableExecutionSession {
     this.throwIfCancellationRequested(active);
     await ensureKiroSupervisedApproval(native, response.sessionId, response.configOptions);
     this.throwIfCancellationRequested(active);
+    this.captureV3SessionState(response);
     this.captureProviderSession(response.sessionId, null);
     this.setNativeConversationContextEstablished(false);
     owner.loadedSessionId = response.sessionId;
@@ -698,6 +712,7 @@ RewindableExecutionSession {
     const loadedSessionId = response.sessionId ?? targetSessionId;
     await ensureKiroSupervisedApproval(native, loadedSessionId, response.configOptions);
     this.throwIfCancellationRequested(active);
+    this.captureV3SessionState(response);
     this.captureProviderSession(
       loadedSessionId,
       typeof this.providerState.sessionDirectory === 'string'
@@ -745,6 +760,33 @@ RewindableExecutionSession {
     const rawModel = request.configuration.model
       ? decodeKiroModelId(request.configuration.model)
       : null;
+    // The explicit Agent selector wins over the permission-toggle-derived mode.
+    // resolveKiroSelectedAgentMode only returns an id present in the persisted
+    // availableModes snapshot, so it can never send an unknown id (which Kiro
+    // rejects with a JSON-RPC Internal error). It falls back to null when nothing
+    // is selected, at which point the permission mapping drives the mode as before.
+    const requestedMode = resolveKiroSelectedAgentModeConfig(this.host.config, this.host.selection)
+      ?? resolveKiroNativeMode(request);
+    if (this.v3State) {
+      // V3 sessions reject session/set_model and ignore unknown mode ids, so they take a
+      // separate path keyed on the session's own advertised options (not the engine).
+      const notices = await applyKiroV3Configuration(native, sessionId, this.v3State, {
+        effortCandidates: this.listReasoningEffortCandidates(rawModel, request.configuration.reasoning),
+        mode: requestedMode,
+        model: rawModel,
+      });
+      this.throwIfCancellationRequested(active);
+      for (const message of notices) {
+        active.run.emit({
+          level: 'warning',
+          message,
+          providerPayload: { kiroModeNotSent: message },
+          scope: this.nextScope(active),
+          type: 'notice',
+        });
+      }
+      return;
+    }
     if (rawModel) {
       // The request can predate model discovery, so validate again after
       // ensureSession has published the live model catalog.
@@ -770,13 +812,6 @@ RewindableExecutionSession {
         this.throwIfCancellationRequested(active);
       }
     }
-    // The explicit Agent selector wins over the permission-toggle-derived mode.
-    // resolveKiroSelectedAgentMode only returns an id present in the persisted
-    // availableModes snapshot, so it can never send an unknown id (which Kiro
-    // rejects with a JSON-RPC Internal error). It falls back to null when nothing
-    // is selected, at which point the permission mapping drives the mode as before.
-    const requestedMode = resolveKiroSelectedAgentModeConfig(this.host.config, this.host.selection)
-      ?? resolveKiroNativeMode(request);
     if (requestedMode) {
       await native.setMode({
         modeId: requestedMode,
@@ -784,6 +819,35 @@ RewindableExecutionSession {
       });
       this.throwIfCancellationRequested(active);
     }
+  }
+
+  private listReasoningEffortCandidates(
+    rawModel: string | null,
+    requested: string | null | undefined,
+  ): string[] {
+    if (!rawModel) return [];
+    const preferred = decodeKiroConfig(this.host.config, this.host.selection)
+      .preferredReasoningByModel[rawModel];
+    return [requested, preferred]
+      .map(value => value?.trim() ?? '')
+      .filter(Boolean);
+  }
+
+  private captureV3SessionState(response: {
+    configOptions?: ACPSessionConfigOption[] | null;
+    modes?: ACPSessionModeState | null;
+  }): void {
+    const options = response.configOptions;
+    if (!options || !hasKiroModelConfigOption(options)) {
+      this.v3State = null;
+      return;
+    }
+    const { currentModeId, modes } = normalizeKiroSessionModeMetadata(response);
+    this.v3State = {
+      configOptions: options,
+      currentModeId,
+      modeIds: new Set(modes.map(mode => mode.id)),
+    };
   }
 
   private resolveReasoningEffort(
@@ -1178,7 +1242,12 @@ RewindableExecutionSession {
     let changed = false;
     void this.host.updateConfig((config, selection) => {
       const before = getCurrentKiroAgentModesConfig(config, selection);
-      const reconciled = reconcileKiroSessionAgentModesConfig(config, selection, { currentModeId, modes });
+      const reconciled = reconcileKiroSessionAgentModesConfig(
+        config,
+        selection,
+        { currentModeId, modes },
+        this.v3State !== null,
+      );
       changed = reconciled !== null
         && JSON.stringify(reconciled) !== JSON.stringify(before);
       return changed;

@@ -228,3 +228,37 @@ describe('kiroChatUIConfig.getModelSelectorLock', () => {
     });
   });
 });
+
+describe('V3 agent modes in the selector', () => {
+  function v3Settings(): Record<string, unknown> {
+    const settings = settingsWithModes();
+    reconcileKiroSessionAgentModes(settings, {
+      currentModeId: 'vibe',
+      modes: [
+        { id: 'vibe', name: 'Default' },
+        { id: 'plan', name: 'Plan' },
+        { id: 'autonomous', name: 'Autonomous', description: 'Autonomous agent execution' },
+      ],
+    }, true);
+    return settings;
+  }
+
+  it('replaces the V2 agent-list ids with the V3 session modes', () => {
+    const config = kiroChatUIConfig.getModeSelector?.(v3Settings());
+
+    expect(config?.options.map((option) => option.value)).toEqual(['vibe', 'plan', 'autonomous']);
+  });
+
+  it('warns on the autonomous mode that it can act without approval', () => {
+    const config = kiroChatUIConfig.getModeSelector?.(v3Settings());
+
+    expect(config?.options.find((option) => option.value === 'autonomous')?.description)
+      .toContain('without asking for approval');
+  });
+
+  it('does not add a warning to other modes', () => {
+    const config = kiroChatUIConfig.getModeSelector?.(v3Settings());
+
+    expect(config?.options.find((option) => option.value === 'plan')?.description).toBeUndefined();
+  });
+});

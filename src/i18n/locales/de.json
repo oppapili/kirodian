@@ -723,6 +723,7 @@
     },
     "kiro": {
       "cliName": "Kiro CLI",
+      "autonomousModeWarning": "Kann Tools ausführen, ohne um Genehmigung zu bitten.",
       "environment": {
         "name": "Kiro-Umgebungsvariablen",
         "desc": "Umgebungsvariablen, die nur an Kiro übergeben werden. Geheimnisse benutzerdefinierter Modelle bleiben in diesem Anbieter-Bereich und werden in der nativen Konfiguration über env_key referenziert."

@@ -723,6 +723,7 @@
     },
     "kiro": {
       "cliName": "Kiro CLI",
+      "autonomousModeWarning": "承認を求めずにツールを実行することがあります。",
       "environment": {
         "name": "Kiro の環境変数",
         "desc": "Kiro にのみ渡される環境変数です。カスタムモデルのシークレットはこのプロバイダーのスコープ内に保持され、ネイティブ設定から env_key で参照されます。"
