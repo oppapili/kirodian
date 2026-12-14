@@ -1,3 +1,4 @@
+import { getInstallationKey } from '@/core/device/InstallationKey';
 import { JSONRPCErrorResponse } from '@/core/rpc/JSONRPCTransport';
 import type {
   KiroExecutionNativeConnection,
@@ -53,6 +54,8 @@ function createFakeNative(
 
 interface SessionSetup {
   engine?: 'v2' | 'v3';
+  /** Modes a previous session persisted for this host (`agentModesByHost`). */
+  knownModeIds?: string[];
   native?: (calls: string[]) => Partial<KiroExecutionNativeConnection>;
   resumeSeed?: { providerSessionId?: string; providerState?: Record<string, unknown> };
 }
@@ -62,7 +65,20 @@ function createSession(setup: SessionSetup = {}) {
   const calls: string[] = [];
   const host = {
     clientVersion: '0.0.0-test',
-    config: { acpEngine: setup.engine ?? 'v2', enabled: true },
+    config: {
+      acpEngine: setup.engine ?? 'v2',
+      enabled: true,
+      ...(setup.knownModeIds
+        ? {
+          agentModesByHost: {
+            [getInstallationKey()]: {
+              currentModeId: null,
+              modes: setup.knownModeIds.map(id => ({ id, name: id })),
+            },
+          },
+        }
+        : {}),
+    },
     environmentText: '',
     locale: 'en',
     resolveCliPath: async () => 'kiro-cli-that-does-not-exist',
@@ -92,11 +108,13 @@ function createSession(setup: SessionSetup = {}) {
 
 function request(options: {
   instructions?: string;
-  permissionMode: 'normal' | 'yolo';
+  model?: string;
+  permissionMode: 'normal' | 'plan' | 'yolo';
   toolPolicy?: 'passive';
 }) {
   return {
     configuration: {
+      ...(options.model ? { model: options.model } : {}),
       permissionMode: options.permissionMode,
       systemInstructions: { instructions: options.instructions ?? '', kind: 'main-agent' },
     },
@@ -413,6 +431,81 @@ describe('KiroExecutionSession fork of a V3 conversation', () => {
     }
 
     expect(completed.map(event => event.nativeAssistantId)).toEqual(['reply-1-say']);
+    await session.dispose();
+  });
+});
+
+const V3_INITIALIZE = { agentCapabilities: { _meta: { kiro: {} } }, protocolVersion: 1 };
+
+describe('KiroExecutionSession initial mode of a new session', () => {
+  function modeSetup(setup: SessionSetup, metas: Array<Record<string, unknown> | null | undefined>): SessionSetup {
+    return {
+      ...setup,
+      native: () => ({
+        initialize: async () => (setup.engine === 'v3' ? V3_INITIALIZE : undefined),
+        loadSession: async request => {
+          metas.push(request._meta);
+          return {};
+        },
+        newSession: async request => {
+          metas.push(request._meta);
+          return { sessionId: 'provider-session-1' };
+        },
+      }) as Partial<KiroExecutionNativeConnection>,
+    };
+  }
+
+  it('should pass only the known mode in _meta.kiro to a new V3 session', async () => {
+    const metas: Array<Record<string, unknown> | null | undefined> = [];
+    const { session } = createSession(modeSetup({ engine: 'v3', knownModeIds: ['vibe', 'plan'] }, metas));
+
+    await runTurn(session, request({ model: 'kiro/claude-sonnet-5.5', permissionMode: 'plan' }));
+
+    expect(metas[0]?.kiro).toEqual({ modeId: 'plan' });
+    await session.dispose();
+  });
+
+  it('should not pass a mode that no earlier session confirmed', async () => {
+    const metas: Array<Record<string, unknown> | null | undefined> = [];
+    const { session } = createSession(modeSetup({ engine: 'v3', knownModeIds: ['vibe'] }, metas));
+
+    await runTurn(session, request({ permissionMode: 'plan' }));
+
+    expect(metas[0]).not.toHaveProperty('kiro');
+    await session.dispose();
+  });
+
+  it('should not pass a mode when nothing was persisted yet', async () => {
+    const metas: Array<Record<string, unknown> | null | undefined> = [];
+    const { session } = createSession(modeSetup({ engine: 'v3' }, metas));
+
+    await runTurn(session, request({ permissionMode: 'plan' }));
+
+    expect(metas[0]).not.toHaveProperty('kiro');
+    await session.dispose();
+  });
+
+  it('should not pass a mode to a V2 session', async () => {
+    const metas: Array<Record<string, unknown> | null | undefined> = [];
+    const { session } = createSession(modeSetup({ engine: 'v2', knownModeIds: ['kiro_default', 'kiro_planner'] }, metas));
+
+    await runTurn(session, request({ permissionMode: 'plan' }));
+
+    expect(metas[0]).not.toHaveProperty('kiro');
+    await session.dispose();
+  });
+
+  it('should not pass a mode to session/load', async () => {
+    const metas: Array<Record<string, unknown> | null | undefined> = [];
+    const { session } = createSession(modeSetup({
+      engine: 'v3',
+      knownModeIds: ['vibe', 'plan'],
+      resumeSeed: { providerSessionId: 'saved-session', providerState: { engine: 'v3' } },
+    }, metas));
+
+    await runTurn(session, request({ permissionMode: 'plan' }));
+
+    expect(metas[0]).not.toHaveProperty('kiro');
     await session.dispose();
   });
 });

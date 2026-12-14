@@ -88,6 +88,7 @@ import {
   applyKiroV3Mode,
   hasKiroModelConfigOption,
   type KiroV3SessionState,
+  pickKiroV3InitialModeId,
 } from './KiroSessionConfigOptions';
 import {
   normalizeKiroModelUpdateMetadata,
@@ -695,7 +696,7 @@ RewindableExecutionSession {
       );
     }
     const response = await native.newSession({
-      _meta: buildSessionMeta(request),
+      _meta: buildSessionMeta(request, this.resolveInitialV3ModeId(owner, request)),
       cwd: this.config.workingDirectory,
       mcpServers: [],
     });
@@ -753,6 +754,23 @@ RewindableExecutionSession {
     this.publishSessionModes(response);
     this.throwIfCancellationRequested(active);
     return loadedSessionId;
+  }
+
+  /**
+   * The mode to hand to a V3 `session/new` so it is active before the first prompt. The modes
+   * persisted from earlier sessions are the only confirmation available (`initialize` lists
+   * none), so a first-ever session passes nothing and `applyConfiguration` sets the mode.
+   * V2 ignores `_meta.kiro`, so it is not sent there.
+   */
+  private resolveInitialV3ModeId(
+    owner: KiroNativeOwner,
+    request: ProviderExecutionRequest | undefined,
+  ): string | null {
+    if (owner.engine !== 'v3' || !request) return null;
+    const requested = resolveKiroSelectedAgentModeConfig(this.host.config, this.host.selection)
+      ?? resolveKiroNativeMode(request);
+    const known = decodeKiroConfig(this.host.config, this.host.selection).currentAgentModes?.modes ?? [];
+    return pickKiroV3InitialModeId(requested, new Set(known.map(mode => mode.id)));
   }
 
   private buildSessionConfigurationKey(request: ProviderExecutionRequest): string {
@@ -1512,6 +1530,7 @@ function buildPromptBlocks(
 
 function buildSessionMeta(
   request: ProviderExecutionRequest | undefined,
+  initialModeId: string | null = null,
 ): Record<string, unknown> {
   if (!request) return {};
   const rawModel = request.configuration.model
@@ -1519,6 +1538,7 @@ function buildSessionMeta(
     : null;
   return {
     ...(rawModel ? { modelId: rawModel } : {}),
+    ...(initialModeId ? { kiro: { modeId: initialModeId } } : {}),
     yoloMode: request.configuration.permissionMode === 'yolo'
       || request.toolPolicy.kind === 'unrestricted',
   };
