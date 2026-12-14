@@ -58,7 +58,9 @@
       "errorNoSession": "沒有可用的工作階段 ID",
       "errorNoActiveTab": "沒有使用中的分頁",
       "commandNoMessages": "無法分叉：對話中沒有訊息",
-      "commandNoAssistantUuid": "無法分叉：沒有帶識別碼的助手回覆"
+      "commandNoAssistantUuid": "無法分叉：沒有帶識別碼的助手回覆",
+      "errorKiroUnsupported": "fork 需要 V3 引擎",
+      "errorKiroEmptySession": "此對話還沒有可供 fork 的回覆"
     },
     "quote": {
       "buttonLabel": "引用"
@@ -726,7 +728,7 @@
       "autonomousModeWarning": "可能在不請求核准的情況下執行工具。",
       "acpEngine": {
         "name": "ACP 引擎",
-        "desc": "Kirodian 啟動的 kiro-cli 引擎。預設為 V3。以 V3 建立的對話無法用 V2 開啟，V3 上部分功能尚未支援（見 README）。要使用自訂代理、fork 和 rewind，請切換到 V2。Safe 模式遵循你的 Kiro 權限設定。",
+        "desc": "Kirodian 啟動的 kiro-cli 引擎。預設為 V3。以 V3 建立的對話無法用 V2 開啟，V3 上部分功能尚未支援（見 README）。要使用自訂代理和 rewind，請切換到 V2。Safe 模式遵循你的 Kiro 權限設定。",
         "v2": "V2",
         "v3": "V3（預設）",
         "mismatch": "Kirodian 選擇了 {selected} 引擎，但 kiro-cli 啟動的是 {actual} 引擎。請檢查 ACP 引擎設定。V3 需要 kiro-cli 2.36 或更新版本。要使用 V2，請選擇 設定 -> Kirodian -> Kiro -> ACP 引擎 -> V2。",

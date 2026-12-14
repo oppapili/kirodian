@@ -78,3 +78,19 @@ describe('KiroConversationHistoryService V3 sessions', () => {
     expect(result.messages).toEqual([]);
   });
 });
+
+describe('KiroConversationHistoryService fork state', () => {
+  const service = new KiroConversationHistoryService();
+
+  it('should record the engine of the parent so the child is opened by the same engine', () => {
+    const state = service.buildForkProviderState('parent', 'reply-1-say', { engine: 'v3' });
+
+    expect(state).toEqual({ engine: 'v3', forkSource: { resumeAt: 'reply-1-say', sessionId: 'parent' } });
+  });
+
+  it('should record no engine for a parent without one', () => {
+    const state = service.buildForkProviderState('parent', 'reply-1-say', {});
+
+    expect(state).toEqual({ forkSource: { resumeAt: 'reply-1-say', sessionId: 'parent' } });
+  });
+});

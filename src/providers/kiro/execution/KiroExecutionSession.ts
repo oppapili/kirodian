@@ -28,6 +28,7 @@ import { t } from '../../../i18n/i18n';
 import {
   type ACPContentBlock,
   ACPExecutionEventNormalizer,
+  type ACPForkSessionRequest,
   ACPInteractionController,
   type ACPPromptResponse,
   type ACPSessionConfigOption,
@@ -44,10 +45,7 @@ import {
   reconcileKiroSessionAgentModesConfig,
   resolveKiroSelectedAgentModeConfig,
 } from '../config';
-import {
-  resolveKiroSessionCwd,
-  resolveKiroSessionDirectory,
-} from '../history/KiroHistoryPathResolver';
+import { resolveKiroSessionDirectory } from '../history/KiroHistoryPathResolver';
 import {
   decodeKiroModelId,
   findKiroModel,
@@ -65,7 +63,9 @@ import {
 import { resolveKiroACPLaunch } from '../runtime/KiroACPLaunchArgs';
 import { waitForKiroCancelDelivery } from '../runtime/KiroCancelDelivery';
 import {
+  advertisesKiroForkByMessageId,
   assertKiroSessionOpenable,
+  KIRO_FORK_EMPTY_SESSION_DETAIL,
   resolveKiroInitializedEngine,
   resolveKiroLaunchEngine,
 } from '../runtime/KiroEngine';
@@ -183,6 +183,8 @@ interface ActiveExecution {
   readonly abortController: AbortController;
   accepted: boolean;
   readonly cancellationGeneration: number;
+  /** First main-agent reply message id of this turn (`_meta.kiro.replayId`); the anchor a fork resumes at. */
+  nativeAssistantId?: string;
   readonly normalizer: ACPExecutionEventNormalizer;
   readonly request: ProviderExecutionRequest;
   readonly run: KiroExecutionRunState;
@@ -192,6 +194,8 @@ interface ActiveExecution {
 interface KiroNativeOwner {
   /** The engine that answered `initialize`; set once startup completes. */
   engine: KiroEngine;
+  /** Whether `initialize` advertised `session/fork` with `_meta.kiro.messageId`. */
+  forkByMessageId: boolean;
   readonly generation: number;
   initialized: boolean;
   loadedSessionConfigurationKey: string | null;
@@ -567,6 +571,7 @@ RewindableExecutionSession {
     });
     const owner: KiroNativeOwner = {
       engine: resolveKiroLaunchEngine(args),
+      forkByMessageId: false,
       generation,
       initialized: false,
       loadedSessionConfigurationKey: null,
@@ -606,6 +611,7 @@ RewindableExecutionSession {
       }) ?? (() => {});
       const initializeResponse = await native.initialize();
       owner.engine = resolveKiroInitializedEngine(selectedEngine, initializeResponse ?? undefined);
+      owner.forkByMessageId = advertisesKiroForkByMessageId(initializeResponse ?? undefined);
       if (
         quarantineGeneration !== this.quarantineGeneration
         || this.disposed
@@ -658,33 +664,19 @@ RewindableExecutionSession {
     }
     const state = parseKiroProviderState(this.providerState);
     if (state.forkSource && !this.forkApplied) {
-      if (!native.fork || !state.forkSourceSessionDirectory) {
-        throw new Error('Kiro fork metadata is incomplete.');
-      }
-      const targetPromptIndex = await this.options.resolvePromptIndex?.(
-        state.forkSourceSessionDirectory,
-        state.forkSource.sessionId,
-        state.forkSource.resumeAt,
-      );
-      this.throwIfCancellationRequested(active);
-      if (targetPromptIndex === null || targetPromptIndex === undefined) {
-        throw new Error('The Kiro fork checkpoint could not be located.');
+      // The child belongs to the engine of its parent, and only V3 can fork.
+      assertKiroSessionOpenable(state.engine, owner.engine, state.forkSource.sessionId);
+      if (!owner.forkByMessageId || !native.forkSession) {
+        throw new Error(t('chat.fork.errorKiroUnsupported'));
       }
       const sessionId = await this.createForkSession(
         native,
         state.forkSource.sessionId,
         {
-          newCwd: this.config.workingDirectory,
-          ...(request?.configuration.model
-            ? { newModelId: decodeKiroModelId(request.configuration.model) ?? undefined }
-            : {}),
-          sourceCwd: resolveKiroSessionCwd(
-            state.forkSourceSessionDirectory,
-            state.forkSource.sessionId,
-          )
-            ?? this.config.workingDirectory,
-          sourceSessionId: state.forkSource.sessionId,
-          targetPromptIndex,
+          _meta: { kiro: { messageId: state.forkSource.resumeAt } },
+          cwd: this.config.workingDirectory,
+          mcpServers: [],
+          sessionId: state.forkSource.sessionId,
         },
       );
       this.throwIfCancellationRequested(active);
@@ -924,6 +916,7 @@ RewindableExecutionSession {
       });
       return;
     }
+    if (active.acceptingLiveOutput) active.nativeAssistantId ??= readKiroReplyMessageId(notification.update);
     const result = active.normalizer.normalize(notification.update);
     if (result.metadata?.type === 'commands') {
       // V3 frames list sub-agents next to skills; keep only the skills there.
@@ -970,6 +963,7 @@ RewindableExecutionSession {
     this.updateSnapshot('idle');
     this.emitCurrentSnapshot();
     active.run.finish({
+      ...(active.nativeAssistantId ? { nativeAssistantId: active.nativeAssistantId } : {}),
       providerPayload: response,
       reason: mapStopReason(response.stopReason),
       scope: this.nextScope(active),
@@ -1073,22 +1067,25 @@ RewindableExecutionSession {
   private createForkSession(
     native: KiroExecutionNativeConnection,
     sourceSessionId: string,
-    request: Parameters<NonNullable<KiroExecutionNativeConnection['fork']>>[0],
+    request: ACPForkSessionRequest,
   ): Promise<string> {
     if (this.forkCreationFlight) return this.forkCreationFlight;
-    const fork = native.fork?.bind(native);
-    if (!fork) return Promise.reject(new Error('Kiro fork metadata is incomplete.'));
+    const fork = native.forkSession?.bind(native);
+    if (!fork) return Promise.reject(new Error(t('chat.fork.errorKiroUnsupported')));
 
     const flight = (async () => {
-      const response = await fork(request);
-      if (!response.newSessionId.trim()) {
+      const response = await fork(request).catch((error: unknown) => {
+        // Kiro answers an empty parent with a bare "Internal error" and the reason in `data`.
+        if (describeErrorResponse(error)?.includes(KIRO_FORK_EMPTY_SESSION_DETAIL)) {
+          throw new Error(t('chat.fork.errorKiroEmptySession'));
+        }
+        throw error;
+      });
+      if (!response.sessionId?.trim() || response.sessionId === sourceSessionId) {
         throw new Error('Kiro returned a fork without a child session.');
       }
-      this.adoptForkSession(response.newSessionId);
-      if (response.parentSessionId !== sourceSessionId) {
-        throw new Error('Kiro returned a fork for an unexpected parent session.');
-      }
-      return response.newSessionId;
+      this.adoptForkSession(response.sessionId);
+      return response.sessionId;
     })();
     this.forkCreationFlight = flight;
     flight.then(
@@ -1601,6 +1598,18 @@ export function describeErrorResponse(error: unknown): string | undefined {
   } catch {
     return undefined;
   }
+}
+
+/**
+ * Reads the V3 message id of a main-agent reply chunk. The same id comes back as
+ * `_meta.kiro.messageId` when the session is replayed, and `session/fork` accepts it. A
+ * subagent's chunk carries `agentSubtaskId` and belongs to its tool call.
+ */
+function readKiroReplyMessageId(update: ACPSessionNotification['update']): string | undefined {
+  if (update.sessionUpdate !== 'agent_message_chunk') return undefined;
+  const meta = (update as { _meta?: { kiro?: Record<string, unknown> } })._meta?.kiro;
+  if (!meta || typeof meta.agentSubtaskId === 'string') return undefined;
+  return typeof meta.replayId === 'string' && meta.replayId ? meta.replayId : undefined;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { JSONRPCErrorResponse } from '@/core/rpc/JSONRPCTransport';
 import type {
   KiroExecutionNativeConnection,
   KiroExecutionNativeCreateOptions,
@@ -13,7 +14,7 @@ interface FakeNative extends KiroExecutionNativeConnection {
 /** Behaves like the real connection: every request after shutdown() fails like a closed pipe. */
 function createFakeNative(
   options: KiroExecutionNativeCreateOptions,
-  extra: Partial<KiroExecutionNativeConnection> = {},
+  overrides: Partial<KiroExecutionNativeConnection> = {},
 ): FakeNative {
   const calls: string[] = [];
   let closed = false;
@@ -40,15 +41,22 @@ function createFakeNative(
       calls.push('shutdown');
       closed = true;
     },
-    ...extra,
+    ...overrides,
   } as unknown as FakeNative;
 }
 
-function createSession() {
+interface SessionSetup {
+  engine?: 'v2' | 'v3';
+  native?: (calls: string[]) => Partial<KiroExecutionNativeConnection>;
+  resumeSeed?: { providerSessionId?: string; providerState?: Record<string, unknown> };
+}
+
+function createSession(setup: SessionSetup = {}) {
   const natives: FakeNative[] = [];
+  const calls: string[] = [];
   const host = {
     clientVersion: '0.0.0-test',
-    config: { acpEngine: 'v2', enabled: true },
+    config: { acpEngine: setup.engine ?? 'v2', enabled: true },
     environmentText: '',
     locale: 'en',
     resolveCliPath: async () => 'kiro-cli-that-does-not-exist',
@@ -60,19 +68,20 @@ function createSession() {
       interactionPort: {} as never,
       lifecycle: 'persistent',
       nativePersistence: 'enabled',
+      ...(setup.resumeSeed ? { resumeSeed: setup.resumeSeed } : {}),
       workingDirectory: '/tmp/kirodian-test-vault',
     } as never,
     {
       nativeFactory: {
         create: options => {
-          const native = createFakeNative(options);
+          const native = createFakeNative(options, setup.native?.(calls));
           natives.push(native);
           return native;
         },
       },
     },
   );
-  return { natives, session };
+  return { calls, natives, session };
 }
 
 function request(options: { instructions?: string; permissionMode: 'normal' | 'yolo' }) {
@@ -193,6 +202,142 @@ describe('KiroExecutionSession loaded context', () => {
     }
 
     expect(notices.filter(message => message.includes('broken'))).toHaveLength(1);
+    await session.dispose();
+  });
+});
+
+const V3_FORK_INITIALIZE = {
+  agentCapabilities: {
+    _meta: { kiro: { checkpoints: true } },
+    sessionCapabilities: { fork: { _meta: { kiro: { messageId: true } } } },
+  },
+  protocolVersion: 1,
+};
+
+const PENDING_FORK = {
+  providerState: { engine: 'v3', forkSource: { resumeAt: 'reply-1-say', sessionId: 'parent-session' } },
+};
+
+describe('KiroExecutionSession fork of a V3 conversation', () => {
+  function forkSetup(overrides: Partial<KiroExecutionNativeConnection> = {}): SessionSetup {
+    return {
+      engine: 'v3',
+      native: calls => ({
+        forkSession: async request => {
+          calls.push(`fork:${request.sessionId}:${JSON.stringify(request._meta)}`);
+          return { sessionId: 'child-session' };
+        },
+        initialize: async () => V3_FORK_INITIALIZE,
+        loadSession: async request => {
+          calls.push(`load:${request.sessionId}`);
+          return {};
+        },
+        ...overrides,
+      }) as Partial<KiroExecutionNativeConnection>,
+      resumeSeed: PENDING_FORK,
+    };
+  }
+
+  it('should fork the parent at the message and load the child instead of creating a session', async () => {
+    const { calls, session } = createSession(forkSetup());
+
+    await runTurn(session, request({ permissionMode: 'normal' }));
+
+    expect(calls).toEqual([
+      'fork:parent-session:{"kiro":{"messageId":"reply-1-say"}}',
+      'load:child-session',
+    ]);
+    await session.dispose();
+  });
+
+  it('should prompt the child session after the fork', async () => {
+    const prompted: string[] = [];
+    const { natives, session } = createSession(forkSetup({
+      prompt: async request => {
+        prompted.push(request.sessionId);
+        return { stopReason: 'end_turn' };
+      },
+    }));
+
+    await runTurn(session, request({ permissionMode: 'normal' }));
+
+    expect({ child: session.getSnapshot().providerSessionId, natives: natives.length, prompted })
+      .toEqual({ child: 'child-session', natives: 1, prompted: ['child-session'] });
+    await session.dispose();
+  });
+
+  it('should fail with the V3-only message when initialize did not advertise fork', async () => {
+    const { session } = createSession(forkSetup({
+      initialize: async () => ({ agentCapabilities: { _meta: { kiro: {} } }, protocolVersion: 1 }),
+    }));
+
+    const result = await runTurn(session, request({ permissionMode: 'normal' }));
+
+    expect(result.message).toBe('Fork needs the V3 engine');
+    await session.dispose();
+  });
+
+  it('should refuse to fork a V3 session when the V2 engine is launched', async () => {
+    const { session } = createSession({
+      ...forkSetup({ initialize: async () => ({ protocolVersion: 1 }) }),
+      engine: 'v2',
+    });
+
+    const result = await runTurn(session, request({ permissionMode: 'normal' }));
+
+    expect(result.message).toMatch(/created by the V3 engine/);
+    await session.dispose();
+  });
+
+  it('should explain an empty parent instead of showing a bare internal error', async () => {
+    const { session } = createSession(forkSetup({
+      forkSession: async () => {
+        throw new JSONRPCErrorResponse('session/fork', -32603, 'Internal error', {
+          details: 'No effective messages to fork from',
+        });
+      },
+    }));
+
+    const result = await runTurn(session, request({ permissionMode: 'normal' }));
+
+    expect(result.message).toBe('This conversation has no reply to fork from yet');
+    await session.dispose();
+  });
+
+  it('should complete a turn with the id of the first main-agent reply so the reply can be forked', async () => {
+    let listener: Parameters<KiroExecutionNativeConnection['onNotification']>[0] = () => {};
+    const { session } = createSession({
+      engine: 'v3',
+      native: () => ({
+        initialize: async () => V3_FORK_INITIALIZE,
+        onNotification: next => {
+          listener = next;
+          return () => {};
+        },
+        prompt: async request => {
+          const chunk = (replayId: string, subtask?: string) => ({
+            sessionId: request.sessionId,
+            update: {
+              _meta: { kiro: { replayId, ...(subtask ? { agentSubtaskId: subtask } : {}) } },
+              content: { text: 'hi', type: 'text' },
+              sessionUpdate: 'agent_message_chunk',
+            },
+          }) as never;
+          listener(chunk('subagent-say', 'task-1'), 'standard');
+          listener(chunk('reply-1-say'), 'standard');
+          listener(chunk('reply-2-say'), 'standard');
+          return { stopReason: 'end_turn' };
+        },
+      }) as Partial<KiroExecutionNativeConnection>,
+    });
+
+    const run = session.execute(request({ permissionMode: 'normal' }));
+    const completed: Array<{ nativeAssistantId?: string }> = [];
+    for await (const event of run.events) {
+      if (event.type === 'turn_completed') completed.push(event);
+    }
+
+    expect(completed.map(event => event.nativeAssistantId)).toEqual(['reply-1-say']);
     await session.dispose();
   });
 });

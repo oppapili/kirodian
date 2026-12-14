@@ -53,3 +53,16 @@ export function resolveKiroInitializedEngine(
   }
   return actual;
 }
+
+/**
+ * True when `initialize` advertised `sessionCapabilities.fork` with `_meta.kiro.messageId`, so
+ * `session/fork` may be sent with a message id. Only an advertised extension is used.
+ */
+export function advertisesKiroForkByMessageId(response: ACPInitializeResponse | undefined): boolean {
+  const meta = response?.agentCapabilities?.sessionCapabilities?.fork?._meta as
+    { kiro?: { messageId?: unknown } } | null | undefined;
+  return meta?.kiro?.messageId === true;
+}
+
+/** The `data.details` text kiro-cli V3 returns when a session has no turn to fork from (3.10.2). */
+export const KIRO_FORK_EMPTY_SESSION_DETAIL = 'No effective messages to fork from';
