@@ -8,6 +8,7 @@ import { type KiroLoadedContextEvent, KiroLoadedContextStore } from '@/providers
 
 interface FakeNative extends KiroExecutionNativeConnection {
   readonly calls: string[];
+  readonly prompts: string[];
   readonly options: KiroExecutionNativeCreateOptions;
 }
 
@@ -17,6 +18,7 @@ function createFakeNative(
   overrides: Partial<KiroExecutionNativeConnection> = {},
 ): FakeNative {
   const calls: string[] = [];
+  const prompts: string[] = [];
   let closed = false;
   const live = <T>(name: string, value: T) => async (): Promise<T> => {
     calls.push(name);
@@ -25,6 +27,7 @@ function createFakeNative(
   };
   return {
     calls,
+    prompts,
     options,
     cancel: () => {},
     initialize: live('initialize', undefined),
@@ -33,7 +36,10 @@ function createFakeNative(
     loadSession: live('loadSession', {}),
     newSession: live('newSession', { sessionId: 'provider-session-1' }),
     onNotification: () => () => {},
-    prompt: live('prompt', { stopReason: 'end_turn' }),
+    prompt: async (params: { prompt: Array<{ text?: string }> }) => {
+      prompts.push(params.prompt.map(block => block.text ?? '').join(''));
+      return live('prompt', { stopReason: 'end_turn' })();
+    },
     setConfigOption: live('setConfigOption', {}),
     setMode: live('setMode', {}),
     setModel: live('setModel', {}),
@@ -84,7 +90,11 @@ function createSession(setup: SessionSetup = {}) {
   return { calls, natives, session };
 }
 
-function request(options: { instructions?: string; permissionMode: 'normal' | 'yolo' }) {
+function request(options: {
+  instructions?: string;
+  permissionMode: 'normal' | 'yolo';
+  toolPolicy?: 'passive';
+}) {
   return {
     configuration: {
       permissionMode: options.permissionMode,
@@ -92,7 +102,7 @@ function request(options: { instructions?: string; permissionMode: 'normal' | 'y
     },
     input: [{ text: 'hello', type: 'text' }],
     signal: new AbortController().signal,
-    toolPolicy: { kind: 'provider-default' },
+    toolPolicy: { kind: options.toolPolicy ?? 'provider-default' },
   } as never;
 }
 
@@ -127,14 +137,79 @@ describe('KiroExecutionSession turn after a session configuration change', () =>
     await session.dispose();
   });
 
-  it('should send the second turn to the restarted process when the system prompt changes', async () => {
+  it('should not restart the native process when the instructions change', async () => {
     const { natives, session } = createSession();
     await runTurn(session, request({ instructions: 'first', permissionMode: 'normal' }));
+    await runTurn(session, request({ instructions: 'second', permissionMode: 'normal' }));
 
-    const second = await runTurn(session, request({ instructions: 'second', permissionMode: 'normal' }));
+    expect(natives).toHaveLength(1);
+    await session.dispose();
+  });
+});
 
-    expect(second).toEqual({ message: undefined, terminal: 'turn_completed' });
-    expect(natives[1].calls).toContain('prompt');
+describe.each(['v2', 'v3'] as const)('KiroExecutionSession instructions tail on %s', engine => {
+  const tail = (text: string) => `\n\n<kirodian_instructions>\n${text}\n</kirodian_instructions>`;
+
+  it('should append the instructions to the end of the first prompt', async () => {
+    const { natives, session } = createSession({ engine });
+
+    await runTurn(session, request({ instructions: 'Use wikilinks.', permissionMode: 'normal' }));
+
+    expect(natives[0].prompts[0]).toBe(`hello${tail('Use wikilinks.')}`);
+    await session.dispose();
+  });
+
+  it('should not append the instructions to the second prompt', async () => {
+    const { natives, session } = createSession({ engine });
+    await runTurn(session, request({ instructions: 'Use wikilinks.', permissionMode: 'normal' }));
+
+    await runTurn(session, request({ instructions: 'Use wikilinks.', permissionMode: 'normal' }));
+
+    expect(natives[0].prompts[1]).toBe('hello');
+    await session.dispose();
+  });
+
+  it('should not append the instructions when the conversation is resumed with session/load', async () => {
+    const { natives, session } = createSession({
+      engine,
+      resumeSeed: { providerSessionId: 'provider-session-1', providerState: { engine } },
+    });
+
+    await runTurn(session, request({ instructions: 'Use wikilinks.', permissionMode: 'normal' }));
+
+    expect(natives[0].prompts[0]).toBe('hello');
+    await session.dispose();
+  });
+
+  it('should append the no-tools rule to a passive request', async () => {
+    const { natives, session } = createSession({ engine });
+
+    await runTurn(session, request({ instructions: 'Title it.', permissionMode: 'normal', toolPolicy: 'passive' }));
+
+    expect(natives[0].prompts[0]).toContain('Title it.\n\nDo not use any tools for this request.');
+    await session.dispose();
+  });
+
+  it('should keep the tail last and not repeat the user text on a history replay turn', async () => {
+    const { natives, session } = createSession({ engine });
+    const req = request({ instructions: 'Use wikilinks.', permissionMode: 'normal' }) as { conversationHistory?: unknown };
+    req.conversationHistory = [
+      { content: 'hello', id: 'u1', role: 'user', timestamp: 1 },
+      { content: 'hi', id: 'a1', role: 'assistant', timestamp: 2 },
+    ];
+
+    await runTurn(session, req);
+
+    expect(natives[0].prompts[0].endsWith(tail('Use wikilinks.'))).toBe(true);
+    await session.dispose();
+  });
+
+  it('should append nothing when there are no instructions', async () => {
+    const { natives, session } = createSession({ engine });
+
+    await runTurn(session, request({ permissionMode: 'normal' }));
+
+    expect(natives[0].prompts[0]).toBe('hello');
     await session.dispose();
   });
 });

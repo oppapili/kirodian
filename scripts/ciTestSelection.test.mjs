@@ -120,9 +120,9 @@ test('scheduled and reusable verification retain full coverage', () => {
 
 test('real dependency graph preserves prompt and provider coverage without Collab suites', () => {
   const relatedTests = JSON.parse(execFileSync(process.execPath, [
-    'scripts/list-related-tests.mjs', 'src/core/prompt/mainAgent.ts',
+    'scripts/list-related-tests.mjs', 'src/core/prompt/promptContext.ts',
   ], { encoding: 'utf8' })).map(file => file.split(path.sep).join('/'));
-  assert.ok(relatedTests.some(file => file.endsWith('/core/prompt/mainAgent.systemPrompt.test.ts')));
+  assert.ok(relatedTests.some(file => file.endsWith('/core/prompt/promptContext.test.ts')));
   assert.ok(relatedTests.some(file => file.includes('/providers/')));
   assert.equal(relatedTests.some(file => /collab/i.test(file)), false);
 });

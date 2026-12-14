@@ -14,13 +14,16 @@ import { escapePromptXMLAttribute } from './promptXML';
 
 const LINKED_CONTENT_TAG = 'linked_content';
 
+/** Tag a provider wraps its first-turn instructions in; hidden from displayed history like the other context tags. */
+export const KIRODIAN_INSTRUCTIONS_TAG = 'kirodian_instructions';
+
 /**
  * Pattern to match XML context tags appended to prompts.
  * These tags are always preceded by \n\n separator.
  * Matches: linked_note/current_note, editor_selection (with attributes), editor_cursor (with attributes),
- * context_files, canvas_selection, browser_selection
+ * context_files, canvas_selection, browser_selection, kirodian_instructions
  */
-const XML_CONTEXT_PATTERN = /\n\n<(?:linked_content|linked_note|current_note|editor_selection|editor_cursor|context_files|context_sessions|canvas_selection|browser_selection)[\s>]/;
+const XML_CONTEXT_PATTERN = /\n\n<(?:linked_content|linked_note|current_note|editor_selection|editor_cursor|context_files|context_sessions|canvas_selection|browser_selection|kirodian_instructions)[\s>]/;
 const BRACKET_CONTEXT_PATTERN = /\n\[(?:Current note|Editor selection from|Browser selection from|Canvas selection from)\b/;
 
 export function formatLinkedContent(contentPath: string): string {
@@ -104,6 +107,7 @@ export function extractUserQuery(prompt: string): string {
     .replace(/<context_files>[\s\S]*?<\/context_files>\s*/g, '')
     .replace(/<canvas_selection[\s\S]*?<\/canvas_selection>\s*/g, '')
     .replace(/<browser_selection[\s\S]*?<\/browser_selection>\s*/g, '')
+    .replace(/<kirodian_instructions>[\s\S]*?<\/kirodian_instructions>\s*/g, '')
     .trim();
 }
 
