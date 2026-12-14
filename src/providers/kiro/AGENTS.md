@@ -24,11 +24,10 @@ transport in `src/providers/acp/` and keeps Kiro-specific policy here.
 | Area | Owns |
 | --- | --- |
 | `execution/` | process/session binding, native connection, interaction routing, snapshots, recovery, agent-mode/model metadata reconciliation |
-| `runtime/` | CLI resolution, `_kiro.dev/*` notification normalization, model-catalog + agent-catalog discovery/coordination, agent model lock, environment construction, cancel delivery, session meta |
+| `runtime/` | CLI resolution, `_kiro.dev/*` notification normalization, model-catalog + agent-catalog discovery/coordination, agent model lock, environment construction, cancel delivery |
 | `history/` | native-history discovery and replay projection — both the legacy v1 (`<encoded-cwd>/<sessionId>/updates.jsonl`) and the v2 flat layout (`<root>/cli/<sessionId>.jsonl`) |
 | `commands/` and `app/` | slash-command + skill catalog, command metadata probe, workspace services |
 | `normalization/` | tool-call, subagent, and lifecycle-tool-name normalization |
-| `prompt/` | system-prompt construction |
 | `ui/` | chat UI config and the settings tab |
 | `types.ts` and `settings.ts` | typed `KiroProviderState` and provider settings |
 
