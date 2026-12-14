@@ -54,7 +54,7 @@ export function renderKiroNativeSessionsSection(
   service: KiroNativeSessionService,
 ): void {
   new Setting(container).setName(t('settings.kiro.nativeSessions.name')).setHeading();
-  let listEl!: HTMLElement;
+  const listEl = container.createDiv();
   const deps: KiroNativeSessionDeleteDeps = {
     confirmDelete: session => confirm(
       context.plugin.app,
@@ -93,7 +93,8 @@ export function renderKiroNativeSessionsSection(
     .addButton(button => button
       .setButtonText(t('settings.kiro.nativeSessions.load'))
       .onClick(() => { void load(); }));
-  listEl = container.createDiv();
+  // The Setting row above is appended after listEl was created; move the list below it.
+  container.appendChild(listEl);
 }
 
 function renderMine(
@@ -107,7 +108,7 @@ function renderMine(
     const setting = describe(new Setting(listEl), session);
     setting.addButton(button => button
       .setButtonText(t('common.delete'))
-      .setWarning()
+      .setDestructive()
       .onClick(async () => {
         button.setDisabled(true);
         try {
