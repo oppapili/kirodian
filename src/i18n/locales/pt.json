@@ -734,6 +734,21 @@
         "mismatch": "O Kirodian escolheu o motor {selected}, mas o kiro-cli iniciou o motor {actual}. Verifique a configuração do motor ACP. O V3 exige kiro-cli 2.36 ou posterior. Para usar o V2, escolha Configurações -> Kirodian -> Kiro -> Motor ACP -> V2.",
         "olderCli": "O motor ACP está em V3, mas este kiro-cli é anterior à 2.36 e não consegue selecioná-lo. Atualize o kiro-cli ou escolha Configurações -> Kirodian -> Kiro -> Motor ACP -> V2."
       },
+      "nativeSessions": {
+        "name": "Sessões do kiro-cli (V3)",
+        "desc": "Lista as sessões do armazenamento V3 do kiro-cli. Só as sessões salvas pelo Kirodian podem ser excluídas; as criadas por outros clientes são somente leitura.",
+        "load": "Carregar lista de sessões",
+        "loading": "Carregando sessões...",
+        "loadFailed": "Não foi possível carregar a lista de sessões: {message}",
+        "mineHeading": "Criadas pelo Kirodian ({count})",
+        "othersSummary": "Criadas por outros clientes, somente leitura ({count})",
+        "othersMore": "...e mais {count} não exibidas.",
+        "confirm": "Excluir a sessão do kiro-cli \"{title}\"?\n\nIsso remove a sessão do kiro-cli e a conversa do Kirodian que a usa. Não é possível desfazer.",
+        "deleted": "Sessão excluída.",
+        "running": "Esta sessão está em execução. Pare-a primeiro.",
+        "notOwned": "Esta sessão não foi criada pelo Kirodian e não pode ser excluída.",
+        "deleteFailed": "Não foi possível excluir a sessão: {message}"
+      },
       "environment": {
         "name": "Variáveis de ambiente do Kiro",
         "desc": "Variáveis de ambiente passadas somente ao Kiro. Os segredos de modelos personalizados permanecem no escopo deste provedor e são referenciados pela configuração nativa por env_key."

@@ -734,6 +734,21 @@
         "mismatch": "Kirodian a choisi le moteur {selected}, mais kiro-cli a démarré le moteur {actual}. Vérifiez le réglage du moteur ACP. V3 nécessite kiro-cli 2.36 ou plus récent. Pour utiliser V2, choisissez Réglages -> Kirodian -> Kiro -> Moteur ACP -> V2.",
         "olderCli": "Le moteur ACP est réglé sur V3, mais ce kiro-cli est antérieur à 2.36 et ne peut pas le choisir. Mettez à jour kiro-cli ou choisissez Réglages -> Kirodian -> Kiro -> Moteur ACP -> V2."
       },
+      "nativeSessions": {
+        "name": "Sessions kiro-cli (V3)",
+        "desc": "Liste les sessions du stockage V3 de kiro-cli. Seules les sessions enregistrées par Kirodian peuvent être supprimées ; celles créées par d'autres clients sont en lecture seule.",
+        "load": "Charger la liste des sessions",
+        "loading": "Chargement des sessions...",
+        "loadFailed": "Impossible de charger la liste des sessions : {message}",
+        "mineHeading": "Créées par Kirodian ({count})",
+        "othersSummary": "Créées par d'autres clients, lecture seule ({count})",
+        "othersMore": "...et {count} autres non affichées.",
+        "confirm": "Supprimer la session kiro-cli « {title} » ?\n\nCela supprime la session de kiro-cli et la conversation Kirodian qui l'utilise. Cette action est irréversible.",
+        "deleted": "Session supprimée.",
+        "running": "Cette session est en cours d'exécution. Arrêtez-la d'abord.",
+        "notOwned": "Cette session n'a pas été créée par Kirodian et ne peut pas être supprimée.",
+        "deleteFailed": "Impossible de supprimer la session : {message}"
+      },
       "environment": {
         "name": "Variables d'environnement de Kiro",
         "desc": "Variables d'environnement transmises uniquement à Kiro. Les secrets des modèles personnalisés restent dans la portée de ce fournisseur et sont référencés depuis la configuration native via env_key."

@@ -4,6 +4,7 @@ import * as path from 'node:path';
 import type { ACPInitializeResponse } from '@/providers/acp';
 import {
   advertisesKiroForkByMessageId,
+  advertisesKiroSessionListAndDelete,
   assertKiroSessionOpenable,
   resolveKiroInitializedEngine,
   resolveKiroLaunchEngine,
@@ -111,5 +112,23 @@ describe('advertisesKiroForkByMessageId', () => {
 
   it('should refuse an initialize response that lists no fork', () => {
     expect(advertisesKiroForkByMessageId({ protocolVersion: 1 } as ACPInitializeResponse)).toBe(false);
+  });
+});
+
+describe('advertisesKiroSessionListAndDelete', () => {
+  const withCapabilities = (sessionCapabilities: Record<string, unknown>) => (
+    { agentCapabilities: { sessionCapabilities }, protocolVersion: 1 } as ACPInitializeResponse
+  );
+
+  it('should accept a response that advertises both list and delete', () => {
+    expect(advertisesKiroSessionListAndDelete(withCapabilities({ delete: {}, list: {} }))).toBe(true);
+  });
+
+  it('should refuse the V2 response whose session capabilities are empty', () => {
+    expect(advertisesKiroSessionListAndDelete(withCapabilities({}))).toBe(false);
+  });
+
+  it('should refuse a response that advertises only list', () => {
+    expect(advertisesKiroSessionListAndDelete(withCapabilities({ list: {} }))).toBe(false);
   });
 });

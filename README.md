@@ -68,6 +68,16 @@ On a conversation created with the V3 engine, the fork button on a reply starts 
 - **Needs a finished reply:** a conversation with no completed reply, or a reply that was cancelled, cannot be forked.
 - **Files are not touched:** rewinding file changes (checkpoints) is not supported yet.
 
+### kiro-cli sessions (V3)
+
+**Settings -> Kirodian -> Kiro -> kiro-cli sessions (V3)** lists the sessions in kiro-cli's V3 store and deletes the ones Kirodian created. Kirodian sends `session/list` and `session/delete` only when `kiro-cli` advertises them in `initialize`.
+
+- **How to use:** press **Load session list**. Sessions that belong to a Kirodian conversation are listed first, each with a **Delete** button. Sessions created by other clients are listed in a collapsed, read-only group (the newest 50).
+- **Only Kirodian's own sessions can be deleted:** Kirodian compares the session id with the ids its conversations have saved, both when you press **Delete** and again right before the request is sent. Anything else is refused.
+- **Delete asks first:** the dialog says the deletion cannot be undone. It removes the session from kiro-cli and deletes the Kirodian conversation that uses it. A conversation that is running is not deleted.
+- **What it removes:** on kiro-cli 3.10.2 (V3) `session/delete` removed the session's own folder in `~/.kiro/sessions/<workspace hash>/`. The workspace folder stays. It does not remove V2 history files (`~/.kiro/sessions/cli/`), and a V2 session is not listed.
+- **V3 only:** the section is hidden while the ACP engine is V2.
+
 ### Model credit rate
 
 - **What it shows:** in the model selector, each model's description ends with the rate kiro-cli reports, for example `Claude Sonnet 5.5 model with 1M context window · 1.3 Credit`. The unit is shown as reported, because what a multiplier means depends on your Kiro plan.

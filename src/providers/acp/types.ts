@@ -161,6 +161,33 @@ export interface ACPForkSessionResponse {
   sessionId: ACPSessionId;
 }
 
+export interface ACPListSessionsRequest {
+  _meta?: ACPMetadata | null;
+  /** Limits the list to sessions of this working directory; omitted lists every session. */
+  cwd?: string | null;
+}
+
+export interface ACPSessionInfo {
+  _meta?: ACPMetadata | null;
+  cwd: string;
+  sessionId: ACPSessionId;
+  title?: string | null;
+  /** ISO 8601 time of the last update. */
+  updatedAt?: string | null;
+}
+
+export interface ACPListSessionsResponse {
+  _meta?: ACPMetadata | null;
+  sessions: ACPSessionInfo[];
+}
+
+export interface ACPDeleteSessionRequest {
+  _meta?: ACPMetadata | null;
+  sessionId: ACPSessionId;
+}
+
+export type ACPDeleteSessionResponse = Record<string, unknown>;
+
 export interface ACPLoadSessionResponse {
   _meta?: ACPMetadata | null;
   configOptions?: ACPSessionConfigOption[] | null;

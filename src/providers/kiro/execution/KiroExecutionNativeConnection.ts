@@ -104,6 +104,14 @@ implements KiroExecutionNativeConnection {
     this.connection.forkSession(request)
   );
 
+  listSessions: KiroExecutionNativeConnection['listSessions'] = request => (
+    this.connection.listSessions(request)
+  );
+
+  deleteSession: KiroExecutionNativeConnection['deleteSession'] = request => (
+    this.connection.deleteSession(request)
+  );
+
   async initialize(): Promise<ACPInitializeResponse> {
     return this.connection.initialize();
   }

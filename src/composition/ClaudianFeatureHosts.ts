@@ -9,7 +9,7 @@ import type { SettingsCoordinator } from '@/app/settings/SettingsCoordinator';
 import type { SharedAppStorage } from '@/core/bootstrap/storage';
 import { resolveConversationModel } from '@/core/providers/conversationModel';
 import type { ProviderHost } from '@/core/providers/ProviderHost';
-import type { ProviderId } from '@/core/providers/types';
+import type { ProviderId, SavedProviderSessionRef } from '@/core/providers/types';
 import type {
   ClaudianSettings,
   Conversation,
@@ -37,7 +37,15 @@ export interface FeatureHostDomains {
   readonly settings: Pick<SettingsCoordinator<ClaudianSettings>, 'getCommittedSettings' | 'mutate'>;
   readonly environment: Pick<EnvironmentSettingsService, 'getActiveEnvironmentVariables'>;
   readonly agentSkills: AgentSkillResources;
-  readonly conversations: Pick<ConversationService, 'getConversationSummary'>;
+  readonly conversations: Pick<
+    ConversationService,
+    'getConversationList' | 'getConversationSummary' | 'getConversationSync' | 'ensureAllConversationMetadataLoaded'
+  >;
+  /** Chat-owned conversation state, resolved lazily because chat is composed after this host. */
+  readonly conversationRuntime: {
+    deleteConversations(ids: readonly string[]): Promise<void>;
+    isRunning(id: string): boolean;
+  };
   readonly views: ClaudianViews;
   notifyProviderChatOptionsChanged(providerId: ProviderId): Promise<void>;
 }
@@ -91,6 +99,27 @@ export class ClaudianFeatureHost implements FeatureHost {
 
   notifyProviderChatOptionsChanged(providerId: ProviderId): void {
     void this.domains.notifyProviderChatOptionsChanged(providerId);
+  }
+
+  async getSavedProviderSessions(providerId: ProviderId): Promise<ReadonlyMap<string, SavedProviderSessionRef>> {
+    const { conversations, conversationRuntime } = this.domains;
+    await conversations.ensureAllConversationMetadataLoaded();
+    const sessions = new Map<string, SavedProviderSessionRef>();
+    for (const meta of conversations.getConversationList()) {
+      if (meta.providerId !== providerId) continue;
+      const sessionId = conversations.getConversationSync(meta.id)?.sessionId;
+      if (sessionId) {
+        sessions.set(sessionId, {
+          conversationId: meta.id,
+          isRunning: conversationRuntime.isRunning(meta.id),
+        });
+      }
+    }
+    return sessions;
+  }
+
+  deleteSavedConversation(conversationId: string): Promise<void> {
+    return this.domains.conversationRuntime.deleteConversations([conversationId]);
   }
 
   getActiveModelSelection(): StoredChatModelSelection | null {

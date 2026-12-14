@@ -332,4 +332,28 @@ describe('ACPClientConnection', () => {
       });
     } finally { harness.connection.dispose(); harness.transport.dispose(); harness.close(); }
   });
+
+  it('lists sessions with session/list and deletes one with session/delete', async () => {
+    const harness = createConnectionHarness((transport) => new ACPClientConnection({ transport }));
+
+    try {
+      const listPromise = harness.connection.listSessions({});
+      const listRequest = await harness.nextOutbound();
+      harness.sendInbound({ id: listRequest.id, jsonrpc: '2.0', result: { sessions: [{ cwd: '/work', sessionId: 's1' }] } });
+      const deletePromise = harness.connection.deleteSession({ sessionId: 's1' });
+      const deleteRequest = await harness.nextOutbound();
+      harness.sendInbound({ id: deleteRequest.id, jsonrpc: '2.0', result: {} });
+
+      expect({
+        list: await listPromise,
+        methods: [listRequest.method, deleteRequest.method],
+        deleteParams: deleteRequest.params,
+      }).toEqual({
+        list: { sessions: [{ cwd: '/work', sessionId: 's1' }] },
+        methods: ['session/list', 'session/delete'],
+        deleteParams: { sessionId: 's1' },
+      });
+      await deletePromise;
+    } finally { harness.connection.dispose(); harness.transport.dispose(); harness.close(); }
+  });
 });

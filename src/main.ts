@@ -273,6 +273,10 @@ export default class ClaudianPlugin extends Plugin {
       environment,
       agentSkills: this.agentSkills,
       conversations: domains.conversations,
+      conversationRuntime: {
+        deleteConversations: (ids: readonly string[]) => this.conversationLifecycle.delete(ids),
+        isRunning: (id: string) => this.sessionRuntimes.isRunning(id),
+      },
       views: this.views,
       notifyProviderChatOptionsChanged,
     };

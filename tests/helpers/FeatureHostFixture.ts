@@ -22,6 +22,8 @@ export async function createFeatureHostFixture({ providerOverrides, overrides, .
     getAgentSkillResourceGeneration: () => agentSkills.getGeneration(),
     notifyAgentSkillsChanged: () => agentSkills.notifyChanged(),
     notifyProviderChatOptionsChanged: id => providerHost.notifyProviderChatOptionsChanged(id),
+    getSavedProviderSessions: async () => new Map(),
+    deleteSavedConversation: async () => undefined,
     getActiveModelSelection: () => null,
     ...overrides,
   };

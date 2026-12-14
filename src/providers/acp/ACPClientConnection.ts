@@ -7,11 +7,15 @@ import {
 } from './methodNames';
 import type {
   ACPCancelNotification,
+  ACPDeleteSessionRequest,
+  ACPDeleteSessionResponse,
   ACPForkSessionRequest,
   ACPForkSessionResponse,
   ACPImplementation,
   ACPInitializeRequest,
   ACPInitializeResponse,
+  ACPListSessionsRequest,
+  ACPListSessionsResponse,
   ACPLoadSessionRequest,
   ACPLoadSessionResponse,
   ACPNewSessionRequest,
@@ -76,6 +80,14 @@ export class ACPClientConnection {
 
   forkSession(request: ACPForkSessionRequest): Promise<ACPForkSessionResponse> {
     return this.#request<ACPForkSessionResponse>('forkSession', request);
+  }
+
+  listSessions(request: ACPListSessionsRequest): Promise<ACPListSessionsResponse> {
+    return this.#request<ACPListSessionsResponse>('listSessions', request);
+  }
+
+  deleteSession(request: ACPDeleteSessionRequest): Promise<ACPDeleteSessionResponse> {
+    return this.#request<ACPDeleteSessionResponse>('deleteSession', request);
   }
 
   loadSession(request: ACPLoadSessionRequest): Promise<ACPLoadSessionResponse> {
