@@ -311,4 +311,25 @@ describe('ACPClientConnection', () => {
       expect(notifySpy).toHaveBeenCalledTimes(1);
     } finally { harness.connection.dispose(); harness.transport.dispose(); harness.close(); }
   });
+
+  it('forks a session with session/fork and returns the child session id', async () => {
+    const harness = createConnectionHarness((transport) => new ACPClientConnection({ transport }));
+
+    try {
+      const forkPromise = harness.connection.forkSession({
+        _meta: { vendor: { messageId: 'm1' } },
+        cwd: '/work',
+        mcpServers: [],
+        sessionId: 'parent',
+      });
+      const outbound = await harness.nextOutbound();
+      harness.sendInbound({ id: outbound.id, jsonrpc: '2.0', result: { sessionId: 'child' } });
+
+      expect({ method: outbound.method, params: outbound.params, result: await forkPromise }).toEqual({
+        method: 'session/fork',
+        params: { _meta: { vendor: { messageId: 'm1' } }, cwd: '/work', mcpServers: [], sessionId: 'parent' },
+        result: { sessionId: 'child' },
+      });
+    } finally { harness.connection.dispose(); harness.transport.dispose(); harness.close(); }
+  });
 });

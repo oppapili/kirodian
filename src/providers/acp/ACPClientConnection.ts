@@ -7,6 +7,8 @@ import {
 } from './methodNames';
 import type {
   ACPCancelNotification,
+  ACPForkSessionRequest,
+  ACPForkSessionResponse,
   ACPImplementation,
   ACPInitializeRequest,
   ACPInitializeResponse,
@@ -70,6 +72,10 @@ export class ACPClientConnection {
 
   newSession(request: ACPNewSessionRequest): Promise<ACPNewSessionResponse> {
     return this.#request<ACPNewSessionResponse>('newSession', request);
+  }
+
+  forkSession(request: ACPForkSessionRequest): Promise<ACPForkSessionResponse> {
+    return this.#request<ACPForkSessionResponse>('forkSession', request);
   }
 
   loadSession(request: ACPLoadSessionRequest): Promise<ACPLoadSessionResponse> {

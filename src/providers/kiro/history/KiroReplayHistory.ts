@@ -56,7 +56,12 @@ export class KiroReplayCollector {
     if (!REPLAYED_CONVERSATION_UPDATES.has(kind)) return;
     // A subagent's own output belongs to its tool call, not to the main conversation.
     if (MESSAGE_CHUNK_UPDATES.has(kind) && typeof kiro.agentSubtaskId === 'string') return;
-    this.push(update, kiro);
+    // The history parser takes a reply's id from `messageId`; V3 sends it inside `_meta.kiro`,
+    // and it is the id `session/fork` accepts.
+    const replyId = kind === 'agent_message_chunk' && typeof kiro.messageId === 'string'
+      ? { messageId: kiro.messageId }
+      : {};
+    this.push({ ...update, ...replyId }, kiro);
     this.turnOpen = true;
   }
 

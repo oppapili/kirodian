@@ -6,6 +6,8 @@ import type {
 import type { ProviderRuntimeHost } from '../../../core/providers/ProviderRuntimeHost';
 import type { SlashCommand } from '../../../core/types';
 import type {
+  ACPForkSessionRequest,
+  ACPForkSessionResponse,
   ACPInitializeResponse,
   ACPLoadSessionRequest,
   ACPLoadSessionResponse,
@@ -31,17 +33,8 @@ import { KiroExecutionSession } from './KiroExecutionSession';
 export interface KiroExecutionNativeConnection {
   cancel(sessionId: string): void;
   flush?(): Promise<void>;
-  fork?(request: {
-    newCwd: string;
-    newModelId?: string;
-    sourceCwd: string;
-    sourceSessionId: string;
-    targetPromptIndex: number;
-  }): Promise<{
-    newCwd: string;
-    newSessionId: string;
-    parentSessionId: string;
-  }>;
+  /** V3 `session/fork`; the child keeps the turns up to the one holding `_meta.kiro.messageId`. */
+  forkSession?(request: ACPForkSessionRequest): Promise<ACPForkSessionResponse>;
   /** Resolves with the `initialize` response when the connection exposes it. */
   initialize(): Promise<ACPInitializeResponse | void>;
   isAlive?(): boolean;

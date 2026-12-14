@@ -3,6 +3,7 @@ import * as path from 'node:path';
 
 import type { ACPInitializeResponse } from '@/providers/acp';
 import {
+  advertisesKiroForkByMessageId,
   assertKiroSessionOpenable,
   resolveKiroInitializedEngine,
   resolveKiroLaunchEngine,
@@ -86,5 +87,29 @@ describe('resolveKiroInitializedEngine', () => {
 
   it('should trust the selection when the connection gives no initialize response', () => {
     expect(resolveKiroInitializedEngine('v3', undefined)).toBe('v3');
+  });
+});
+
+describe('advertisesKiroForkByMessageId', () => {
+  it('should accept the fork capability that names _meta.kiro.messageId', () => {
+    const response = {
+      agentCapabilities: { sessionCapabilities: { fork: { _meta: { kiro: { messageId: true } } } } },
+      protocolVersion: 1,
+    } as ACPInitializeResponse;
+
+    expect(advertisesKiroForkByMessageId(response)).toBe(true);
+  });
+
+  it('should refuse a fork capability without the message id', () => {
+    const response = {
+      agentCapabilities: { sessionCapabilities: { fork: {} } },
+      protocolVersion: 1,
+    } as ACPInitializeResponse;
+
+    expect(advertisesKiroForkByMessageId(response)).toBe(false);
+  });
+
+  it('should refuse an initialize response that lists no fork', () => {
+    expect(advertisesKiroForkByMessageId({ protocolVersion: 1 } as ACPInitializeResponse)).toBe(false);
   });
 });
