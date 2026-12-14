@@ -29,6 +29,7 @@ import {
   normalizeKiroACPEngine,
   updateKiroProviderSettings,
 } from '../settings';
+import { renderKiroLoadedContextSection } from './KiroLoadedContextSection';
 
 const KIRO_PROVIDER_ID = 'kiro' as const;
 
@@ -163,6 +164,8 @@ export const kiroSettingsTabRenderer: ProviderSettingsTabRenderer = {
 
     new Setting(container).setName(t('settings.agentSkills.sectionTitle')).setHeading();
     context.renderAgentSkillSettings(container, KIRO_PROVIDER_ID);
+
+    renderKiroLoadedContextSection(container, workspace.loadedContextStore);
 
     renderEnvironmentSettingsSection({
       container,

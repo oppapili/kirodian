@@ -743,6 +743,22 @@
         "mismatch": "Kirodian selected the {selected} engine, but kiro-cli started the {actual} engine. Check the ACP engine setting. V3 needs kiro-cli 2.36 or later. To use V2, choose Settings -> Kirodian -> Kiro -> ACP engine -> V2.",
         "olderCli": "The ACP engine is set to V3, but this kiro-cli is older than 2.36 and cannot select it. Update kiro-cli, or choose V2 in Settings -> Kirodian -> Kiro -> ACP engine -> V2."
       },
+      "loadedContext": {
+        "title": "Loaded context",
+        "desc": "What the latest Kiro V3 chat session loaded: MCP servers, steering documents and skills. Shown after a session starts; V2 does not report this.",
+        "empty": "No session has reported yet. Start a chat on the V3 engine to see it here.",
+        "mcp": "MCP servers",
+        "steering": "Steering",
+        "skills": "Skills",
+        "none": "None",
+        "toolCount": "{count} tools",
+        "status": {
+          "connecting": "connecting",
+          "connected": "connected",
+          "failed": "failed"
+        },
+        "mcpFailedNotice": "MCP servers failed to connect: {servers}"
+      },
       "environment": {
         "name": "Kiro environment variables",
         "desc": "Environment variables passed only to Kiro. Custom-model secrets stay in this provider scope and are referenced from native config by env_key."

@@ -743,6 +743,22 @@
         "mismatch": "Kirodian seleccionó el motor {selected}, pero kiro-cli inició el motor {actual}. Revisa el ajuste del motor ACP. V3 requiere kiro-cli 2.36 o posterior. Para usar V2, elige Ajustes -> Kirodian -> Kiro -> Motor ACP -> V2.",
         "olderCli": "El motor ACP está en V3, pero este kiro-cli es anterior a 2.36 y no puede seleccionarlo. Actualiza kiro-cli o elige Ajustes -> Kirodian -> Kiro -> Motor ACP -> V2."
       },
+      "loadedContext": {
+        "title": "Contexto cargado",
+        "desc": "Lo que cargó la última sesión de chat Kiro V3: servidores MCP, documentos de steering y skills. Se muestra al iniciar una sesión; V2 no lo informa.",
+        "empty": "Ninguna sesión ha informado todavía. Inicia un chat con el motor V3 para verlo aquí.",
+        "mcp": "Servidores MCP",
+        "steering": "Steering",
+        "skills": "Skills",
+        "none": "Ninguno",
+        "toolCount": "{count} herramientas",
+        "status": {
+          "connecting": "conectando",
+          "connected": "conectado",
+          "failed": "falló"
+        },
+        "mcpFailedNotice": "Error al conectar los servidores MCP: {servers}"
+      },
       "environment": {
         "name": "Variables de entorno de Kiro",
         "desc": "Variables de entorno que se pasan solo a Kiro. Los secretos de los modelos personalizados permanecen en el ámbito de este proveedor y se referencian desde la configuración nativa mediante env_key."

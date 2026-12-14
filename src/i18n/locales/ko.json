@@ -743,6 +743,22 @@
         "mismatch": "Kirodian은 {selected} 엔진을 선택했지만 kiro-cli는 {actual} 엔진으로 시작되었습니다. ACP 엔진 설정을 확인하세요. V3에는 kiro-cli 2.36 이상이 필요합니다. V2를 쓰려면 설정 -> Kirodian -> Kiro -> ACP 엔진 -> V2을(를) 선택하세요.",
         "olderCli": "ACP 엔진이 V3로 설정되어 있지만, 이 kiro-cli는 2.36보다 오래되어 엔진을 선택할 수 없습니다. kiro-cli를 업데이트하거나 설정 -> Kirodian -> Kiro -> ACP 엔진 -> V2을(를) 선택하세요."
       },
+      "loadedContext": {
+        "title": "로드된 컨텍스트",
+        "desc": "가장 최근 Kiro V3 채팅 세션이 로드한 MCP 서버, steering 문서, 스킬입니다. 세션 시작 후 표시되며 V2에서는 보고되지 않습니다.",
+        "empty": "아직 보고한 세션이 없습니다. V3 엔진으로 채팅을 시작하면 여기에 표시됩니다.",
+        "mcp": "MCP 서버",
+        "steering": "Steering",
+        "skills": "스킬",
+        "none": "없음",
+        "toolCount": "도구 {count}개",
+        "status": {
+          "connecting": "연결 중",
+          "connected": "연결됨",
+          "failed": "실패"
+        },
+        "mcpFailedNotice": "MCP 서버 연결에 실패했습니다: {servers}"
+      },
       "environment": {
         "name": "Kiro 환경 변수",
         "desc": "Kiro에만 전달되는 환경 변수입니다. 사용자 지정 모델의 시크릿은 이 공급자 범위에 유지되며 네이티브 설정에서 env_key로 참조됩니다."

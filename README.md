@@ -59,6 +59,15 @@ See how many Kiro credits the chat has used, right in the chat toolbar.
 - **When it shows:** after a turn that Kiro CLI reports credits for (V2 `meteringUsage`, V3 `turn_completion`). Nothing is shown before that. The total is saved with the chat.
 - **Zen Mode:** hidden, like the other toolbar chips.
 
+### Loaded context (MCP, steering, skills)
+
+See what the Kiro session loaded, and whether an MCP server failed to start.
+
+- **How to read it:** open **Settings -> Kirodian -> Kiro -> Loaded context**. It lists the MCP servers with their state (connecting, connected, failed) and tool count, the steering documents, and the skills of the latest chat session. A failed server is shown in red with its error text.
+- **Warning in the chat:** when an MCP server fails while a message is being sent, the chat shows a warning notice with the server name.
+- **When it shows:** after a session starts on the **V3** engine. kiro-cli V2 does not report this, so the section stays empty there. Nothing breaks if kiro-cli sends nothing.
+- **What is kept:** names and states only. Tool descriptions and schemas, file paths and request headers are not stored or shown, and error texts are cut to 200 characters with tokens and URL query strings removed.
+
 ### Fork a conversation (V3)
 
 On a conversation created with the V3 engine, the fork button on a reply starts a new conversation from that reply, in a new tab or the current tab. The new conversation keeps the turns up to and including that reply, and the original conversation is not changed. Kirodian calls `session/fork` with the reply's message id, only when `kiro-cli` advertises it in `initialize`.
