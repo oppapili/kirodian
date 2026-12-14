@@ -49,8 +49,13 @@ transport in `src/providers/acp/` and keeps Kiro-specific policy here.
   `session/set_config_option autopilot=off` before any turn and fail the turn if
   that fails (`KiroApproval.ts`). Detect by the advertised option, never by engine
   version; V2 has none and sends nothing. YOLO auto-approves client-side by
-  choosing the `allow_once` kind only. V3 requests (`_meta.kiro`) hide persistent
-  options in the approval UI (#114).
+  choosing the `allow_once` kind only. V3 requests (`_meta.kiro`) show each persistent
+  option once per scope listed in `_meta.kiro.consent.scopes` (narrowest first, exact
+  `consent.resource`, no wildcard) and reply with the agent's own option id plus
+  `_meta.kiro.consent` (`KiroApprovalConsent.ts`); with no usable consent they show one-time
+  options only. The approval prompt shows the file and change from `rawInput` / `diff` content
+  remembered per tool call (`KiroApprovalDiff.ts`). Kirodian never reads or writes the rules
+  kiro-cli stores (#120).
 - When a session response advertises a `configOptions` entry `model` (V3), apply
   model, effort and mode through `session/set_config_option` / `session/set_mode`
   (`KiroSessionConfigOptions.ts`), never `session/set_model`, which V3 rejects.

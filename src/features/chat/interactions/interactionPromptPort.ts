@@ -11,6 +11,7 @@ export function createInteractionPromptPort(
     requestApproval: async (request, signal) => ({
       interactionId: request.interactionId,
       decision: await getPrompts().requestApproval(request.interactionId, request.toolName, { ...request.input }, request.description, {
+        ...(request.descriptionPreformatted ? { descriptionPreformatted: true } : {}),
         ...(request.decisionReason ? { decisionReason: request.decisionReason } : {}),
         ...(request.blockedPath ? { blockedPath: request.blockedPath } : {}),
         ...(request.decisionOptions ? { decisionOptions: request.decisionOptions.map(option => ({ ...option })) } : {}),

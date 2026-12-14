@@ -434,6 +434,7 @@ export interface ACPRequestPermissionRequest {
 }
 
 export type ACPRequestPermissionResponse = {
+  _meta?: ACPMetadata | null;
   outcome:
     | {
       outcome: 'cancelled';
