@@ -73,6 +73,13 @@ On a conversation created with the V3 engine, the fork button on a reply starts 
 - **What it shows:** in the model selector, each model's description ends with the rate kiro-cli reports, for example `Claude Sonnet 5.5 model with 1M context window · 1.3 Credit`. The unit is shown as reported, because what a multiplier means depends on your Kiro plan.
 - **When it shows:** after the model list is refreshed. Models for which kiro-cli reports no rate show nothing. Works on V2 (`--list-models`) and V3 (session model options).
 
+### Obsidian instructions
+
+kiro-cli ignores `_meta.systemPromptOverride` on both engines, so Kirodian sends its instructions inside the prompt: the Obsidian conventions, your Custom Instructions, the project paragraph, and the "do not use tools" rule for one-shot requests such as title generation. They go at the end of the **first** prompt of a conversation, in a `<kirodian_instructions>` tag, and are hidden when the chat is shown again.
+
+- **First turn only:** a conversation reopened with `session/load` is not sent the instructions again. If you change Custom Instructions in the middle of a conversation, the change reaches the next conversation, not the following turns.
+- **Cost:** the first turn is about 5.4 KB (about 1.4k tokens) larger. Later turns are not.
+
 ### ACP engine (V2 / V3)
 
 Choose which `kiro-cli` engine Kirodian launches: **Settings -> Kirodian -> Kiro -> ACP engine**. The default is **V3**. Choose **V2** to use features V3 does not support yet (see below). Kirodian always passes `--agent-engine` itself, so the `acp.agentEngine` setting of kiro-cli does not decide the engine. If the engine that actually starts differs from your choice (for example kiro-cli older than 2.36), the chat fails with an error that names both engines (not when kiro-cli is not logged in; see below).
@@ -82,7 +89,7 @@ Choose which `kiro-cli` engine Kirodian launches: **Settings -> Kirodian -> Kiro
 - **Approval prompt shows the change and lets you save a rule (V3):** the prompt for a file write shows the target file and the new content (the previous content is not shown at that point). The follow-up "Review changes" prompt shows the old and new text per file. For "Always allow" and "Always deny", you pick where kiro-cli keeps the rule: this session (memory only, gone when the session ends), this workspace, or all workspaces. Each choice names the exact resource kiro-cli asked about (for example one file path or one command); Kirodian never adds a wildcard. kiro-cli stores the rule, and Kirodian neither reads nor writes it. To remove a rule, delete it from `~/.kiro/workspace-roots/<hash>/permissions.yaml` (this workspace) or `~/.kiro/settings/permissions.yaml` (all workspaces); see the [Kiro permissions docs](https://kiro.dev/docs/permissions/). The V2 prompt is unchanged.
 - **Works on V3:** chat and streaming, approvals, YOLO, model / reasoning effort / mode selection (mode ids are V3's own: `vibe`, `plan`, ...), slash commands and skills, context usage, credit usage, restoring a conversation after a restart (Kirodian replays it through `kiro-cli`, so it needs `kiro-cli` to start), and [forking a conversation](#fork-a-conversation-v3).
 - **Not supported on V3 yet:** the Agent selector lists V3 modes only (custom agents from `kiro-cli agent list` are not offered), rewind, initial model / mode values for a new session, and the history files V2 conversations are read from.
-- **Not applied on V2 or V3 (checked on kiro-cli 3.10.2):** the Obsidian-specific system prompt that Kirodian sends as `_meta.systemPromptOverride`, and `_meta.yoloMode` / `_meta.modelId`. kiro-cli ignores them on both engines. YOLO still works because Kirodian answers approval requests itself; model and mode are set with separate calls.
+- **Not applied on V2 or V3 (checked on kiro-cli 3.10.2):** `_meta.yoloMode` and `_meta.modelId`. kiro-cli ignores them on both engines. YOLO still works because Kirodian answers approval requests itself; model and mode are set with separate calls.
 - **Slash skills run on V3 only:** on V2, `/<skill>` is treated as plain text.
 - **Not logged in:** run `kiro-cli login` first. A not-logged-in kiro-cli starts the same way on both engines, so Kirodian cannot tell which one started and shows the login message instead of an engine error.
 
