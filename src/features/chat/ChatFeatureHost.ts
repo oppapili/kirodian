@@ -11,6 +11,7 @@ import type {
 } from '@/core/types';
 import type { ConversationLifecycle } from '@/features/chat/conversation/ConversationLifecycle';
 import type { ChatExecutionPersistence } from '@/features/chat/execution/ChatExecutionCoordinator';
+import type { ChatSessionActions } from '@/features/chat/session-actions/ChatSessionActions';
 import type { SessionToolBinding } from '@/features/chat/session-messaging/SessionMessagingService';
 import type { SessionRuntimePool } from '@/features/chat/sessions/SessionRuntimePool';
 import type { ChatTab, TabId, TabManagerViewHost } from '@/features/chat/tabs/ChatTab';
@@ -70,6 +71,8 @@ export interface ChatViewHost extends ChatViewRefreshHost, TabManagerViewHost {
   isTabBarVisible(): boolean;
   /** Starts inline renaming of the active tab's badge; false when no badge is shown for it. */
   renameActiveTab(): boolean;
+  /** Session actions of the active tab's provider session; null when no tab is assembled. */
+  getActiveSessionActions(): ChatSessionActions | null;
 }
 
 /** Session attachment and lookup; retirement and shutdown stay with the pool's main-owned callers. */

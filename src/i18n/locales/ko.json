@@ -18,6 +18,15 @@
       "tooltip": "크레딧: 이번 턴 {turn} {unit} / 이 세션 {total} {unit}",
       "unit": "크레딧"
     },
+    "sessionActions": {
+      "compactCommand": "세션 압축",
+      "exportCommand": "세션 내보내기",
+      "compacting": "세션을 압축하는 중…",
+      "compacted": "세션을 압축했습니다.",
+      "exported": "세션을 내보냈습니다.",
+      "failed": "세션 작업에 실패했습니다: {error}",
+      "compactAdvice": "한도에 가까워졌습니다. \"세션 압축\" 명령을 실행하세요"
+    },
     "errorDetails": {
       "summary": "오류 세부 정보"
     },

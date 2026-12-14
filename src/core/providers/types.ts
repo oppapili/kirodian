@@ -343,6 +343,12 @@ export interface ProviderChatUIConfig extends Omit<ProviderModelPolicy, 'permiss
    * overrides any UI model selection; optional so no other provider is affected.
    */
   getModelSelectorLock?(settings: Record<string, unknown>): ProviderModelSelectorLock | null;
+
+  /**
+   * Replaces the context-gauge tooltip's default advice to run `/compact` when usage nears the
+   * limit. Return null to keep the default. Optional so providers whose `/compact` exists are unaffected.
+   */
+  getCompactAdvice?(settings: Record<string, unknown>): string | null;
 }
 
 /** Describes a locked model selector: the forced model id and a human-readable reason. */

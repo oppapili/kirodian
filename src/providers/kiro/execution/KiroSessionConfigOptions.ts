@@ -80,6 +80,21 @@ export function resolveKiroV3ModeId(
   };
 }
 
+/**
+ * The V3 mode id to pass as `_meta.kiro.modeId` on `session/new`, or null to pass nothing.
+ * V3 turns an unknown id into `vibe` without an error, so only an id in `knownModeIds` (modes
+ * a previous Kiro session reported) is sent; otherwise the post-create `applyKiroV3Mode`
+ * path still applies the mode.
+ */
+export function pickKiroV3InitialModeId(
+  requested: string | null,
+  knownModeIds: ReadonlySet<string>,
+): string | null {
+  if (!requested) return null;
+  const resolved = resolveKiroV3ModeId(requested, knownModeIds);
+  return 'modeId' in resolved ? resolved.modeId : null;
+}
+
 /** What a V3 session last reported, kept so each turn only sends what changed. */
 export interface KiroV3SessionState {
   configOptions: readonly ACPSessionConfigOption[];

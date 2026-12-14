@@ -63,3 +63,11 @@ it('shows a percentage-only report without token counts', () => {
   meter.update({ contextTokens: 0, contextWindow: 0, percentage: 12 } as UsageInfo);
   expect(within(host).getByRole('progressbar', { name: 'Context usage: 12%' })).toBeDefined();
 });
+
+it('replaces the default /compact advice with the provider advice above 80%', () => {
+  const host = document.body.createDiv();
+  const meter = new ContextUsageMeter(host);
+  meter.setCompactAdvice(' (use the Compact command)');
+  meter.update({ contextTokens: 0, contextWindow: 0, percentage: 85 } as UsageInfo);
+  expect(within(host).getByRole('progressbar', { name: 'Context usage: 85% (use the Compact command)' })).toBeDefined();
+});

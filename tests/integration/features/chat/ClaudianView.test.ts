@@ -380,6 +380,32 @@ describe('ClaudianView tab controls and layout', () => {
     expect(contentEl.querySelector('.claudian-tab-bar-container')?.classList.contains('claudian-hidden')).toBe(true);
   });
 
+  it.each(['compact-session', 'export-session'])('hides %s when the active session offers no session action', async id => {
+    const { view } = await openView();
+    const command = createChatTabCommands({
+      workspace: { getLeavesOfType: () => [] },
+      views: { getView: () => view, activateView: vi.fn() },
+    }).find(candidate => candidate.id === id)!;
+    expect(command.checkCallback!(true)).toBe(false);
+  });
+
+  it.each([['compact-session', 'compact'], ['export-session', 'export']] as const)(
+    'offers %s and runs it when the active session advertises it',
+    async (id, action) => {
+      const { view } = await openView();
+      const runs = { compact: vi.fn(async () => undefined), export: vi.fn(async () => undefined) };
+      vi.spyOn(view, 'getActiveSessionActions').mockReturnValue({ available: ['compact', 'export'], ...runs });
+      const command = createChatTabCommands({
+        workspace: { getLeavesOfType: () => [] },
+        views: { getView: () => view, activateView: vi.fn() },
+      }).find(candidate => candidate.id === id)!;
+      expect(command.checkCallback!(true)).toBe(true);
+      command.checkCallback!(false);
+      expect({ compact: runs.compact.mock.calls.length, export: runs.export.mock.calls.length })
+        .toEqual({ compact: action === 'compact' ? 1 : 0, export: action === 'export' ? 1 : 0 });
+    },
+  );
+
   it.each([400, 640])('starts New through the correct owner in a %s px view', async width => {
     const { view, manager } = await openView({ width });
     const draft = vi.spyOn(manager.viewerSlot, 'startDraft');
