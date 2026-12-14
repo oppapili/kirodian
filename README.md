@@ -59,6 +59,15 @@ See how many Kiro credits the chat has used, right in the chat toolbar.
 - **When it shows:** after a turn that Kiro CLI reports credits for (V2 `meteringUsage`, V3 `turn_completion`). Nothing is shown before that. The total is saved with the chat.
 - **Zen Mode:** hidden, like the other toolbar chips.
 
+### Fork a conversation (V3)
+
+On a conversation created with the V3 engine, the fork button on a reply starts a new conversation from that reply, in a new tab or the current tab. The new conversation keeps the turns up to and including that reply, and the original conversation is not changed. Kirodian calls `session/fork` with the reply's message id, only when `kiro-cli` advertises it in `initialize`.
+
+- **V3 only:** V2 conversations show no fork button, and a fork of a V3 conversation is always opened by V3.
+- **Created on your first message:** the new `kiro-cli` session is created when you send the first message in the new conversation. Until then it is a copy of the transcript only.
+- **Needs a finished reply:** a conversation with no completed reply, or a reply that was cancelled, cannot be forked.
+- **Files are not touched:** rewinding file changes (checkpoints) is not supported yet.
+
 ### Model credit rate
 
 - **What it shows:** in the model selector, each model's description ends with the rate kiro-cli reports, for example `Claude Sonnet 5.5 model with 1M context window · 1.3 Credit`. The unit is shown as reported, because what a multiplier means depends on your Kiro plan.
@@ -70,8 +79,8 @@ Choose which `kiro-cli` engine Kirodian launches: **Settings -> Kirodian -> Kiro
 
 - **One way only:** a conversation created with V3 cannot be opened with V2. Switching back to V2 keeps the V3 conversations in the list, but opening one shows an error.
 - **Safe mode follows your Kiro settings:** actions you have allowed in Kiro (for example a shell command or an MCP tool in your allow list) run without asking, and everything else asks first. Kirodian switches the V3 `autopilot` option to `off` so approvals are requested. A shell command with output redirection (`>`) is not asked about by V3 itself; keep write protection in your Kiro permission settings. Kirodian does not create a Safe-only agent.
-- **Works on V3:** chat and streaming, approvals, YOLO, model / reasoning effort / mode selection (mode ids are V3's own: `vibe`, `plan`, ...), slash commands and skills, context usage, credit usage, and restoring a conversation after a restart (Kirodian replays it through `kiro-cli`, so it needs `kiro-cli` to start).
-- **Not supported on V3 yet:** the Agent selector lists V3 modes only (custom agents from `kiro-cli agent list` are not offered), fork and rewind, initial model / mode values for a new session, and the history files V2 conversations are read from.
+- **Works on V3:** chat and streaming, approvals, YOLO, model / reasoning effort / mode selection (mode ids are V3's own: `vibe`, `plan`, ...), slash commands and skills, context usage, credit usage, restoring a conversation after a restart (Kirodian replays it through `kiro-cli`, so it needs `kiro-cli` to start), and [forking a conversation](#fork-a-conversation-v3).
+- **Not supported on V3 yet:** the Agent selector lists V3 modes only (custom agents from `kiro-cli agent list` are not offered), rewind, initial model / mode values for a new session, and the history files V2 conversations are read from.
 - **Not applied on V2 or V3 (checked on kiro-cli 3.10.2):** the Obsidian-specific system prompt that Kirodian sends as `_meta.systemPromptOverride`, and `_meta.yoloMode` / `_meta.modelId`. kiro-cli ignores them on both engines. YOLO still works because Kirodian answers approval requests itself; model and mode are set with separate calls.
 - **Slash skills run on V3 only:** on V2, `/<skill>` is treated as plain text.
 - **Not logged in:** run `kiro-cli login` first. A not-logged-in kiro-cli starts the same way on both engines, so Kirodian cannot tell which one started and shows the login message instead of an engine error.

@@ -236,7 +236,9 @@ export class KiroConversationHistoryService implements ProviderConversationHisto
     sourceProviderState?: Record<string, unknown>,
   ): Record<string, unknown> {
     const sourceState = parseKiroProviderState(sourceProviderState);
+    // The child is opened by the engine of its parent, so a V3 fork records `engine` before it has a session.
     return (buildPersistedKiroProviderState({
+      ...(sourceState.engine ? { engine: sourceState.engine } : {}),
       forkSource: { resumeAt, sessionId: sourceSessionId },
       ...(sourceState.sessionDirectory || sourceState.forkSourceSessionDirectory
         ? {
