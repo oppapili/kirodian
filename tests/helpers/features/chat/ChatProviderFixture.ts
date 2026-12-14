@@ -70,6 +70,8 @@ export function registerChatTestProvider(providerId: ProviderId, options: ChatTe
     modelPolicy,
     chatUIConfig: { ...base.chatUIConfig, ...modelPolicy, ...options.chatUIConfig },
     capabilities: { ...base.capabilities, ...options.capabilities },
+    // The fixture owns the capabilities; the base provider's per-conversation hook would bypass them.
+    getConversationCapabilities: undefined,
     createExecutionBackend: () => backend,
     createSubagentHistoryService: undefined,
     historyService: history,
