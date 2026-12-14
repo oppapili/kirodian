@@ -122,6 +122,11 @@ implements KiroExecutionNativeConnection {
     this.connection.cancel({ sessionId });
   }
 
+  // Compaction runs a model call, so like a prompt turn it has no timeout.
+  callExtension: NonNullable<KiroExecutionNativeConnection['callExtension']> = (method, params) => (
+    this.transport.request(method, params, { timeoutMs: 0 })
+  );
+
   flush(): Promise<void> {
     return this.transport.flush();
   }

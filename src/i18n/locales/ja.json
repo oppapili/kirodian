@@ -18,6 +18,15 @@
       "tooltip": "クレジット: 今回のターン {turn} {unit} / このセッション {total} {unit}",
       "unit": "クレジット"
     },
+    "sessionActions": {
+      "compactCommand": "セッションを圧縮",
+      "exportCommand": "セッションをエクスポート",
+      "compacting": "セッションを圧縮しています…",
+      "compacted": "セッションを圧縮しました。",
+      "exported": "セッションをエクスポートしました。",
+      "failed": "セッション操作に失敗しました: {error}",
+      "compactAdvice": "上限に近づいています。「セッションを圧縮」コマンドを実行してください"
+    },
     "errorDetails": {
       "summary": "エラーの詳細"
     },

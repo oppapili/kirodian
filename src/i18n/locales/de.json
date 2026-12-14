@@ -18,6 +18,15 @@
       "tooltip": "Credits: {turn} {unit} in diesem Zug / {total} {unit} in dieser Sitzung",
       "unit": "Credits"
     },
+    "sessionActions": {
+      "compactCommand": "Sitzung komprimieren",
+      "exportCommand": "Sitzung exportieren",
+      "compacting": "Sitzung wird komprimiert…",
+      "compacted": "Sitzung komprimiert.",
+      "exported": "Sitzung exportiert.",
+      "failed": "Sitzungsaktion fehlgeschlagen: {error}",
+      "compactAdvice": "Limit fast erreicht, führe den Befehl „Sitzung komprimieren“ aus"
+    },
     "errorDetails": {
       "summary": "Fehlerdetails"
     },

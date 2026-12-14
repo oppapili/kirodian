@@ -264,6 +264,20 @@ describe('V3 agent modes in the selector', () => {
   });
 });
 
+describe('kiroChatUIConfig.getCompactAdvice', () => {
+  it('should keep the default /compact advice on V2', () => {
+    const settings: Record<string, unknown> = {};
+    updateKiroProviderSettings(settings, { acpEngine: 'v2' });
+    expect(kiroChatUIConfig.getCompactAdvice?.(settings)).toBeNull();
+  });
+
+  it('should point V3 at the compact command, not /compact', () => {
+    const settings: Record<string, unknown> = {};
+    updateKiroProviderSettings(settings, { acpEngine: 'v3' });
+    expect(kiroChatUIConfig.getCompactAdvice?.(settings)).not.toContain('/compact');
+  });
+});
+
 describe('kiroChatUIConfig.getModelOptions rate display', () => {
   function settingsWithCatalog(
     models: Array<Record<string, unknown>>,

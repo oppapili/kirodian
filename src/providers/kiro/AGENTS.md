@@ -65,6 +65,13 @@ transport in `src/providers/acp/` and keeps Kiro-specific policy here.
   session's `modes.availableModes` lists it, after mapping `kiro_default` to `vibe`
   and `kiro_planner` to `plan`; otherwise a warning notice is emitted. V3 session
   modes replace the `agent list` ids in the selector (#115).
+- Session compact and export are V3 extension methods (`_kiro/session/compact`, `_kiro/session/export`),
+  offered only when `initialize` lists them in `agentCapabilities._meta.kiro.extensionMethods` and the
+  native session is loaded and idle (`KiroSessionActions.ts`). Both take `{ sessionId }`; compact answers
+  `{ success }` and the new usage arrives as a `context_usage` frame during the call (the idle session
+  handler drops it, so `compactSession` captures it). Export answers `{ success, filePath }`, a zip in a
+  `kiro-exports-*` temp directory that the artifact's `discard` removes after the caller saved it.
+  `_kiro/session/context` answers `null` and only pushes the same frame, so it is not called.
 - V3 `session/new` gets `_meta.kiro.modeId` (#162) only when the mode, mapped to its V3 id,
   is in the persisted `currentAgentModes` (`pickKiroV3InitialModeId`), because V3 turns an
   unknown id into `vibe` silently. Never send `modelId` (an unknown one fails the first

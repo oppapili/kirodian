@@ -18,6 +18,15 @@
       "tooltip": "积分：本轮 {turn} {unit} / 本会话 {total} {unit}",
       "unit": "积分"
     },
+    "sessionActions": {
+      "compactCommand": "压缩会话",
+      "exportCommand": "导出会话",
+      "compacting": "正在压缩会话…",
+      "compacted": "会话已压缩。",
+      "exported": "会话已导出。",
+      "failed": "会话操作失败：{error}",
+      "compactAdvice": "接近上限，请运行“压缩会话”命令"
+    },
     "errorDetails": {
       "summary": "错误详情"
     },

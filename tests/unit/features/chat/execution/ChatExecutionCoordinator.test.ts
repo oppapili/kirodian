@@ -1788,6 +1788,52 @@ it('protects branch navigation from idle release and concurrent input and persis
   await harness.coordinator.dispose();
 });
 
+describe('session actions', () => {
+  async function bindWithActions(actions: readonly ('compact' | 'export')[]) {
+    const harness = createHarness();
+    await harness.coordinator.bindConversation({ conversationId: 'conversation-1', providerId: 'kiro' });
+    await harness.coordinator.prepare();
+    const session = harness.backends.get('kiro')!.sessions[0];
+    const compactSession = vi.fn(async () => ({}));
+    const exportSession = vi.fn(async () => ({ filePath: '/tmp/export.zip', discard: async () => {} }));
+    Object.assign(session, { availableSessionActions: actions, compactSession, exportSession });
+    return { harness, compactSession, exportSession };
+  }
+
+  it('should offer the actions the bound session advertises', async () => {
+    const { harness } = await bindWithActions(['compact', 'export']);
+    expect(harness.coordinator.availableSessionActions).toEqual(['compact', 'export']);
+    await harness.coordinator.dispose();
+  });
+
+  it('should offer nothing for a session without the capability', async () => {
+    const harness = createHarness();
+    await harness.coordinator.bindConversation({ conversationId: 'conversation-1', providerId: 'kiro' });
+    await harness.coordinator.prepare();
+    expect(harness.coordinator.availableSessionActions).toEqual([]);
+    await harness.coordinator.dispose();
+  });
+
+  it('should refuse an action the session does not advertise', async () => {
+    const { harness, compactSession } = await bindWithActions(['export']);
+    await expect(harness.coordinator.compactSession()).rejects.toThrow('cannot compact');
+    expect(compactSession).not.toHaveBeenCalled();
+    await harness.coordinator.dispose();
+  });
+
+  it('should hide the actions while one is running', async () => {
+    const { harness, compactSession } = await bindWithActions(['compact', 'export']);
+    const running = deferred<Record<string, never>>();
+    compactSession.mockReturnValueOnce(running.promise);
+    const pending = harness.coordinator.compactSession();
+    expect(harness.coordinator.availableSessionActions).toEqual([]);
+    running.resolve({});
+    await pending;
+    expect(harness.coordinator.availableSessionActions).toEqual(['compact', 'export']);
+    await harness.coordinator.dispose();
+  });
+});
+
 it('reports recovery after native branching succeeds but snapshot persistence fails', async () => {
   vi.useFakeTimers();
   const harness = createHarness({ idleReleaseMs: IDLE_MS });

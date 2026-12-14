@@ -33,6 +33,8 @@ import { KiroExecutionSession } from './KiroExecutionSession';
 
 export interface KiroExecutionNativeConnection {
   cancel(sessionId: string): void;
+  /** Calls a vendor extension method (`_kiro/*`) with no timeout; absent on connections that cannot. */
+  callExtension?(method: string, params: unknown): Promise<unknown>;
   flush?(): Promise<void>;
   /** V3 `session/fork`; the child keeps the turns up to the one holding `_meta.kiro.messageId`. */
   forkSession?(request: ACPForkSessionRequest): Promise<ACPForkSessionResponse>;

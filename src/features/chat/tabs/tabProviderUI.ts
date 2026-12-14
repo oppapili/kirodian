@@ -1,4 +1,5 @@
 import { getHiddenCommandSet } from '@/core/providers/commands/hiddenCommands';
+import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import type { Conversation } from '@/core/types';
 import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
 import { toggleServiceTier } from '@/features/chat/composer/toggleServiceTier';
@@ -97,8 +98,12 @@ export function refreshTabContextUsage(
   const conversation = tab.conversationId ? plugin.getConversationSummary(tab.conversationId) : null;
   const settings = getSessionSettingsSnapshot(tab.session.runtime, plugin, conversation);
   tab.ui.creditUsageIndicator.update(tab.state.usage);
+  const providerId = getSessionProviderId(tab, plugin, conversation);
+  tab.ui.contextUsageMeter.setCompactAdvice(
+    (providerId ? ProviderRegistry.getChatUIConfig(providerId).getCompactAdvice?.(settings) : null) ?? null,
+  );
   tab.ui.contextUsageMeter.update(projectContextUsageDisplay(tab.state.usage, {
-    providerId: getSessionProviderId(tab, plugin, conversation),
+    providerId,
     model: settings.model,
     customContextLimits: settings.customContextLimits,
   }));

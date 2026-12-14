@@ -18,6 +18,15 @@
       "tooltip": "點數：本輪 {turn} {unit} / 本工作階段 {total} {unit}",
       "unit": "點數"
     },
+    "sessionActions": {
+      "compactCommand": "壓縮工作階段",
+      "exportCommand": "匯出工作階段",
+      "compacting": "正在壓縮工作階段…",
+      "compacted": "工作階段已壓縮。",
+      "exported": "工作階段已匯出。",
+      "failed": "工作階段操作失敗：{error}",
+      "compactAdvice": "接近上限，請執行「壓縮工作階段」指令"
+    },
     "errorDetails": {
       "summary": "錯誤詳細資料"
     },

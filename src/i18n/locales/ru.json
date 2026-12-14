@@ -18,6 +18,15 @@
       "tooltip": "Кредиты: {turn} {unit} за этот ход / {total} {unit} за сессию",
       "unit": "кредитов"
     },
+    "sessionActions": {
+      "compactCommand": "Сжать сессию",
+      "exportCommand": "Экспортировать сессию",
+      "compacting": "Сжатие сессии…",
+      "compacted": "Сессия сжата.",
+      "exported": "Сессия экспортирована.",
+      "failed": "Не удалось выполнить действие с сессией: {error}",
+      "compactAdvice": "Лимит близок, выполните команду «Сжать сессию»"
+    },
     "errorDetails": {
       "summary": "Сведения об ошибке"
     },
