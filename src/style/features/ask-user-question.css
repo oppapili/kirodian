@@ -458,6 +458,10 @@ button.claudian-ask-action.claudian-ask-action--primary .claudian-ask-item-label
   word-break: break-all;
 }
 
+.claudian-ask-approval-desc-preformatted {
+  white-space: pre-wrap;
+}
+
 .claudian-ask-approval-desc:focus-visible {
   outline: 2px solid var(--interactive-accent);
   outline-offset: -2px;

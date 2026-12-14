@@ -284,6 +284,15 @@
       "denyRule": "{host}에 거부 규칙 적용.",
       "details": "{tool} 승인 세부 정보",
       "unexpectedSelection": "예상치 못한 승인 선택: \"{value}\"",
+      "persistAllowSession": "이 세션에서 항상 허용: {resource}",
+      "persistAllowWorkspace": "이 작업 공간에서 항상 허용: {resource}",
+      "persistAllowUser": "모든 작업 공간에서 항상 허용: {resource}",
+      "persistDenySession": "이 세션에서 항상 거부: {resource}",
+      "persistDenyWorkspace": "이 작업 공간에서 항상 거부: {resource}",
+      "persistDenyUser": "모든 작업 공간에서 항상 거부: {resource}",
+      "persistHint": "'항상' 규칙은 kiro-cli가 저장합니다. '세션'은 세션이 끝날 때까지, '작업 공간'은 ~/.kiro/workspace-roots/<hash>/permissions.yaml, '모든 작업 공간'은 ~/.kiro/settings/permissions.yaml에 남습니다. 취소하려면 해당 파일에서 규칙을 삭제하세요.",
+      "diffMoreLines": "… {count}줄 더 있음",
+      "diffNewContentOnly": "새 내용만 표시하며 파일의 현재 내용은 표시하지 않습니다.",
       "runCommand": "명령 실행: {pattern}",
       "readFile": "파일 읽기: {pattern}",
       "writeFile": "파일 쓰기: {pattern}",
@@ -748,6 +757,22 @@
         "running": "이 세션은 실행 중입니다. 먼저 중지하세요.",
         "notOwned": "이 세션은 Kirodian이 만든 것이 아니므로 삭제할 수 없습니다.",
         "deleteFailed": "세션을 삭제하지 못했습니다: {message}"
+      },
+      "loadedContext": {
+        "title": "로드된 컨텍스트",
+        "desc": "가장 최근 Kiro V3 채팅 세션이 로드한 MCP 서버, steering 문서, 스킬입니다. 세션 시작 후 표시되며 V2에서는 보고되지 않습니다.",
+        "empty": "아직 보고한 세션이 없습니다. V3 엔진으로 채팅을 시작하면 여기에 표시됩니다.",
+        "mcp": "MCP 서버",
+        "steering": "Steering",
+        "skills": "스킬",
+        "none": "없음",
+        "toolCount": "도구 {count}개",
+        "status": {
+          "connecting": "연결 중",
+          "connected": "연결됨",
+          "failed": "실패"
+        },
+        "mcpFailedNotice": "MCP 서버 연결에 실패했습니다: {servers}"
       },
       "environment": {
         "name": "Kiro 환경 변수",

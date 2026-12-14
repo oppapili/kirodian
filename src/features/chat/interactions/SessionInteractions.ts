@@ -16,6 +16,7 @@ export interface InlineApprovalDecisionOption {
 
 export interface InlineApprovalOptions {
   decisionReason?: string;
+  descriptionPreformatted?: boolean;
   blockedPath?: string;
   agentID?: string;
   decisionOptions?: InlineApprovalDecisionOption[];
@@ -147,6 +148,9 @@ export class SessionInteractions {
         cls: 'claudian-ask-approval-desc',
         text: description,
       });
+      if (approvalOptions?.descriptionPreformatted) {
+        descriptionEl.addClass('claudian-ask-approval-desc-preformatted');
+      }
       descriptionEl.setAttribute('aria-label', t('chat.approval.details', { tool: toolName }));
       descriptionEl.setAttribute('role', 'region');
       descriptionEl.setAttribute('tabindex', '0');

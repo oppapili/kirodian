@@ -284,6 +284,15 @@
       "denyRule": "Aplicar una regla de denegación para {host}.",
       "details": "Detalles de aprobación de {tool}",
       "unexpectedSelection": "Selección de aprobación inesperada: «{value}»",
+      "persistAllowSession": "Permitir siempre en esta sesión: {resource}",
+      "persistAllowWorkspace": "Permitir siempre en este espacio de trabajo: {resource}",
+      "persistAllowUser": "Permitir siempre en todos los espacios de trabajo: {resource}",
+      "persistDenySession": "Denegar siempre en esta sesión: {resource}",
+      "persistDenyWorkspace": "Denegar siempre en este espacio de trabajo: {resource}",
+      "persistDenyUser": "Denegar siempre en todos los espacios de trabajo: {resource}",
+      "persistHint": "kiro-cli guarda las reglas «siempre»: «sesión» dura hasta que termina la sesión, «espacio de trabajo» se guarda en ~/.kiro/workspace-roots/<hash>/permissions.yaml y «todos los espacios de trabajo» en ~/.kiro/settings/permissions.yaml. Elimine la regla de ese archivo para deshacerla.",
+      "diffMoreLines": "… {count} líneas más",
+      "diffNewContentOnly": "Solo se muestra el contenido nuevo, no el contenido actual del archivo.",
       "runCommand": "Ejecutar comando: {pattern}",
       "readFile": "Leer archivo: {pattern}",
       "writeFile": "Escribir en archivo: {pattern}",
@@ -748,6 +757,22 @@
         "running": "Esta sesión está en ejecución. Deténgala primero.",
         "notOwned": "Esta sesión no fue creada por Kirodian y no se puede eliminar.",
         "deleteFailed": "No se pudo eliminar la sesión: {message}"
+      },
+      "loadedContext": {
+        "title": "Contexto cargado",
+        "desc": "Lo que cargó la última sesión de chat Kiro V3: servidores MCP, documentos de steering y skills. Se muestra al iniciar una sesión; V2 no lo informa.",
+        "empty": "Ninguna sesión ha informado todavía. Inicia un chat con el motor V3 para verlo aquí.",
+        "mcp": "Servidores MCP",
+        "steering": "Steering",
+        "skills": "Skills",
+        "none": "Ninguno",
+        "toolCount": "{count} herramientas",
+        "status": {
+          "connecting": "conectando",
+          "connected": "conectado",
+          "failed": "falló"
+        },
+        "mcpFailedNotice": "Error al conectar los servidores MCP: {servers}"
       },
       "environment": {
         "name": "Variables de entorno de Kiro",

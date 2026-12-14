@@ -284,6 +284,15 @@
       "denyRule": "Appliquer une règle de refus pour {host}.",
       "details": "Détails de l’autorisation de {tool}",
       "unexpectedSelection": "Choix d’autorisation inattendu : « {value} »",
+      "persistAllowSession": "Toujours autoriser dans cette session : {resource}",
+      "persistAllowWorkspace": "Toujours autoriser dans cet espace de travail : {resource}",
+      "persistAllowUser": "Toujours autoriser dans tous les espaces de travail : {resource}",
+      "persistDenySession": "Toujours refuser dans cette session : {resource}",
+      "persistDenyWorkspace": "Toujours refuser dans cet espace de travail : {resource}",
+      "persistDenyUser": "Toujours refuser dans tous les espaces de travail : {resource}",
+      "persistHint": "Les règles « toujours » sont enregistrées par kiro-cli : « session » dure jusqu'à la fin de la session, « espace de travail » est conservé dans ~/.kiro/workspace-roots/<hash>/permissions.yaml et « tous les espaces de travail » dans ~/.kiro/settings/permissions.yaml. Supprimez la règle de ce fichier pour l'annuler.",
+      "diffMoreLines": "… {count} lignes de plus",
+      "diffNewContentOnly": "Seul le nouveau contenu est affiché, pas le contenu actuel du fichier.",
       "runCommand": "Exécuter la commande : {pattern}",
       "readFile": "Lire le fichier : {pattern}",
       "writeFile": "Écrire dans le fichier : {pattern}",
@@ -748,6 +757,22 @@
         "running": "Cette session est en cours d'exécution. Arrêtez-la d'abord.",
         "notOwned": "Cette session n'a pas été créée par Kirodian et ne peut pas être supprimée.",
         "deleteFailed": "Impossible de supprimer la session : {message}"
+      },
+      "loadedContext": {
+        "title": "Contexte chargé",
+        "desc": "Ce que la dernière session de chat Kiro V3 a chargé : serveurs MCP, documents de steering et skills. Affiché après le démarrage d'une session ; V2 ne le signale pas.",
+        "empty": "Aucune session n'a encore rien signalé. Lancez un chat avec le moteur V3 pour le voir ici.",
+        "mcp": "Serveurs MCP",
+        "steering": "Steering",
+        "skills": "Skills",
+        "none": "Aucun",
+        "toolCount": "{count} outils",
+        "status": {
+          "connecting": "connexion en cours",
+          "connected": "connecté",
+          "failed": "échec"
+        },
+        "mcpFailedNotice": "Échec de connexion des serveurs MCP : {servers}"
       },
       "environment": {
         "name": "Variables d'environnement de Kiro",

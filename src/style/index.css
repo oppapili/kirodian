@@ -59,6 +59,7 @@
 @import url("./settings/agent-skills.css");
 @import url("./settings/provider-model-picker.css");
 @import url("./settings/groups.css");
+@import url("./settings/kiro-loaded-context.css");
 
 /* Accessibility */
 @import url("./accessibility.css");

@@ -24,11 +24,14 @@ function loadFrames(name: string): Frame[] {
 }
 
 const V3 = loadFrames('approval-v3.jsonl');
+const V3_CONSENT = loadFrames('approval-v3-consent.jsonl');
 const V2 = loadFrames('approval-v2.jsonl');
 const V3_NEW_SESSION_OPTIONS = V3[0].result!.configOptions!;
 const V3_SET_RESPONSE = V3[1].result!;
 const V3_WRITE_FILE = V3[2].params!;
 const V3_TURN_APPROVAL = V3[3].params!;
+/** kiro-cli 3.10.2: the request lists the scopes it accepts. */
+const V3_WRITE_FILE_SCOPES = V3_CONSENT[1].params!;
 const V2_REQUEST = V2[1].params!;
 
 const selected = (optionId: string) => ({ kind: 'respond', response: { outcome: { optionId, outcome: 'selected' } } });
@@ -93,8 +96,27 @@ describe('resolveKiroPermission', () => {
     expect(resolveKiroPermission(V3_WRITE_FILE, policy, true)).toEqual(cancelled);
   });
 
-  it('should hide persistent options from the V3 approval UI in Safe mode', () => {
+  it('should offer each persistent V3 option once per scope, narrowest first', () => {
+    const resolution = resolveKiroPermission(V3_WRITE_FILE_SCOPES, undefined, false);
+
+    expect(resolution.kind === 'ask' && resolution.request.options.map(o => o.optionId)).toEqual([
+      'accept',
+      'always-accept:session', 'always-accept:workspace', 'always-accept:user',
+      'reject',
+      'always-reject:session', 'always-reject:workspace', 'always-reject:user',
+    ]);
+  });
+
+  it('should hide persistent V3 options when the request lists no scopes', () => {
     const resolution = resolveKiroPermission(V3_WRITE_FILE, undefined, false);
+
+    expect(resolution.kind === 'ask' && resolution.request.options.map(o => o.optionId))
+      .toEqual(['accept', 'reject']);
+  });
+
+  it('should hide persistent V3 options when the request carries no consent', () => {
+    const { consent: _consent, ...kiro } = V3_WRITE_FILE._meta!.kiro as Record<string, unknown>;
+    const resolution = resolveKiroPermission({ ...V3_WRITE_FILE, _meta: { kiro } }, undefined, false);
 
     expect(resolution.kind === 'ask' && resolution.request.options.map(o => o.optionId))
       .toEqual(['accept', 'reject']);

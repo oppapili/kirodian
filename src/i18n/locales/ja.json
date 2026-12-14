@@ -284,6 +284,15 @@
       "denyRule": "{host} に拒否ルールを適用。",
       "details": "{tool} の承認詳細",
       "unexpectedSelection": "予期しない承認選択：「{value}」",
+      "persistAllowSession": "このセッションで常に許可: {resource}",
+      "persistAllowWorkspace": "このワークスペースで常に許可: {resource}",
+      "persistAllowUser": "すべてのワークスペースで常に許可: {resource}",
+      "persistDenySession": "このセッションで常に拒否: {resource}",
+      "persistDenyWorkspace": "このワークスペースで常に拒否: {resource}",
+      "persistDenyUser": "すべてのワークスペースで常に拒否: {resource}",
+      "persistHint": "「常に」の規則は kiro-cli が保存します。「セッション」はセッション終了まで、「ワークスペース」は ~/.kiro/workspace-roots/<hash>/permissions.yaml、「すべてのワークスペース」は ~/.kiro/settings/permissions.yaml に残ります。取り消すには、そのファイルから規則を削除します。",
+      "diffMoreLines": "… 残り {count} 行",
+      "diffNewContentOnly": "新しい内容のみ表示します。ファイルの現在の内容は表示されません。",
       "runCommand": "コマンドを実行：{pattern}",
       "readFile": "ファイルを読み込み：{pattern}",
       "writeFile": "ファイルに書き込み：{pattern}",
@@ -748,6 +757,22 @@
         "running": "このセッションは実行中です。先に停止してください。",
         "notOwned": "このセッションは Kirodian が作成したものではないため、削除できません。",
         "deleteFailed": "セッションを削除できませんでした: {message}"
+      },
+      "loadedContext": {
+        "title": "読み込み済みコンテキスト",
+        "desc": "直近の Kiro V3 チャットセッションが読み込んだ MCP サーバー、steering、スキルです。セッション開始後に表示されます。V2 では報告されません。",
+        "empty": "まだセッションから報告がありません。V3 エンジンでチャットを始めるとここに表示されます。",
+        "mcp": "MCP サーバー",
+        "steering": "steering",
+        "skills": "スキル",
+        "none": "なし",
+        "toolCount": "ツール {count} 件",
+        "status": {
+          "connecting": "接続中",
+          "connected": "接続済み",
+          "failed": "失敗"
+        },
+        "mcpFailedNotice": "MCP サーバーの接続に失敗しました: {servers}"
       },
       "environment": {
         "name": "Kiro の環境変数",

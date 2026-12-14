@@ -69,12 +69,15 @@ import {
   resolveKiroInitializedEngine,
   resolveKiroLaunchEngine,
 } from '../runtime/KiroEngine';
+import type { KiroLoadedContextStore } from '../runtime/KiroLoadedContext';
 import type { KiroModelCatalogCoordinator } from '../runtime/KiroModelCatalogCoordinator';
 import { buildKiroRuntimeEnv, computeKiroRuntimeInputHash } from '../runtime/KiroRuntimeEnvironment';
 import { KiroSessionNotificationMirrorDeduplicator } from '../runtime/KiroSessionNotificationMirrorDeduplicator';
 import { parseKiroAvailableCommandsUpdate, parseKiroContextUsage, parseKiroTurnCost } from '../runtime/KiroSessionNotifications';
 import { type KiroEngine, parseKiroProviderState } from '../types';
 import { ensureKiroSupervisedApproval, resolveKiroPermission } from './KiroApproval';
+import { applyKiroConsent } from './KiroApprovalConsent';
+import { KiroToolCallMemory, presentKiroPermission } from './KiroApprovalDiff';
 import type {
   KiroExecutionNativeConnection,
   KiroExecutionNativeFactory,
@@ -94,6 +97,7 @@ import {
 import { normalizeKiroSessionModeMetadata } from './KiroSessionModeMetadata';
 
 interface KiroExecutionSessionOptions {
+  readonly loadedContextStore?: KiroLoadedContextStore;
   readonly modelCatalogCoordinator?: Pick<KiroModelCatalogCoordinator, 'mergeLiveModels'>;
   readonly nativeFactory: KiroExecutionNativeFactory;
   readonly resolvePromptIndex?: (
@@ -198,6 +202,7 @@ interface KiroNativeOwner {
   initialized: boolean;
   loadedSessionConfigurationKey: string | null;
   loadedSessionId: string | null;
+  loadedContextUnsubscribe: () => void;
   modeUnsubscribe: () => void;
   readonly modelContextKey: string;
   modelsUnsubscribe: () => void;
@@ -230,6 +235,7 @@ RewindableExecutionSession {
   private readonly interactionRouter: KiroExecutionInteractionRouter;
   private readonly listeners = new Set<(event: ProviderSessionEvent) => void>();
   private readonly mirrorDeduplicator = new KiroSessionNotificationMirrorDeduplicator();
+  private readonly toolCallMemory = new KiroToolCallMemory();
   private nativeConversationContextEstablished: boolean;
   private readonly providerStateDeletes = new Set<string>();
   private providerSessionId: string | undefined;
@@ -257,6 +263,7 @@ RewindableExecutionSession {
     this.interactionController = new ACPInteractionController({
       getTurnId: () => this.active?.run.turnId ?? null,
       interactionPort: config.interactionPort,
+      presentPermission: request => presentKiroPermission(request, this.toolCallMemory),
       sessionInstanceId: this.sessionInstanceId,
     });
     this.interactionRouter = new KiroExecutionInteractionRouter(
@@ -558,7 +565,7 @@ RewindableExecutionSession {
         return this.interactionController.requestPermission(
           resolution.request,
           signal ?? this.active?.abortController.signal,
-        );
+        ).then(response => applyKiroConsent(response, resolution.consent));
       },
       requestExtension: (method, params, signal) => this.interactionRouter.handle(
         method,
@@ -574,6 +581,7 @@ RewindableExecutionSession {
       initialized: false,
       loadedSessionConfigurationKey: null,
       loadedSessionId: null,
+      loadedContextUnsubscribe: () => {},
       modeUnsubscribe: () => {},
       modelContextKey: computeKiroRuntimeInputHash(
         decodeKiroConfig(this.host.config, this.host.selection),
@@ -590,6 +598,11 @@ RewindableExecutionSession {
       owner.notificationUnsubscribe = native.onNotification((notification, source) => {
         if (this.isCurrentNativeOwner(owner)) this.handleNotification(notification, source);
       });
+      owner.loadedContextUnsubscribe = native.onLoadedContext?.(event => {
+        if (!this.isCurrentNativeOwner(owner)) return;
+        const failed = this.options.loadedContextStore?.apply(event) ?? [];
+        if (failed.length > 0) this.emitMcpFailureNotice(failed);
+      }) ?? (() => {});
       owner.modeUnsubscribe = native.onModeChanged?.(mode => {
         if (!this.isCurrentNativeOwner(owner)) return;
         this.updateSnapshot(this.active ? 'executing' : 'idle');
@@ -881,6 +894,7 @@ RewindableExecutionSession {
       || notification.sessionId !== this.providerSessionId
       || !this.mirrorDeduplicator.shouldProcess(notification, source)
     ) return;
+    this.toolCallMemory.observe(notification.update);
     if (isTurnCompleted(notification.update)) return;
     const contextUsage = parseKiroContextUsage(notification.update) ?? parseKiroTurnCost(notification.update);
     if (contextUsage) {
@@ -1090,6 +1104,18 @@ RewindableExecutionSession {
     this.emitCurrentSnapshot();
   }
 
+  /** Warns in the running turn that MCP servers failed to start; no turn means the settings view still shows it. */
+  private emitMcpFailureNotice(names: readonly string[]): void {
+    const active = this.active;
+    if (!active) return;
+    active.run.emit({
+      level: 'warning',
+      message: t('settings.kiro.loadedContext.mcpFailedNotice', { servers: names.join(', ') }),
+      scope: this.nextScope(active),
+      type: 'notice',
+    });
+  }
+
   private async joinForkCreation(): Promise<void> {
     const flight = this.forkCreationFlight;
     if (!flight) return;
@@ -1105,6 +1131,11 @@ RewindableExecutionSession {
       this.nativeOwner = null;
       try {
         owner.notificationUnsubscribe();
+      } catch {
+        // Listener cleanup cannot prevent process shutdown.
+      }
+      try {
+        owner.loadedContextUnsubscribe();
       } catch {
         // Listener cleanup cannot prevent process shutdown.
       }

@@ -14,6 +14,7 @@ import {
   type KiroAgentCatalogServiceLike,
 } from '../runtime/KiroAgentCatalogService';
 import { KiroCLIResolver } from '../runtime/KiroCLIResolver';
+import { KiroLoadedContextStore } from '../runtime/KiroLoadedContext';
 import { KiroModelCatalogCoordinator } from '../runtime/KiroModelCatalogCoordinator';
 import { KiroModelCatalogService } from '../runtime/KiroModelCatalogService';
 import { createKiroModels } from '../runtime/KiroModels';
@@ -38,6 +39,8 @@ export interface KiroWorkspaceServices extends ProviderWorkspaceServices {
   loadReplayHistory: KiroReplayHistoryLoader;
   /** Lists and deletes V3 sessions in kiro-cli's store (see `createKiroNativeSessionService`). */
   nativeSessions: KiroNativeSessionService;
+  /** Latest MCP / steering / skills the V3 sessions reported; read by the settings tab. */
+  loadedContextStore: KiroLoadedContextStore;
   prepareSettings(): Promise<void>;
   dispose(): Promise<void>;
 }
@@ -130,6 +133,7 @@ export async function createKiroWorkspaceServices(
     modelCatalog,
     loadReplayHistory: createKiroReplayLoader(runtimeHost),
     nativeSessions: createKiroNativeSessionService(runtimeHost),
+    loadedContextStore: new KiroLoadedContextStore(),
     refreshModelCatalog: context => modelCatalogCoordinator.refreshModelCatalog(context),
     refreshAgentCatalog: context => agentCatalogCoordinator.refresh(context),
     async prepareSettings() {

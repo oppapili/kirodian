@@ -63,4 +63,16 @@ describe('AcpPermissionAdapter', () => {
       { label: 'Always reject', value: 'reject-always' },
     ]);
   });
+
+  it('selects by option id when a kind appears more than once', () => {
+    const scoped: ACPPermissionOption[] = [
+      { kind: 'allow_always', name: 'Session', optionId: 'always:session' },
+      { kind: 'allow_always', name: 'User', optionId: 'always:user' },
+    ];
+
+    expect(buildACPApprovalDecisionOptions(scoped)).toEqual([
+      { label: 'Session', value: 'always:session' },
+      { label: 'User', value: 'always:user' },
+    ]);
+  });
 });

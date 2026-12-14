@@ -1,0 +1,34 @@
+.claudian-kiro-loaded-context {
+  margin-bottom: 16px;
+}
+
+.claudian-kiro-loaded-context-group {
+  margin-top: 8px;
+}
+
+.claudian-kiro-loaded-context-group summary,
+.claudian-kiro-loaded-context-tools summary {
+  cursor: pointer;
+}
+
+.claudian-kiro-loaded-context-empty,
+.claudian-kiro-loaded-context-tools {
+  color: var(--text-muted);
+  font-size: var(--font-ui-small);
+}
+
+.claudian-kiro-loaded-context-warning,
+.claudian-kiro-loaded-context-failed,
+.claudian-kiro-loaded-context-error {
+  color: var(--text-error);
+}
+
+.claudian-kiro-loaded-context-warning {
+  margin-top: 8px;
+  font-weight: var(--font-semibold);
+}
+
+.claudian-kiro-loaded-context-error {
+  font-size: var(--font-ui-small);
+  overflow-wrap: anywhere;
+}

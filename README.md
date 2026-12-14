@@ -59,6 +59,15 @@ See how many Kiro credits the chat has used, right in the chat toolbar.
 - **When it shows:** after a turn that Kiro CLI reports credits for (V2 `meteringUsage`, V3 `turn_completion`). Nothing is shown before that. The total is saved with the chat.
 - **Zen Mode:** hidden, like the other toolbar chips.
 
+### Loaded context (MCP, steering, skills)
+
+See what the Kiro session loaded, and whether an MCP server failed to start.
+
+- **How to read it:** open **Settings -> Kirodian -> Kiro -> Loaded context**. It lists the MCP servers with their state (connecting, connected, failed) and tool count, the steering documents, and the skills of the latest chat session. A failed server is shown in red with its error text.
+- **Warning in the chat:** when an MCP server fails while a message is being sent, the chat shows a warning notice with the server name.
+- **When it shows:** after a session starts on the **V3** engine. kiro-cli V2 does not report this, so the section stays empty there. Nothing breaks if kiro-cli sends nothing.
+- **What is kept:** names and states only. Tool descriptions and schemas, file paths and request headers are not stored or shown, and error texts are cut to 200 characters with tokens and URL query strings removed.
+
 ### Fork a conversation (V3)
 
 On a conversation created with the V3 engine, the fork button on a reply starts a new conversation from that reply, in a new tab or the current tab. The new conversation keeps the turns up to and including that reply, and the original conversation is not changed. Kirodian calls `session/fork` with the reply's message id, only when `kiro-cli` advertises it in `initialize`.
@@ -96,6 +105,7 @@ Choose which `kiro-cli` engine Kirodian launches: **Settings -> Kirodian -> Kiro
 
 - **One way only:** a conversation created with V3 cannot be opened with V2. Switching back to V2 keeps the V3 conversations in the list, but opening one shows an error.
 - **Safe mode follows your Kiro settings:** actions you have allowed in Kiro (for example a shell command or an MCP tool in your allow list) run without asking, and everything else asks first. Kirodian switches the V3 `autopilot` option to `off` so approvals are requested. A shell command with output redirection (`>`) is not asked about by V3 itself; keep write protection in your Kiro permission settings. Kirodian does not create a Safe-only agent.
+- **Approval prompt shows the change and lets you save a rule (V3):** the prompt for a file write shows the target file and the new content (the previous content is not shown at that point). The follow-up "Review changes" prompt shows the old and new text per file. For "Always allow" and "Always deny", you pick where kiro-cli keeps the rule: this session (memory only, gone when the session ends), this workspace, or all workspaces. Each choice names the exact resource kiro-cli asked about (for example one file path or one command); Kirodian never adds a wildcard. kiro-cli stores the rule, and Kirodian neither reads nor writes it. To remove a rule, delete it from `~/.kiro/workspace-roots/<hash>/permissions.yaml` (this workspace) or `~/.kiro/settings/permissions.yaml` (all workspaces); see the [Kiro permissions docs](https://kiro.dev/docs/permissions/). The V2 prompt is unchanged.
 - **Works on V3:** chat and streaming, approvals, YOLO, model / reasoning effort / mode selection (mode ids are V3's own: `vibe`, `plan`, ...), slash commands and skills, context usage, credit usage, restoring a conversation after a restart (Kirodian replays it through `kiro-cli`, so it needs `kiro-cli` to start), and [forking a conversation](#fork-a-conversation-v3).
 - **Not supported on V3 yet:** the Agent selector lists V3 modes only (custom agents from `kiro-cli agent list` are not offered), rewind, initial model / mode values for a new session, and the history files V2 conversations are read from.
 - **Not applied on V2 or V3 (checked on kiro-cli 3.10.2):** `_meta.yoloMode` and `_meta.modelId`. kiro-cli ignores them on both engines. YOLO still works because Kirodian answers approval requests itself; model and mode are set with separate calls.

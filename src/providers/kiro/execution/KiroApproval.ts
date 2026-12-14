@@ -1,9 +1,9 @@
 import type {
-  ACPPermissionOption,
   ACPRequestPermissionRequest,
   ACPRequestPermissionResponse,
   ACPSessionConfigOption,
 } from '../../acp';
+import { expandKiroPersistentOptions, type KiroConsentContext } from './KiroApprovalConsent';
 import type { KiroExecutionNativeConnection } from './KiroExecutionBackend';
 
 const AUTOPILOT_CONFIG_ID = 'autopilot';
@@ -65,7 +65,7 @@ export async function ensureKiroSupervisedApproval(
 
 export type KiroPermissionResolution =
   | { kind: 'respond'; response: ACPRequestPermissionResponse }
-  | { kind: 'ask'; request: ACPRequestPermissionRequest };
+  | { kind: 'ask'; request: ACPRequestPermissionRequest; consent?: KiroConsentContext };
 
 /**
  * Decides how a `session/request_permission` is answered.
@@ -74,8 +74,9 @@ export type KiroPermissionResolution =
  * - Auto-approve (YOLO or `unrestricted`) selects the `allow_once` option by kind. It never
  *   falls back to a persistent or reject option; with no `allow_once` it asks the user.
  * - Otherwise the request goes to the approval UI. V3 requests (identified by `_meta.kiro`)
- *   lose their persistent options, because kiro-cli expects `_meta.kiro.consent` on those
- *   replies and the behavior without it is unverified. V2 requests are left unchanged.
+ *   get one persistent option per scope kiro-cli offers, or none when the request carries no
+ *   usable `_meta.kiro.consent` (the reply must echo it, see `KiroApprovalConsent.ts`). V2
+ *   requests are left unchanged.
  */
 export function resolveKiroPermission(
   request: ACPRequestPermissionRequest,
@@ -94,15 +95,7 @@ export function resolveKiroPermission(
       };
     }
   }
-  return { kind: 'ask', request: hidePersistentOptionsForV3(request) };
-}
-
-function hidePersistentOptionsForV3(
-  request: ACPRequestPermissionRequest,
-): ACPRequestPermissionRequest {
-  if (!request._meta || !('kiro' in request._meta)) return request;
-  const options = request.options.filter(
-    (option: ACPPermissionOption) => option.kind === 'allow_once' || option.kind === 'reject_once',
-  );
-  return { ...request, options };
+  if (!request._meta || !('kiro' in request._meta)) return { kind: 'ask', request };
+  const { consent, request: expanded } = expandKiroPersistentOptions(request);
+  return consent ? { consent, kind: 'ask', request: expanded } : { kind: 'ask', request: expanded };
 }
