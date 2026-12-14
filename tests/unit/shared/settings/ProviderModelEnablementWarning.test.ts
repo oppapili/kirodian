@@ -21,6 +21,8 @@ describe('renderProviderModelEnablementWarning', () => {
         plugin: (await createProviderHostFixture()).host,
         renderAgentSkillSettings: vi.fn(),
         renderCustomContextLimits: vi.fn(),
+        getSavedProviderSessions: async () => new Map(),
+        deleteSavedConversation: async () => undefined,
         notifyProviderModelOptionsChanged,
       },
       {
