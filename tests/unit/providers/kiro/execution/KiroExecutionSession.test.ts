@@ -179,7 +179,7 @@ describe.each(['v2', 'v3'] as const)('KiroExecutionSession instructions tail on 
 
   it('should keep the tail last and not repeat the user text on a history replay turn', async () => {
     const { natives, session } = createSession({ engine });
-    const req = request({ instructions: 'Use wikilinks.', permissionMode: 'normal' }) as any;
+    const req = request({ instructions: 'Use wikilinks.', permissionMode: 'normal' }) as { conversationHistory?: unknown };
     req.conversationHistory = [
       { content: 'hello', id: 'u1', role: 'user', timestamp: 1 },
       { content: 'hi', id: 'a1', role: 'assistant', timestamp: 2 },
