@@ -72,6 +72,11 @@ transport in `src/providers/acp/` and keeps Kiro-specific policy here.
   handler drops it, so `compactSession` captures it). Export answers `{ success, filePath }`, a zip in a
   `kiro-exports-*` temp directory that the artifact's `discard` removes after the caller saved it.
   `_kiro/session/context` answers `null` and only pushes the same frame, so it is not called.
+- V3 `session/new` gets `_meta.kiro.modeId` (#162) only when the mode, mapped to its V3 id,
+  is in the persisted `currentAgentModes` (`pickKiroV3InitialModeId`), because V3 turns an
+  unknown id into `vibe` silently. Never send `modelId` (an unknown one fails the first
+  prompt) or `effortLevel` (dropped right after startup) there, and never on `session/load`
+  (ignored) or V2.
 - V3 fork (#119): send `session/fork` only when `initialize` advertised
   `sessionCapabilities.fork` with `_meta.kiro.messageId`
   (`advertisesKiroForkByMessageId`), with `_meta.kiro.messageId` set to the
