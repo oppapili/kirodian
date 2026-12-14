@@ -311,3 +311,24 @@ describe('execution context', () => {
     expect(extractUserQuery(legacyOrder)).toBe('Question');
   });
 });
+
+describe('kirodian_instructions tail', () => {
+  const tail = '\n\n<kirodian_instructions>\nUse wikilinks.\n</kirodian_instructions>';
+
+  it('hides the instructions from the displayed user text', () => {
+    expect(extractUserDisplayContent(`Hello${tail}`)).toBe('Hello');
+  });
+
+  it('hides the instructions when an editor selection comes before them', () => {
+    const prompt = `Hello\n\n<editor_selection path="a.md">x</editor_selection>${tail}`;
+    expect(extractUserDisplayContent(prompt)).toBe('Hello');
+  });
+
+  it('keeps the user query intact for history de-duplication', () => {
+    expect(extractUserQuery(`Hello${tail}`)).toBe('Hello');
+  });
+
+  it('strips the instructions when the tag is not preceded by a blank line', () => {
+    expect(extractUserQuery('Hello <kirodian_instructions>rules</kirodian_instructions> end')).toBe('Hello end');
+  });
+});

@@ -20,7 +20,7 @@ import {
   buildContextFromHistory,
   buildPromptWithHistoryContext,
 } from '../../../core/prompt/historyContext';
-import { appendExecutionContext } from '../../../core/prompt/promptContext';
+import { appendExecutionContext, KIRODIAN_INSTRUCTIONS_TAG } from '../../../core/prompt/promptContext';
 import type { ProviderRuntimeHost } from '../../../core/providers/ProviderRuntimeHost';
 import { normalizeToolResultDetails } from '../../../core/tools/toolResultDetails';
 import type { ChatMessage, SlashCommand } from '../../../core/types';
@@ -447,6 +447,7 @@ RewindableExecutionSession {
         prompt: buildPromptBlocks(
           active.request,
           !this.nativeConversationContextEstablished,
+          !this.nativeConversationContextEstablished,
         ),
         sessionId,
       });
@@ -682,7 +683,7 @@ RewindableExecutionSession {
       );
     }
     const response = await native.newSession({
-      _meta: this.buildSessionMeta(request, this.resolveInitialV3ModeId(owner, request)),
+      _meta: buildSessionMeta(request, this.resolveInitialV3ModeId(owner, request)),
       cwd: this.config.workingDirectory,
       mcpServers: [],
     });
@@ -716,7 +717,7 @@ RewindableExecutionSession {
       targetSessionId,
     );
     const response = await native.loadSession({
-      _meta: this.buildSessionMeta(request),
+      _meta: buildSessionMeta(request),
       cwd: this.config.workingDirectory,
       mcpServers: [],
       sessionId: targetSessionId,
@@ -759,30 +760,14 @@ RewindableExecutionSession {
     return pickKiroV3InitialModeId(requested, new Set(known.map(mode => mode.id)));
   }
 
-  private buildSessionMeta(
-    request: ProviderExecutionRequest | undefined,
-    initialModeId: string | null = null,
-  ): Record<string, unknown> {
-    return buildSessionMeta(
-      request,
-      // Upstream #1285 renamed the default-prompt kind to 'main-agent' and now has
-      // core build the shared Main Agent prompt, so use the provided instructions
-      // rather than rebuilding a Kiro-specific prompt.
-      request?.configuration.systemInstructions.kind === 'main-agent'
-        ? request.configuration.systemInstructions.instructions
-        : undefined,
-      initialModeId,
-    );
-  }
-
   private buildSessionConfigurationKey(request: ProviderExecutionRequest): string {
-    const meta = this.buildSessionMeta(request);
     // yoloMode is deliberately not part of the key: YOLO is applied client-side by
     // approving requests (see requestPermission), so toggling it must not restart kiro-cli.
     return JSON.stringify({
       // A changed engine setting restarts the native process on the next turn.
       engine: decodeKiroConfig(this.host.config, this.host.selection).acpEngine,
-      systemPromptOverride: meta.systemPromptOverride ?? null,
+      // The Obsidian instructions are not part of the key: they travel in the first prompt
+      // (see buildInstructionsTail), so changing them cannot be applied by restarting kiro-cli.
     });
   }
 
@@ -1478,6 +1463,7 @@ export function createKiroToolStreamAdapter(): ACPToolStreamAdapter {
 function buildPromptBlocks(
   request: ProviderExecutionRequest,
   replayConversationHistory = false,
+  attachInstructions = false,
 ): ACPContentBlock[] {
   const blocks: ACPContentBlock[] = [];
   let text = request.input
@@ -1495,6 +1481,9 @@ function buildPromptBlocks(
       history,
     );
   }
+  // Appended after the history composition so the history de-duplication keeps comparing
+  // the user's own text and context tags.
+  if (attachInstructions) text += buildInstructionsTail(request);
   if (text) blocks.push({ text, type: 'text' });
   for (const block of request.input) {
     if (block.type === 'image' && block.image.data) {
@@ -1510,20 +1499,14 @@ function buildPromptBlocks(
 
 function buildSessionMeta(
   request: ProviderExecutionRequest | undefined,
-  providerDefaultInstructions?: string,
   initialModeId: string | null = null,
 ): Record<string, unknown> {
   if (!request) return {};
   const rawModel = request.configuration.model
     ? decodeKiroModelId(request.configuration.model)
     : null;
-  const systemPromptOverride = buildKiroSystemPromptOverride(
-    request,
-    providerDefaultInstructions,
-  );
   return {
     ...(rawModel ? { modelId: rawModel } : {}),
-    ...(systemPromptOverride ? { systemPromptOverride } : {}),
     ...(initialModeId ? { kiro: { modeId: initialModeId } } : {}),
     yoloMode: request.configuration.permissionMode === 'yolo'
       || request.toolPolicy.kind === 'unrestricted',
@@ -1535,19 +1518,22 @@ const KIRO_PASSIVE_TOOL_INSTRUCTION = [
   'Answer only from information supplied directly in the prompt.',
 ].join(' ');
 
-function buildKiroSystemPromptOverride(
-  request: ProviderExecutionRequest,
-  providerDefaultInstructions?: string,
-): string | undefined {
-  const instructions = request.configuration.systemInstructions.kind === 'explicit'
-    ? request.configuration.systemInstructions.instructions.trim()
-    : providerDefaultInstructions?.trim() ?? '';
-  if (request.toolPolicy.kind !== 'passive') {
-    return instructions || undefined;
-  }
-  return [instructions, KIRO_PASSIVE_TOOL_INSTRUCTION]
-    .filter(Boolean)
-    .join('\n\n');
+/**
+ * kiro-cli ignores `_meta.systemPromptOverride` on V2 and V3, so the Obsidian instructions
+ * (conventions, Custom Instructions, project paragraph, the passive no-tools rule) ride at the
+ * end of the first prompt. The tag is stripped from displayed history by `promptContext`.
+ * shortcut: sent on the first turn only, so a Custom Instructions change mid-conversation
+ * reaches the next conversation, not the following turns.
+ */
+function buildInstructionsTail(request: ProviderExecutionRequest): string {
+  const { systemInstructions } = request.configuration;
+  const instructions = [
+    systemInstructions.instructions.trim(),
+    request.toolPolicy.kind === 'passive' ? KIRO_PASSIVE_TOOL_INSTRUCTION : '',
+  ].filter(Boolean).join('\n\n');
+  return instructions
+    ? `\n\n<${KIRODIAN_INSTRUCTIONS_TAG}>\n${instructions}\n</${KIRODIAN_INSTRUCTIONS_TAG}>`
+    : '';
 }
 
 // Kiro's ACP session exposes concrete mode ids (kiro_default, kiro_planner,
