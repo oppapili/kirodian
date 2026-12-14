@@ -293,6 +293,15 @@
       "denyRule": "Apply a deny rule for {host}.",
       "details": "{tool} approval details",
       "unexpectedSelection": "Unexpected approval selection: \"{value}\"",
+      "persistAllowSession": "Always allow in this session: {resource}",
+      "persistAllowWorkspace": "Always allow in this workspace: {resource}",
+      "persistAllowUser": "Always allow in all workspaces: {resource}",
+      "persistDenySession": "Always deny in this session: {resource}",
+      "persistDenyWorkspace": "Always deny in this workspace: {resource}",
+      "persistDenyUser": "Always deny in all workspaces: {resource}",
+      "persistHint": "Always rules are saved by kiro-cli: \"session\" lasts until the session ends, \"workspace\" is kept in ~/.kiro/workspace-roots/<hash>/permissions.yaml, and \"all workspaces\" in ~/.kiro/settings/permissions.yaml. Remove the rule from that file to undo it.",
+      "diffMoreLines": "… {count} more lines",
+      "diffNewContentOnly": "Only the new content is shown; the current content of the file is not.",
       "runCommand": "Run command: {pattern}",
       "readFile": "Read file: {pattern}",
       "writeFile": "Write to file: {pattern}",
@@ -742,6 +751,22 @@
         "v3": "V3 (default)",
         "mismatch": "Kirodian selected the {selected} engine, but kiro-cli started the {actual} engine. Check the ACP engine setting. V3 needs kiro-cli 2.36 or later. To use V2, choose Settings -> Kirodian -> Kiro -> ACP engine -> V2.",
         "olderCli": "The ACP engine is set to V3, but this kiro-cli is older than 2.36 and cannot select it. Update kiro-cli, or choose V2 in Settings -> Kirodian -> Kiro -> ACP engine -> V2."
+      },
+      "loadedContext": {
+        "title": "Loaded context",
+        "desc": "What the latest Kiro V3 chat session loaded: MCP servers, steering documents and skills. Shown after a session starts; V2 does not report this.",
+        "empty": "No session has reported yet. Start a chat on the V3 engine to see it here.",
+        "mcp": "MCP servers",
+        "steering": "Steering",
+        "skills": "Skills",
+        "none": "None",
+        "toolCount": "{count} tools",
+        "status": {
+          "connecting": "connecting",
+          "connected": "connected",
+          "failed": "failed"
+        },
+        "mcpFailedNotice": "MCP servers failed to connect: {servers}"
       },
       "environment": {
         "name": "Kiro environment variables",

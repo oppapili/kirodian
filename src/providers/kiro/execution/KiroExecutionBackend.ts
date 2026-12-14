@@ -26,6 +26,7 @@ import type {
   ACPSetSessionModeRequest,
 } from '../../acp';
 import { loadKiroPromptIndexAfterAssistant } from '../history/KiroHistoryStore';
+import type { KiroLoadedContextEvent, KiroLoadedContextStore } from '../runtime/KiroLoadedContext';
 import type { KiroModelCatalogCoordinator } from '../runtime/KiroModelCatalogCoordinator';
 import { KiroExecutionNativeConnectionImpl } from './KiroExecutionNativeConnection';
 import { KiroExecutionSession } from './KiroExecutionSession';
@@ -55,6 +56,8 @@ export interface KiroExecutionNativeConnection {
       source: 'extension' | 'standard',
     ) => void,
   ): () => void;
+  /** V3 only: reports each `_kiro/*` loaded-context snapshot (MCP, steering, skills). */
+  onLoadedContext?(listener: (event: KiroLoadedContextEvent) => void): () => void;
   onModeChanged?(listener: (mode: 'normal' | 'yolo') => void): () => void;
   onModelsChanged?(listener: (models: ACPSessionModelState) => void): () => void;
   prompt(request: ACPPromptRequest): Promise<ACPPromptResponse>;
@@ -101,6 +104,7 @@ export interface KiroExecutionNativeFactory {
 }
 
 export interface KiroExecutionBackendOptions {
+  readonly loadedContextStore?: KiroLoadedContextStore;
   readonly modelCatalogCoordinator?: Pick<KiroModelCatalogCoordinator, 'mergeLiveModels'>;
   readonly nativeFactory?: KiroExecutionNativeFactory;
   readonly resolvePromptIndex?: (
@@ -125,6 +129,7 @@ export class KiroExecutionBackend implements ProviderExecutionBackend {
 
   createSession(config: ProviderSessionConfig): ProviderExecutionSession {
     return new KiroExecutionSession(this.host, config, {
+      loadedContextStore: this.options.loadedContextStore,
       modelCatalogCoordinator: this.options.modelCatalogCoordinator,
       nativeFactory: this.nativeFactory,
       resolvePromptIndex: this.options.resolvePromptIndex

@@ -293,6 +293,15 @@
       "denyRule": "Применить запрещающее правило для {host}.",
       "details": "Подробности разрешения для {tool}",
       "unexpectedSelection": "Неожиданный выбор разрешения: «{value}»",
+      "persistAllowSession": "Всегда разрешать в этой сессии: {resource}",
+      "persistAllowWorkspace": "Всегда разрешать в этой рабочей области: {resource}",
+      "persistAllowUser": "Всегда разрешать во всех рабочих областях: {resource}",
+      "persistDenySession": "Всегда запрещать в этой сессии: {resource}",
+      "persistDenyWorkspace": "Всегда запрещать в этой рабочей области: {resource}",
+      "persistDenyUser": "Всегда запрещать во всех рабочих областях: {resource}",
+      "persistHint": "Правила «всегда» сохраняет kiro-cli: «сессия» действует до конца сессии, «рабочая область» хранится в ~/.kiro/workspace-roots/<hash>/permissions.yaml, «все рабочие области» — в ~/.kiro/settings/permissions.yaml. Чтобы отменить правило, удалите его из этого файла.",
+      "diffMoreLines": "… ещё строк: {count}",
+      "diffNewContentOnly": "Показано только новое содержимое, текущее содержимое файла не показано.",
       "runCommand": "Выполнить команду: {pattern}",
       "readFile": "Прочитать файл: {pattern}",
       "writeFile": "Записать в файл: {pattern}",
@@ -742,6 +751,22 @@
         "v3": "V3 (по умолчанию)",
         "mismatch": "Kirodian выбрал движок {selected}, но kiro-cli запустил движок {actual}. Проверьте настройку движка ACP. Для V3 нужен kiro-cli 2.36 или новее. Чтобы использовать V2, выберите Настройки -> Kirodian -> Kiro -> Движок ACP -> V2.",
         "olderCli": "Движок ACP выбран V3, но этот kiro-cli старше 2.36 и не может его выбрать. Обновите kiro-cli или выберите Настройки -> Kirodian -> Kiro -> Движок ACP -> V2."
+      },
+      "loadedContext": {
+        "title": "Загруженный контекст",
+        "desc": "Что загрузила последняя сессия чата Kiro V3: MCP-серверы, документы steering и навыки. Показывается после запуска сессии; V2 этого не сообщает.",
+        "empty": "Ни одна сессия пока ничего не сообщила. Начните чат на движке V3, и данные появятся здесь.",
+        "mcp": "MCP-серверы",
+        "steering": "Steering",
+        "skills": "Навыки",
+        "none": "Нет",
+        "toolCount": "Инструментов: {count}",
+        "status": {
+          "connecting": "подключение",
+          "connected": "подключён",
+          "failed": "ошибка"
+        },
+        "mcpFailedNotice": "Не удалось подключить MCP-серверы: {servers}"
       },
       "environment": {
         "name": "Переменные окружения Kiro",

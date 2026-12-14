@@ -293,6 +293,15 @@
       "denyRule": "Eine Ablehnungsregel für {host} anwenden.",
       "details": "Genehmigungsdetails für {tool}",
       "unexpectedSelection": "Unerwartete Genehmigungsauswahl: „{value}“",
+      "persistAllowSession": "In dieser Sitzung immer erlauben: {resource}",
+      "persistAllowWorkspace": "In diesem Arbeitsbereich immer erlauben: {resource}",
+      "persistAllowUser": "In allen Arbeitsbereichen immer erlauben: {resource}",
+      "persistDenySession": "In dieser Sitzung immer ablehnen: {resource}",
+      "persistDenyWorkspace": "In diesem Arbeitsbereich immer ablehnen: {resource}",
+      "persistDenyUser": "In allen Arbeitsbereichen immer ablehnen: {resource}",
+      "persistHint": "Immer-Regeln speichert kiro-cli: „Sitzung“ gilt bis zum Ende der Sitzung, „Arbeitsbereich“ liegt in ~/.kiro/workspace-roots/<hash>/permissions.yaml und „alle Arbeitsbereiche“ in ~/.kiro/settings/permissions.yaml. Zum Widerrufen löschen Sie die Regel aus dieser Datei.",
+      "diffMoreLines": "… {count} weitere Zeilen",
+      "diffNewContentOnly": "Es wird nur der neue Inhalt angezeigt, nicht der aktuelle Inhalt der Datei.",
       "runCommand": "Befehl ausführen: {pattern}",
       "readFile": "Datei lesen: {pattern}",
       "writeFile": "In Datei schreiben: {pattern}",
@@ -742,6 +751,22 @@
         "v3": "V3 (Standard)",
         "mismatch": "Kirodian hat die Engine {selected} gewählt, aber kiro-cli hat die Engine {actual} gestartet. Prüfen Sie die Einstellung für die ACP-Engine. V3 erfordert kiro-cli 2.36 oder neuer. Für V2 wählen Sie unter Einstellungen -> Kirodian -> Kiro -> ACP-Engine -> V2.",
         "olderCli": "Die ACP-Engine ist auf V3 gestellt, aber dieses kiro-cli ist älter als 2.36 und kann sie nicht wählen. Aktualisieren Sie kiro-cli oder wählen Sie unter Einstellungen -> Kirodian -> Kiro -> ACP-Engine -> V2."
+      },
+      "loadedContext": {
+        "title": "Geladener Kontext",
+        "desc": "Was die letzte Kiro-V3-Chatsitzung geladen hat: MCP-Server, Steering-Dokumente und Skills. Wird nach dem Sitzungsstart angezeigt; V2 meldet dies nicht.",
+        "empty": "Noch keine Sitzung hat etwas gemeldet. Starte einen Chat mit der V3-Engine, um es hier zu sehen.",
+        "mcp": "MCP-Server",
+        "steering": "Steering",
+        "skills": "Skills",
+        "none": "Keine",
+        "toolCount": "{count} Tools",
+        "status": {
+          "connecting": "verbindet",
+          "connected": "verbunden",
+          "failed": "fehlgeschlagen"
+        },
+        "mcpFailedNotice": "MCP-Server konnten nicht verbunden werden: {servers}"
       },
       "environment": {
         "name": "Kiro-Umgebungsvariablen",

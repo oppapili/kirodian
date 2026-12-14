@@ -293,6 +293,15 @@
       "denyRule": "對 {host} 套用拒絕規則。",
       "details": "{tool} 授權詳情",
       "unexpectedSelection": "非預期的授權選項：「{value}」",
+      "persistAllowSession": "在此工作階段中一律允許：{resource}",
+      "persistAllowWorkspace": "在此工作區中一律允許：{resource}",
+      "persistAllowUser": "在所有工作區中一律允許：{resource}",
+      "persistDenySession": "在此工作階段中一律拒絕：{resource}",
+      "persistDenyWorkspace": "在此工作區中一律拒絕：{resource}",
+      "persistDenyUser": "在所有工作區中一律拒絕：{resource}",
+      "persistHint": "「一律」規則由 kiro-cli 儲存：「工作階段」持續到工作階段結束，「工作區」儲存在 ~/.kiro/workspace-roots/<hash>/permissions.yaml，「所有工作區」儲存在 ~/.kiro/settings/permissions.yaml。若要復原，請從該檔案刪除規則。",
+      "diffMoreLines": "… 還有 {count} 行",
+      "diffNewContentOnly": "僅顯示新內容，不顯示檔案目前的內容。",
       "runCommand": "執行命令：{pattern}",
       "readFile": "讀取檔案：{pattern}",
       "writeFile": "寫入檔案：{pattern}",
@@ -742,6 +751,22 @@
         "v3": "V3（預設）",
         "mismatch": "Kirodian 選擇了 {selected} 引擎，但 kiro-cli 啟動的是 {actual} 引擎。請檢查 ACP 引擎設定。V3 需要 kiro-cli 2.36 或更新版本。要使用 V2，請選擇 設定 -> Kirodian -> Kiro -> ACP 引擎 -> V2。",
         "olderCli": "ACP 引擎設為 V3，但此 kiro-cli 低於 2.36，無法選擇引擎。請更新 kiro-cli，或選擇 設定 -> Kirodian -> Kiro -> ACP 引擎 -> V2。"
+      },
+      "loadedContext": {
+        "title": "已載入的內容",
+        "desc": "最近一次 Kiro V3 聊天工作階段載入的 MCP 伺服器、steering 文件與技能。工作階段開始後顯示；V2 不會回報這些資訊。",
+        "empty": "尚無工作階段回報。使用 V3 引擎開始聊天後會顯示在這裡。",
+        "mcp": "MCP 伺服器",
+        "steering": "Steering",
+        "skills": "技能",
+        "none": "無",
+        "toolCount": "{count} 個工具",
+        "status": {
+          "connecting": "連線中",
+          "connected": "已連線",
+          "failed": "失敗"
+        },
+        "mcpFailedNotice": "MCP 伺服器連線失敗：{servers}"
       },
       "environment": {
         "name": "Kiro 環境變數",

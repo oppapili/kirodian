@@ -20,6 +20,8 @@ export interface ACPPermissionPresentation {
   readonly blockedPath?: string;
   readonly decisionReason?: string;
   readonly description: string;
+  /** Keeps the description's line breaks and spacing (for example a diff). */
+  readonly descriptionPreformatted?: boolean;
   readonly toolName: string;
 }
 
@@ -74,6 +76,9 @@ export class ACPInteractionController {
           ? { decisionReason: presentation.decisionReason }
           : {}),
         description: presentation.description,
+        ...(presentation.descriptionPreformatted
+          ? { descriptionPreformatted: true }
+          : {}),
         input,
         interactionId,
         kind: 'approval',
