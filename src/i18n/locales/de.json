@@ -67,7 +67,9 @@
       "errorNoSession": "Keine Sitzungs-ID verfügbar",
       "errorNoActiveTab": "Kein aktiver Tab",
       "commandNoMessages": "Verzweigung nicht möglich: keine Nachrichten in der Konversation",
-      "commandNoAssistantUuid": "Verzweigung nicht möglich: keine Assistentenantwort mit Kennungen"
+      "commandNoAssistantUuid": "Verzweigung nicht möglich: keine Assistentenantwort mit Kennungen",
+      "errorKiroUnsupported": "Fork erfordert die V3-Engine",
+      "errorKiroEmptySession": "Diese Unterhaltung hat noch keine Antwort, von der aus geforkt werden kann"
     },
     "quote": {
       "buttonLabel": "Zitieren"
@@ -735,7 +737,7 @@
       "autonomousModeWarning": "Kann Tools ausführen, ohne um Genehmigung zu bitten.",
       "acpEngine": {
         "name": "ACP-Engine",
-        "desc": "Die kiro-cli-Engine, die Kirodian startet. Standard ist V3. Mit V3 erstellte Unterhaltungen lassen sich mit V2 nicht öffnen, und einige Funktionen werden mit V3 noch nicht unterstützt (siehe README). Wechseln Sie zu V2, um eigene Agenten, Fork und Rewind zu nutzen. Der Safe-Modus folgt Ihren Kiro-Berechtigungseinstellungen.",
+        "desc": "Die kiro-cli-Engine, die Kirodian startet. Standard ist V3. Mit V3 erstellte Unterhaltungen lassen sich mit V2 nicht öffnen, und einige Funktionen werden mit V3 noch nicht unterstützt (siehe README). Wechseln Sie zu V2, um eigene Agenten und Rewind zu nutzen. Der Safe-Modus folgt Ihren Kiro-Berechtigungseinstellungen.",
         "v2": "V2",
         "v3": "V3 (Standard)",
         "mismatch": "Kirodian hat die Engine {selected} gewählt, aber kiro-cli hat die Engine {actual} gestartet. Prüfen Sie die Einstellung für die ACP-Engine. V3 erfordert kiro-cli 2.36 oder neuer. Für V2 wählen Sie unter Einstellungen -> Kirodian -> Kiro -> ACP-Engine -> V2.",

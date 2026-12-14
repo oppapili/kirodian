@@ -105,6 +105,10 @@ implements KiroExecutionNativeConnection {
     return this.transport.flush();
   }
 
+  forkSession: KiroExecutionNativeConnection['forkSession'] = request => (
+    this.connection.forkSession(request)
+  );
+
   async initialize(): Promise<ACPInitializeResponse> {
     return this.connection.initialize();
   }

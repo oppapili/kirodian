@@ -67,7 +67,9 @@
       "errorNoSession": "セッション ID がありません",
       "errorNoActiveTab": "アクティブなタブがありません",
       "commandNoMessages": "フォークできません: 会話にメッセージがありません",
-      "commandNoAssistantUuid": "フォークできません: 識別子付きのアシスタント応答がありません"
+      "commandNoAssistantUuid": "フォークできません: 識別子付きのアシスタント応答がありません",
+      "errorKiroUnsupported": "fork は V3 エンジンでのみ使えます",
+      "errorKiroEmptySession": "この会話にはまだ分岐元にできる返答がありません"
     },
     "quote": {
       "buttonLabel": "引用"
@@ -735,7 +737,7 @@
       "autonomousModeWarning": "承認を求めずにツールを実行することがあります。",
       "acpEngine": {
         "name": "ACP エンジン",
-        "desc": "Kirodian が起動する kiro-cli のエンジンです。既定は V3 です。V3 で作った会話は V2 で開けません。V3 では未対応の機能もあります（README を参照）。カスタムエージェントや fork・rewind を使うときは V2 に切り替えてください。Safe モードは Kiro の権限設定に従います。",
+        "desc": "Kirodian が起動する kiro-cli のエンジンです。既定は V3 です。V3 で作った会話は V2 で開けません。V3 では未対応の機能もあります（README を参照）。カスタムエージェントや rewind を使うときは V2 に切り替えてください。Safe モードは Kiro の権限設定に従います。",
         "v2": "V2",
         "v3": "V3（既定）",
         "mismatch": "Kirodian は {selected} エンジンを選びましたが、kiro-cli は {actual} エンジンで起動しました。ACP エンジンの設定を確認してください。V3 には kiro-cli 2.36 以降が必要です。V2 を使うには 設定 -> Kirodian -> Kiro -> ACP エンジン -> V2 を選んでください。",

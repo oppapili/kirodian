@@ -6,7 +6,7 @@ import {
   getKiroWorkspaceServices,
   kiroWorkspaceRegistration,
 } from './app/KiroWorkspaceServices';
-import { KIRO_PROVIDER_CAPABILITIES } from './capabilities';
+import { getKiroConversationCapabilities, KIRO_PROVIDER_CAPABILITIES } from './capabilities';
 import { kiroSettingsReconciler } from './env/KiroSettingsReconciler';
 import { KiroExecutionBackend } from './execution/KiroExecutionBackend';
 import { KiroConversationHistoryService } from './history/KiroConversationHistoryService';
@@ -18,6 +18,7 @@ export const kiroProviderRegistration: ProviderModule = {
   id: 'kiro',
   blankTabOrder: 12,
   capabilities: KIRO_PROVIDER_CAPABILITIES,
+  getConversationCapabilities: getKiroConversationCapabilities,
   chatUIConfig: kiroChatUIConfig,
   modelPolicy: kiroChatUIConfig,
   createExecutionBackend: (plugin) => {
