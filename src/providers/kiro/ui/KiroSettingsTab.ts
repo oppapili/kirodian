@@ -30,6 +30,7 @@ import {
   updateKiroProviderSettings,
 } from '../settings';
 import { renderKiroLoadedContextSection } from './KiroLoadedContextSection';
+import { renderKiroNativeSessionsSection } from './KiroNativeSessionsSection';
 
 const KIRO_PROVIDER_ID = 'kiro' as const;
 
@@ -146,7 +147,14 @@ export const kiroSettingsTabRenderer: ProviderSettingsTabRenderer = {
             [KIRO_PROVIDER_ID],
             settings => { updateKiroProviderSettings(settings, { acpEngine: normalizeKiroACPEngine(value) }); },
           );
+          nativeSessionsEl.toggleClass('claudian-hidden', normalizeKiroACPEngine(value) !== 'v3');
         }));
+
+    // V3 only: `session/list` and `session/delete` exist on no other engine. The section follows
+    // the engine dropdown above without re-rendering the tab.
+    const nativeSessionsEl = container.createDiv();
+    renderKiroNativeSessionsSection(nativeSessionsEl, context, workspace.nativeSessions);
+    nativeSessionsEl.toggleClass('claudian-hidden', getKiroProviderSettings(settingsBag).acpEngine !== 'v3');
 
     new Setting(container).setName(t('settings.models')).setHeading();
     const modelPicker = renderProviderModelsSection(

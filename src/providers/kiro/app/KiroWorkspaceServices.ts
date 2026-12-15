@@ -21,6 +21,7 @@ import { createKiroModels } from '../runtime/KiroModels';
 import { kiroSettingsTabRenderer } from '../ui/KiroSettingsTab';
 import { KiroCommandLoader } from './KiroCommandLoader';
 import { KiroCommandMetadataProbe } from './KiroCommandMetadataProbe';
+import { createKiroNativeSessionService, type KiroNativeSessionService } from './KiroNativeSessions';
 import { createKiroReplayLoader } from './KiroReplayLoader';
 
 export interface KiroWorkspaceServices extends ProviderWorkspaceServices {
@@ -36,6 +37,8 @@ export interface KiroWorkspaceServices extends ProviderWorkspaceServices {
   ): ReturnType<KiroAgentCatalogCoordinator['refresh']>;
   /** Restores a V3 conversation by replaying `session/load` (see `createKiroReplayLoader`). */
   loadReplayHistory: KiroReplayHistoryLoader;
+  /** Lists and deletes V3 sessions in kiro-cli's store (see `createKiroNativeSessionService`). */
+  nativeSessions: KiroNativeSessionService;
   /** Latest MCP / steering / skills the V3 sessions reported; read by the settings tab. */
   loadedContextStore: KiroLoadedContextStore;
   prepareSettings(): Promise<void>;
@@ -129,6 +132,7 @@ export async function createKiroWorkspaceServices(
     settingsTabRenderer: kiroSettingsTabRenderer,
     modelCatalog,
     loadReplayHistory: createKiroReplayLoader(runtimeHost),
+    nativeSessions: createKiroNativeSessionService(runtimeHost),
     loadedContextStore: new KiroLoadedContextStore(),
     refreshModelCatalog: context => modelCatalogCoordinator.refreshModelCatalog(context),
     refreshAgentCatalog: context => agentCatalogCoordinator.refresh(context),

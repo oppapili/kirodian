@@ -2,7 +2,7 @@ import type { App } from 'obsidian';
 
 import type { SharedAppStorage } from '@/core/bootstrap/storage';
 import type { ProviderHost } from '@/core/providers/ProviderHost';
-import type { ProviderId } from '@/core/providers/types';
+import type { ProviderId, SavedProviderSessionRef } from '@/core/providers/types';
 import type {
   ClaudianSettings,
   StoredChatModelSelection,
@@ -24,6 +24,11 @@ export interface FeatureHost {
   getAgentSkillResourceGeneration(): number;
   notifyAgentSkillsChanged(): Promise<void>;
   notifyProviderChatOptionsChanged(providerId: ProviderId): void;
+
+  /** Provider-native session ids that saved conversations point at, keyed by session id. */
+  getSavedProviderSessions(providerId: ProviderId): Promise<ReadonlyMap<string, SavedProviderSessionRef>>;
+  /** Deletes the saved conversation (not the provider-native session); running ones are skipped. */
+  deleteSavedConversation(conversationId: string): Promise<void>;
 
   /** Selected execution context, without exposing a chat view or runtime. */
   getActiveModelSelection(): StoredChatModelSelection | null;

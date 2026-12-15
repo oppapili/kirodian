@@ -188,6 +188,8 @@ export class ClaudianSettingTab extends PluginSettingTab {
           renderCustomContextLimits: (target, targetProviderId) => (
             this.renderCustomContextLimits(target, targetProviderId)
           ),
+          getSavedProviderSessions: id => this.host.getSavedProviderSessions(id),
+          deleteSavedConversation: id => this.host.deleteSavedConversation(id),
         });
         if (handle) this.providerSettingsRenders.set(providerId, handle);
         frameSettingsGroups(providerContent);

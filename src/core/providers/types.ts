@@ -451,6 +451,16 @@ export interface ProviderSettingsTabRendererContext {
   /** Publish provider model-option changes to every settings and chat consumer. */
   notifyProviderModelOptionsChanged(providerId: ProviderId): void;
   renderCustomContextLimits(container: HTMLElement, providerId: ProviderId): void;
+  /** Provider-native session ids that saved conversations point at, keyed by session id. */
+  getSavedProviderSessions(providerId: ProviderId): Promise<ReadonlyMap<string, SavedProviderSessionRef>>;
+  /** Deletes the saved conversation (not the provider-native session). */
+  deleteSavedConversation(conversationId: string): Promise<void>;
+}
+
+/** A saved conversation bound to a provider-native session. */
+export interface SavedProviderSessionRef {
+  conversationId: string;
+  isRunning: boolean;
 }
 
 export interface ProviderSettingsTabRenderHandle {

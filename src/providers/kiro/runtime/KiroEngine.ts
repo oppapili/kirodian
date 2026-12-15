@@ -64,5 +64,14 @@ export function advertisesKiroForkByMessageId(response: ACPInitializeResponse | 
   return meta?.kiro?.messageId === true;
 }
 
+/**
+ * True when `initialize` advertised both `sessionCapabilities.list` and `.delete` (V3), so the
+ * native sessions may be listed and deleted. Only advertised methods are sent.
+ */
+export function advertisesKiroSessionListAndDelete(response: ACPInitializeResponse | undefined): boolean {
+  const capabilities = response?.agentCapabilities?.sessionCapabilities;
+  return capabilities?.list != null && capabilities?.delete != null;
+}
+
 /** The `data.details` text kiro-cli V3 returns when a session has no turn to fork from (3.10.2). */
 export const KIRO_FORK_EMPTY_SESSION_DETAIL = 'No effective messages to fork from';

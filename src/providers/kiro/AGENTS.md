@@ -90,6 +90,13 @@ transport in `src/providers/acp/` and keeps Kiro-specific policy here.
   then the child is opened with `session/load`. A V3 parent under a V2 launch
   fails through `assertKiroSessionOpenable`; an empty parent
   ("No effective messages to fork from") is reported with a translated message.
+- V3 session list/delete (#122): send `session/list` and `session/delete` only when
+  `initialize` advertised both `sessionCapabilities.list` and `.delete`
+  (`advertisesKiroSessionListAndDelete`), over a short-lived V3 process
+  (`KiroNativeSessions`). Delete only an id the application has saved for a
+  conversation: `deleteOwned` checks it right before the request. `session/delete` removes
+  the V3 session folder only, and returns `{}` for an id it does not know (a V2 id is a
+  silent no-op), so never offer it for V2 sessions (3.10.2).
 - Recognize subagent spawns by `_meta.kiro` (V2 `toolName: "subagent"`, V3
   `kind: "agent-subtask"`), never by `title`, which varies per call.
 - Kiro streams session updates over standard ACP `session/update` (no `x.ai/*`

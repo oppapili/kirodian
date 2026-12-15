@@ -752,6 +752,21 @@
         "mismatch": "Kirodian selected the {selected} engine, but kiro-cli started the {actual} engine. Check the ACP engine setting. V3 needs kiro-cli 2.36 or later. To use V2, choose Settings -> Kirodian -> Kiro -> ACP engine -> V2.",
         "olderCli": "The ACP engine is set to V3, but this kiro-cli is older than 2.36 and cannot select it. Update kiro-cli, or choose V2 in Settings -> Kirodian -> Kiro -> ACP engine -> V2."
       },
+      "nativeSessions": {
+        "name": "kiro-cli sessions (V3)",
+        "desc": "Lists the sessions in kiro-cli's V3 store. Only sessions Kirodian saved can be deleted; sessions created by other clients are shown read-only.",
+        "load": "Load session list",
+        "loading": "Loading sessions...",
+        "loadFailed": "Could not load the session list: {message}",
+        "mineHeading": "Created by Kirodian ({count})",
+        "othersSummary": "Created by other clients, read-only ({count})",
+        "othersMore": "...and {count} more not shown.",
+        "confirm": "Delete the kiro-cli session \"{title}\"?\n\nThis removes the session from kiro-cli and the Kirodian conversation that uses it. It cannot be undone.",
+        "deleted": "Session deleted.",
+        "running": "This session is running. Stop it first.",
+        "notOwned": "This session was not created by Kirodian and cannot be deleted.",
+        "deleteFailed": "Could not delete the session: {message}"
+      },
       "loadedContext": {
         "title": "Loaded context",
         "desc": "What the latest Kiro V3 chat session loaded: MCP servers, steering documents and skills. Shown after a session starts; V2 does not report this.",

@@ -6,9 +6,13 @@ import type {
 import type { ProviderRuntimeHost } from '../../../core/providers/ProviderRuntimeHost';
 import type { SlashCommand } from '../../../core/types';
 import type {
+  ACPDeleteSessionRequest,
+  ACPDeleteSessionResponse,
   ACPForkSessionRequest,
   ACPForkSessionResponse,
   ACPInitializeResponse,
+  ACPListSessionsRequest,
+  ACPListSessionsResponse,
   ACPLoadSessionRequest,
   ACPLoadSessionResponse,
   ACPNewSessionRequest,
@@ -38,6 +42,10 @@ export interface KiroExecutionNativeConnection {
   flush?(): Promise<void>;
   /** V3 `session/fork`; the child keeps the turns up to the one holding `_meta.kiro.messageId`. */
   forkSession?(request: ACPForkSessionRequest): Promise<ACPForkSessionResponse>;
+  /** V3 `session/list`; lists the native sessions of every working directory when `cwd` is omitted. */
+  listSessions?(request: ACPListSessionsRequest): Promise<ACPListSessionsResponse>;
+  /** V3 `session/delete`; removes one native session from the CLI's store. */
+  deleteSession?(request: ACPDeleteSessionRequest): Promise<ACPDeleteSessionResponse>;
   /** Resolves with the `initialize` response when the connection exposes it. */
   initialize(): Promise<ACPInitializeResponse | void>;
   isAlive?(): boolean;

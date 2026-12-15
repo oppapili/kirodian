@@ -752,6 +752,21 @@
         "mismatch": "Kirodian seleccionó el motor {selected}, pero kiro-cli inició el motor {actual}. Revisa el ajuste del motor ACP. V3 requiere kiro-cli 2.36 o posterior. Para usar V2, elige Ajustes -> Kirodian -> Kiro -> Motor ACP -> V2.",
         "olderCli": "El motor ACP está en V3, pero este kiro-cli es anterior a 2.36 y no puede seleccionarlo. Actualiza kiro-cli o elige Ajustes -> Kirodian -> Kiro -> Motor ACP -> V2."
       },
+      "nativeSessions": {
+        "name": "Sesiones de kiro-cli (V3)",
+        "desc": "Muestra las sesiones del almacén V3 de kiro-cli. Solo se pueden eliminar las sesiones guardadas por Kirodian; las creadas por otros clientes son de solo lectura.",
+        "load": "Cargar lista de sesiones",
+        "loading": "Cargando sesiones...",
+        "loadFailed": "No se pudo cargar la lista de sesiones: {message}",
+        "mineHeading": "Creadas por Kirodian ({count})",
+        "othersSummary": "Creadas por otros clientes, solo lectura ({count})",
+        "othersMore": "...y {count} más sin mostrar.",
+        "confirm": "¿Eliminar la sesión de kiro-cli \"{title}\"?\n\nSe eliminará la sesión de kiro-cli y la conversación de Kirodian que la usa. No se puede deshacer.",
+        "deleted": "Sesión eliminada.",
+        "running": "Esta sesión está en ejecución. Deténgala primero.",
+        "notOwned": "Esta sesión no fue creada por Kirodian y no se puede eliminar.",
+        "deleteFailed": "No se pudo eliminar la sesión: {message}"
+      },
       "loadedContext": {
         "title": "Contexto cargado",
         "desc": "Lo que cargó la última sesión de chat Kiro V3: servidores MCP, documentos de steering y skills. Se muestra al iniciar una sesión; V2 no lo informa.",

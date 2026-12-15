@@ -752,6 +752,21 @@
         "mismatch": "Kirodian 选择了 {selected} 引擎，但 kiro-cli 启动的是 {actual} 引擎。请检查 ACP 引擎设置。V3 需要 kiro-cli 2.36 或更高版本。要使用 V2，请选择 设置 -> Kirodian -> Kiro -> ACP 引擎 -> V2。",
         "olderCli": "ACP 引擎设为 V3，但此 kiro-cli 低于 2.36，无法选择引擎。请更新 kiro-cli，或选择 设置 -> Kirodian -> Kiro -> ACP 引擎 -> V2。"
       },
+      "nativeSessions": {
+        "name": "kiro-cli 会话（V3）",
+        "desc": "列出 kiro-cli V3 存储中的会话。只有 Kirodian 保存的会话可以删除；其他客户端创建的会话仅供查看。",
+        "load": "加载会话列表",
+        "loading": "正在加载会话...",
+        "loadFailed": "无法加载会话列表：{message}",
+        "mineHeading": "由 Kirodian 创建（{count}）",
+        "othersSummary": "由其他客户端创建，只读（{count}）",
+        "othersMore": "...另有 {count} 个未显示。",
+        "confirm": "删除 kiro-cli 会话“{title}”？\n\n这会从 kiro-cli 中删除该会话，并删除使用它的 Kirodian 对话。此操作无法撤销。",
+        "deleted": "会话已删除。",
+        "running": "此会话正在运行，请先停止。",
+        "notOwned": "此会话不是由 Kirodian 创建的，无法删除。",
+        "deleteFailed": "无法删除会话：{message}"
+      },
       "loadedContext": {
         "title": "已加载的上下文",
         "desc": "最近一次 Kiro V3 聊天会话加载的 MCP 服务器、steering 文档和技能。会话开始后显示；V2 不会报告这些信息。",

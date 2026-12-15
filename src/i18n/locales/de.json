@@ -752,6 +752,21 @@
         "mismatch": "Kirodian hat die Engine {selected} gewählt, aber kiro-cli hat die Engine {actual} gestartet. Prüfen Sie die Einstellung für die ACP-Engine. V3 erfordert kiro-cli 2.36 oder neuer. Für V2 wählen Sie unter Einstellungen -> Kirodian -> Kiro -> ACP-Engine -> V2.",
         "olderCli": "Die ACP-Engine ist auf V3 gestellt, aber dieses kiro-cli ist älter als 2.36 und kann sie nicht wählen. Aktualisieren Sie kiro-cli oder wählen Sie unter Einstellungen -> Kirodian -> Kiro -> ACP-Engine -> V2."
       },
+      "nativeSessions": {
+        "name": "kiro-cli-Sitzungen (V3)",
+        "desc": "Listet die Sitzungen im V3-Speicher von kiro-cli. Nur von Kirodian gespeicherte Sitzungen können gelöscht werden; Sitzungen anderer Clients werden nur angezeigt.",
+        "load": "Sitzungsliste laden",
+        "loading": "Sitzungen werden geladen...",
+        "loadFailed": "Die Sitzungsliste konnte nicht geladen werden: {message}",
+        "mineHeading": "Von Kirodian erstellt ({count})",
+        "othersSummary": "Von anderen Clients erstellt, nur lesbar ({count})",
+        "othersMore": "...und {count} weitere nicht angezeigt.",
+        "confirm": "kiro-cli-Sitzung „{title}“ löschen?\n\nDadurch werden die Sitzung in kiro-cli und die zugehörige Kirodian-Konversation entfernt. Dies kann nicht rückgängig gemacht werden.",
+        "deleted": "Sitzung gelöscht.",
+        "running": "Diese Sitzung läuft. Beenden Sie sie zuerst.",
+        "notOwned": "Diese Sitzung wurde nicht von Kirodian erstellt und kann nicht gelöscht werden.",
+        "deleteFailed": "Die Sitzung konnte nicht gelöscht werden: {message}"
+      },
       "loadedContext": {
         "title": "Geladener Kontext",
         "desc": "Was die letzte Kiro-V3-Chatsitzung geladen hat: MCP-Server, Steering-Dokumente und Skills. Wird nach dem Sitzungsstart angezeigt; V2 meldet dies nicht.",

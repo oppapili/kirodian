@@ -15,6 +15,8 @@ export function mountProviderSettings(
     renderAgentSkillSettings() {},
     notifyProviderModelOptionsChanged() {},
     renderCustomContextLimits() {},
+    getSavedProviderSessions: async () => new Map(),
+    deleteSavedConversation: async () => undefined,
     ...context,
   });
   let disposed = false;
