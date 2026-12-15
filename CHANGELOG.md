@@ -6,7 +6,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-## [0.6.0] - 2026-12-23
+<!-- These entries are the changes planned for 0.6.0. The release date is not fixed yet.
+     When the release date is fixed (version bump PR): rename this heading to `## [0.6.0] - YYYY-MM-DD`,
+     add an empty `## [Unreleased]` above it, and update the two links at the bottom of this file. -->
 
 ### Upgrade notes
 
