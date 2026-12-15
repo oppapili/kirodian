@@ -1,0 +1,55 @@
+# Changelog
+
+All notable changes to Kirodian are documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and Kirodian adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html). While the major version is 0, breaking changes are released in a minor version (`0.Y`).
+
+## [Unreleased]
+
+## [0.6.0] - 2026-12-23
+
+### Upgrade notes
+
+Read these before updating from 0.5.0.
+
+- **The default ACP engine is now V3, and it needs kiro-cli 2.36 or later** (#154). You can choose V2 in **Settings -> Kirodian -> Kiro -> ACP engine** (#149). If your kiro-cli is older than 2.36, the error message now tells you where to switch to V2 (#158). Some features are not supported on V3 yet (custom agents from `kiro-cli agent list`, rewind); see the README section "ACP engine (V2 / V3)".
+- **A conversation created with V3 cannot be opened with V2** (#138, #149). Switching back to V2 keeps the V3 conversations in the list, but opening one shows an error.
+- **Kirodian data moves from `.claudian` to `.obsidian/plugins/kirodian`** (#136). On first launch Kirodian copies settings, sessions and projects from the vault's `.claudian` folder into the plugin folder. It never deletes or edits `.claudian` and never overwrites a file that already exists in the plugin folder. The settings file is now `kirodian-settings.json`. You can delete `.claudian` yourself after you have confirmed that everything arrived. To keep session history out of Git, add `.obsidian/plugins/kirodian/sessions/` to your vault's `.gitignore`.
+- **Safe mode follows your Kiro permission settings** (#142). Actions you have allowed in Kiro run without asking, and everything else asks first. Kirodian does not create a dedicated read-only agent, so Safe mode is not a guarantee that nothing is written.
+
+### Added
+
+- Choose the kiro-cli ACP engine (V2 or V3) in settings (#149).
+- Show the change in V3 approval prompts, and choose the scope (session, workspace, all workspaces) of an "Always allow" or "Always deny" rule (#155).
+- Send V3 `autopilot=off` so that Safe mode gets approval requests, and support the V3 approval options (#130).
+- Deliver Obsidian instructions, Custom Instructions and project text to kiro-cli in a tag at the end of the first prompt of a conversation (#163).
+- Restore V3 conversations after a restart by replaying `session/load` (#138).
+- Fork a V3 conversation from a reply with `session/fork` (#161).
+- Compact and export a V3 session from the command palette (**Compact session**, **Export session**) (#159).
+- List kiro-cli V3 sessions in settings and delete the ones Kirodian created (#165).
+- Show the MCP, steering and skill status that kiro-cli V3 loaded in settings (#160).
+- Show the credit multiplier next to each model (#157).
+- Show the credits used in a chat next to the context gauge (#145).
+- Show the context usage gauge with data from V2 and V3 (#140).
+- Load the V3 command and skill list from `available_commands_update` (#137).
+- Set the V3 model, reasoning effort and mode with `session/set_config_option` (#146).
+- Pass the saved mode to a new V3 session as its initial mode (#164).
+- Show a `kiro-cli login` hint when kiro-cli is not signed in (#144).
+- Show the details of an "Internal error" in a collapsible block (#134).
+- Insert the path of a dropped non-image file into the input as an `@` mention (#147).
+
+### Changed
+
+- Translate the English text in the Kiro settings tab (#139).
+- Describe Safe mode in the UI as asking before actions that your Kiro permission settings do not allow (#142).
+- Replace images that came from Claudian with Kirodian's own images (#143).
+- Replace remaining "Claudian" text in the locale strings with "Kirodian" (#128).
+
+### Fixed
+
+- Fix the turn after a YOLO toggle failing with `JSON-RPC transport closed` (#152).
+- Detect sub-agents from `_meta.kiro` and show their results, instead of relying on tool names that kiro-cli does not use (#113).
+- Keep the session's agent ID when a sub-agent lifecycle result is handled (#132).
+
+[Unreleased]: https://github.com/oppapili/kirodian/compare/0.6.0...HEAD
+[0.6.0]: https://github.com/oppapili/kirodian/compare/0.5.0...0.6.0
