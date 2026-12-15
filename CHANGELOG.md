@@ -8,7 +8,9 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 <!-- These entries are the changes planned for 0.6.0. The release date is not fixed yet.
      When the release date is fixed (version bump PR): rename this heading to `## [0.6.0] - YYYY-MM-DD`,
-     add an empty `## [Unreleased]` above it, and update the two links at the bottom of this file. -->
+     add an empty `## [Unreleased]` above it, and replace the link at the bottom of this file with
+     `[Unreleased]: https://github.com/oppapili/kirodian/compare/0.6.0...HEAD` and
+     `[0.6.0]: https://github.com/oppapili/kirodian/compare/0.5.0...0.6.0`. -->
 
 ### Upgrade notes
 
@@ -58,5 +60,4 @@ Read these before updating from 0.5.0.
 - Update `cross-spawn` (7.0.6 to 7.1.2), `ws` (8.21.2 to 8.23.2) and the `minimatch` override (11.0.3 to 11.0.12) to resolve new `npm audit` advisories (#133).
 - Update the `@hono/node-server` override from 2.1.5 to 2.1.11 to resolve two moderate advisories reported by `npm audit` (#126).
 
-[Unreleased]: https://github.com/oppapili/kirodian/compare/0.6.0...HEAD
-[0.6.0]: https://github.com/oppapili/kirodian/compare/0.5.0...0.6.0
+[Unreleased]: https://github.com/oppapili/kirodian/compare/0.5.0...HEAD
