@@ -253,6 +253,8 @@ Design documents live in `docs/architecture/`:
 - `upstream-fork-policy.md`: how Kirodian follows upstream Claudian (the single source of truth for the sync policy).
 - `upstream-compatibility.md`: per-sync record of upstream design changes and their impact on Kirodian.
 
+The release history is in `CHANGELOG.md` at the repository root.
+
 ## Contributing
 
 Issues and focused pull requests are welcome. Issues are the preferred starting point: describe the problem, reproduction steps, and environment clearly so it can be investigated.
