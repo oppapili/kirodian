@@ -57,6 +57,8 @@ Read these before updating from 0.5.0.
 
 ### Security
 
+- Update `vite` (8.3.6 to 8.4.4, a transitive dependency of `vitest`) to resolve GHSA-p4f5-76q4-ffq7, a remote code execution in the Vite development server (#PRNUM).
+- Update `semver` (7.8.5 to 7.8.6, and 6.3.1 to 6.3.2 under `eslint-plugin-import`, `eslint-plugin-react` and `node-exports-info`) to resolve GHSA-rfgr-cjwv-66j6, a ReDoS in range parsing (#PRNUM).
 - Update `cross-spawn` (7.0.6 to 7.1.2), `ws` (8.21.2 to 8.23.2) and the `minimatch` override (11.0.3 to 11.0.12) to resolve new `npm audit` advisories (#133).
 - Update the `@hono/node-server` override from 2.1.5 to 2.1.11 to resolve two moderate advisories reported by `npm audit` (#126).
 
