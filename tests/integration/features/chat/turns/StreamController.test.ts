@@ -1036,6 +1036,50 @@ describe('StreamController - Text Content', () => {
       expect(renderToolCall).toHaveBeenCalled();
     });
 
+    describe('notice separation from assistant text', () => {
+      const notice = { type: 'notice', content: 'MCP servers failed to connect: GitKraken', level: 'warning' } as const;
+
+      beforeEach(() => {
+        deps.state.currentContentEl = createMockEl();
+      });
+
+      it('should start the notice on its own paragraph after preceding text', async () => {
+        const msg = createTestMessage();
+        await controller.handleStreamChunk({ type: 'text', content: 'Before' }, msg);
+        await controller.handleStreamChunk(notice, msg);
+        expect(deps.state.currentTextContent).toMatch(/Before\n\n\S+ \*\*Warning:\*\*/);
+      });
+
+      it('should end the notice paragraph before following text', async () => {
+        const msg = createTestMessage();
+        await controller.handleStreamChunk(notice, msg);
+        await controller.handleStreamChunk({ type: 'text', content: 'After' }, msg);
+        expect(deps.state.currentTextContent).toMatch(/GitKraken\n\nAfter$/);
+      });
+
+      it('should keep a notice at the end of the turn paragraph-terminated', async () => {
+        const msg = createTestMessage();
+        await controller.handleStreamChunk({ type: 'text', content: 'Before' }, msg);
+        await controller.handleStreamChunk(notice, msg);
+        expect(deps.state.currentTextContent).toMatch(/GitKraken\n\n$/);
+      });
+
+      it('should separate consecutive notices from each other', async () => {
+        const msg = createTestMessage();
+        await controller.handleStreamChunk({ ...notice, content: 'first' }, msg);
+        await controller.handleStreamChunk({ ...notice, content: 'second' }, msg);
+        expect(deps.state.currentTextContent).toMatch(/first\n\n+\S+ \*\*Warning:\*\* second/);
+      });
+
+      it('should separate a notice between two text runs on both sides', async () => {
+        const msg = createTestMessage();
+        await controller.handleStreamChunk({ type: 'text', content: 'Before' }, msg);
+        await controller.handleStreamChunk(notice, msg);
+        await controller.handleStreamChunk({ type: 'text', content: 'After' }, msg);
+        expect(deps.state.currentTextContent).toMatch(/^Before\n\n\S+ \*\*Warning:\*\* .*GitKraken\n\nAfter$/);
+      });
+    });
+
     it('should flush pending tools before rendering error message', async () => {
       const { renderToolCall } = vi.mocked(await import('@/features/chat/rendering/tools/ToolCallRenderer'));
       const msg = createTestMessage();

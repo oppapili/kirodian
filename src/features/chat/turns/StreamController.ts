@@ -274,7 +274,7 @@ export class StreamController {
 
       case 'notice':
         this.#tools.flush();
-        await this.appendText(`\n\n⚠️ **${chunk.level === 'warning' ? 'Warning' : 'Notice'}:** ${chunk.content}`);
+        await this.appendText(`\n\n⚠️ **${chunk.level === 'warning' ? 'Warning' : 'Notice'}:** ${chunk.content}\n\n`);
         break;
 
       case 'error':
