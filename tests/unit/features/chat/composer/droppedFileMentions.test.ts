@@ -1,5 +1,7 @@
 /** @vitest-environment jsdom */
 
+import * as path from 'path';
+
 import { appendDroppedFileMentions, formatDroppedFileMention, getDroppedFilePath } from '@/features/chat/composer/droppedFileMentions';
 import type { ComposerInputElement } from '@/shared/composer-dropdown/types';
 
@@ -21,7 +23,41 @@ describe('formatDroppedFileMention', () => {
   });
 });
 
+describe('formatDroppedFileMention on Windows paths', () => {
+  const vault = 'C:\\Users\\me\\Vault';
+
+  it('should use a Vault-relative mention with forward slashes inside the Vault', () => {
+    expect(formatDroppedFileMention('C:\\Users\\me\\Vault\\dir\\a b😀.pdf', vault, path.win32)).toBe('@dir/a b😀.pdf ');
+  });
+
+  it('should use the absolute path outside the Vault', () => {
+    expect(formatDroppedFileMention('C:\\Users\\me\\Downloads\\a b😀.pdf', vault, path.win32))
+      .toBe('@C:\\Users\\me\\Downloads\\a b😀.pdf ');
+  });
+});
+
 describe('getDroppedFilePath', () => {
+  afterEach(() => {
+    delete (window as unknown as { require?: unknown }).require;
+  });
+
+  it('should prefer webUtils.getPathForFile when File.path is empty (Electron 32+)', () => {
+    const getPathForFile = vi.fn().mockReturnValue('C:\\Users\\me\\Downloads\\a b😀.pdf');
+    (window as unknown as { require: unknown }).require = () => ({ webUtils: { getPathForFile } });
+    expect(getDroppedFilePath(new File([''], 'a.pdf'))).toBe('C:\\Users\\me\\Downloads\\a b😀.pdf');
+  });
+
+  it('should fall back to File.path when webUtils is unavailable', () => {
+    const file = Object.assign(new File([''], 'a.pdf'), { path: '/x/a.pdf' });
+    expect(getDroppedFilePath(file)).toBe('/x/a.pdf');
+  });
+
+  it('should fall back to File.path when webUtils returns an empty path', () => {
+    (window as unknown as { require: unknown }).require = () => ({ webUtils: { getPathForFile: () => '' } });
+    const file = Object.assign(new File([''], 'a.pdf'), { path: '/x/a.pdf' });
+    expect(getDroppedFilePath(file)).toBe('/x/a.pdf');
+  });
+
   it('should return null when the file has no path', () => {
     expect(getDroppedFilePath(new File([''], 'a.txt'))).toBeNull();
   });

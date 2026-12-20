@@ -51,6 +51,7 @@ Read these before updating from 0.5.0.
 
 ### Fixed
 
+- Fix dropping a non-image file (such as a PDF) doing nothing on newer Obsidian, where the dropped file no longer has a `path` property (#177).
 - Fix the turn after a YOLO toggle failing with `JSON-RPC transport closed` (#152).
 - Detect sub-agents from `_meta.kiro` and show their results, instead of relying on tool names that kiro-cli does not use (#113).
 - Keep the session's agent ID when a sub-agent lifecycle result is handled (#132).
