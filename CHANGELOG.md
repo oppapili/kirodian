@@ -56,6 +56,7 @@ Read these before updating from 0.5.0.
 - Detect sub-agents from `_meta.kiro` and show their results, instead of relying on tool names that kiro-cli does not use (#113).
 - Keep the session's agent ID when a sub-agent lifecycle result is handled (#132).
 - Fix the first message failing with `Internal error` (`session/set_model` has no persistence classification) on the V3 engine when kiro-cli's session response lists no `model` option. V3 now never receives `session/set_model`; Kirodian skips the model request, shows a notice, and kiro-cli uses its default model.
+- Separate warnings and notices (for example `Warning: MCP servers failed to connect`) from the assistant text that follows them, instead of showing both on one line (#178).
 
 ### Security
 
