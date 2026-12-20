@@ -118,7 +118,8 @@ type V3Native = Pick<KiroExecutionNativeConnection, 'setConfigOption' | 'setMode
  * Applies model, effort and mode to a V3 session. V3 rejects `session/set_model` and needs
  * `session/set_config_option`; the effort option only appears after a model that supports it
  * is selected, so it is read from the model response. Only values that differ from the
- * session's current ones are sent. Returns user-visible notices for anything not sent.
+ * session's current ones are sent. A session that lists no `model` option gets no model request
+ * (never `session/set_model`) and a notice. Returns user-visible notices for anything not sent.
  */
 export async function applyKiroV3Configuration(
   native: V3Native,
@@ -127,6 +128,12 @@ export async function applyKiroV3Configuration(
   desired: KiroV3DesiredConfiguration,
 ): Promise<string[]> {
   const notices: string[] = [];
+  if (desired.model && !hasKiroModelConfigOption(state.configOptions)) {
+    notices.push(
+      'Kiro did not offer a model setting for this session, so the selected model was not sent. '
+      + 'kiro-cli uses its own default model.',
+    );
+  }
   const model = desired.model
     ? pickKiroModelConfigValue(state.configOptions, desired.model)
     : null;

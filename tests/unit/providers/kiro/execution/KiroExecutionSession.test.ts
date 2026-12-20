@@ -509,3 +509,79 @@ describe('KiroExecutionSession initial mode of a new session', () => {
     await session.dispose();
   });
 });
+
+describe('KiroExecutionSession model selection by engine', () => {
+  const MODEL_OPTION = {
+    currentValue: 'auto',
+    id: 'model',
+    name: 'Model',
+    options: [{ name: 'Auto', value: 'auto' }, { name: 'Sonnet', value: 'claude-sonnet-5.5' }],
+    type: 'select',
+  };
+  const MODE_OPTION = {
+    currentValue: 'vibe',
+    id: 'mode',
+    name: 'Mode',
+    options: [{ name: 'Default', value: 'vibe' }],
+    type: 'select',
+  };
+
+  function modelSetup(engine: 'v2' | 'v3', newSessionResponse: Record<string, unknown>): SessionSetup {
+    return {
+      engine,
+      native: calls => ({
+        initialize: async () => (engine === 'v3' ? V3_INITIALIZE : undefined),
+        newSession: async () => ({ sessionId: 'provider-session-1', ...newSessionResponse }),
+        setConfigOption: async () => {
+          calls.push('setConfigOption');
+          return { configOptions: [MODEL_OPTION, MODE_OPTION] };
+        },
+        setModel: async () => {
+          calls.push('setModel');
+          return {};
+        },
+      }) as Partial<KiroExecutionNativeConnection>,
+    };
+  }
+
+  async function sentMethods(setup: SessionSetup) {
+    const { calls, session } = createSession(setup);
+    const run = session.execute(request({ model: 'kiro/claude-sonnet-5.5', permissionMode: 'normal' }));
+    const notices: string[] = [];
+    for await (const event of run.events) {
+      if (event.type === 'notice') notices.push(event.message);
+    }
+    await session.dispose();
+    return { calls, notices };
+  }
+
+  it('should send set_config_option for a V3 session that lists a model option', async () => {
+    const { calls } = await sentMethods(modelSetup('v3', { configOptions: [MODEL_OPTION, MODE_OPTION] }));
+
+    expect(calls).toEqual(['setConfigOption']);
+  });
+
+  it('should not send set_model when a V3 session response has no model option', async () => {
+    const { calls } = await sentMethods(modelSetup('v3', { configOptions: [MODE_OPTION] }));
+
+    expect(calls).not.toContain('setModel');
+  });
+
+  it('should not send set_model when a V3 session response has no configOptions', async () => {
+    const { calls } = await sentMethods(modelSetup('v3', {}));
+
+    expect(calls).not.toContain('setModel');
+  });
+
+  it('should tell the user the model was not sent when a V3 session lists no model option', async () => {
+    const { notices } = await sentMethods(modelSetup('v3', { configOptions: [MODE_OPTION] }));
+
+    expect(notices.filter(message => message.includes('model setting'))).toHaveLength(1);
+  });
+
+  it('should keep sending set_model to a V2 session', async () => {
+    const { calls } = await sentMethods(modelSetup('v2', { models: { availableModels: [], currentModelId: 'auto' } }));
+
+    expect(calls).toEqual(['setModel']);
+  });
+});
