@@ -926,13 +926,17 @@ SessionActionsExecutionSession {
     modes?: ACPSessionModeState | null;
   }): void {
     const options = response.configOptions;
-    if (!options || !hasKiroModelConfigOption(options)) {
+    // The engine that answered `initialize` decides, not the options: V3 rejects
+    // `session/set_model` whatever its session response lists, so a V3 session whose response
+    // lacks a model option (or all options) must still never fall back to the V2 path.
+    // An option list that names a model keeps marking V3 for a launch whose engine is unknown.
+    if (this.nativeOwner?.engine !== 'v3' && (!options || !hasKiroModelConfigOption(options))) {
       this.v3State = null;
       return;
     }
     const { currentModeId, modes } = normalizeKiroSessionModeMetadata(response);
     this.v3State = {
-      configOptions: options,
+      configOptions: options ?? [],
       currentModeId,
       modeIds: new Set(modes.map(mode => mode.id)),
     };
