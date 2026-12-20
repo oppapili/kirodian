@@ -56,9 +56,11 @@ transport in `src/providers/acp/` and keeps Kiro-specific policy here.
   options only. The approval prompt shows the file and change from `rawInput` / `diff` content
   remembered per tool call (`KiroApprovalDiff.ts`). Kirodian never reads or writes the rules
   kiro-cli stores (#120).
-- When a session response advertises a `configOptions` entry `model` (V3), apply
+- For a V3 session (the engine that answered `initialize`, or a response advertising a
+  `configOptions` entry `model`), apply
   model, effort and mode through `session/set_config_option` / `session/set_mode`
-  (`KiroSessionConfigOptions.ts`), never `session/set_model`, which V3 rejects.
+  (`KiroSessionConfigOptions.ts`), never `session/set_model`, which V3 rejects. When the response lists no
+  `model` option the model is not sent and a notice says so.
   `effortLevel` appears only after a model that supports it is selected, so it is
   read from that response and only a listed value is sent. V2 sends `set_model` as
   before. V3 silently ignores unknown mode ids, so a mode is sent only when the
