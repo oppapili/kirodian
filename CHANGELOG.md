@@ -6,11 +6,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
-<!-- These entries are the changes planned for 0.6.0. The release date is not fixed yet.
-     When the release date is fixed (version bump PR): rename this heading to `## [0.6.0] - YYYY-MM-DD`,
-     add an empty `## [Unreleased]` above it, and replace the link at the bottom of this file with
-     `[Unreleased]: https://github.com/oppapili/kirodian/compare/0.6.0...HEAD` and
-     `[0.6.0]: https://github.com/oppapili/kirodian/compare/0.5.0...0.6.0`. -->
+## [0.6.0] - 2026-12-20
 
 ### Upgrade notes
 
@@ -55,7 +51,7 @@ Read these before updating from 0.5.0.
 - Fix the turn after a YOLO toggle failing with `JSON-RPC transport closed` (#152).
 - Detect sub-agents from `_meta.kiro` and show their results, instead of relying on tool names that kiro-cli does not use (#113).
 - Keep the session's agent ID when a sub-agent lifecycle result is handled (#132).
-- Fix the first message failing with `Internal error` (`session/set_model` has no persistence classification) on the V3 engine when kiro-cli's session response lists no `model` option. V3 now never receives `session/set_model`; Kirodian skips the model request, shows a notice, and kiro-cli uses its default model.
+- Fix the first message failing with `Internal error` (`session/set_model` has no persistence classification) on the V3 engine when kiro-cli's session response lists no `model` option. V3 now never receives `session/set_model`; Kirodian skips the model request, shows a notice, and kiro-cli uses its default model (#176).
 - Separate warnings and notices (for example `Warning: MCP servers failed to connect`) from the assistant text that follows them, instead of showing both on one line (#178).
 
 ### Security
@@ -65,4 +61,5 @@ Read these before updating from 0.5.0.
 - Update `cross-spawn` (7.0.6 to 7.1.2), `ws` (8.21.2 to 8.23.2) and the `minimatch` override (11.0.3 to 11.0.12) to resolve new `npm audit` advisories (#133).
 - Update the `@hono/node-server` override from 2.1.5 to 2.1.11 to resolve two moderate advisories reported by `npm audit` (#126).
 
-[Unreleased]: https://github.com/oppapili/kirodian/compare/0.5.0...HEAD
+[Unreleased]: https://github.com/oppapili/kirodian/compare/0.6.0...HEAD
+[0.6.0]: https://github.com/oppapili/kirodian/compare/0.5.0...0.6.0
