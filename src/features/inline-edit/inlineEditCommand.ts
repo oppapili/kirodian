@@ -5,6 +5,7 @@ import { buildCursorContext } from '@/core/prompt/editorContext';
 import type { FeatureHost } from '@/features/FeatureHost';
 import type { InlineEditSessionOwner } from '@/features/inline-edit/InlineEditSessionOwner';
 import { type InlineEditContext, InlineEditModal } from '@/features/inline-edit/ui/InlineEditModal';
+import { excludedFromContextMessage, isFileExcludedFromContext } from '@/shared/excluded-tags/excludedTags';
 
 export interface InlineEditCommandDeps {
   readonly host: FeatureHost;
@@ -41,6 +42,12 @@ export function createInlineEditCommand(deps: InlineEditCommandDeps): Command {
         : host.app.workspace.getActiveViewOfType(MarkdownView);
       if (!view) {
         new Notice('Inline edit unavailable: could not access the active Markdown view.');
+        return;
+      }
+
+      // The note's own text is the inline edit's context, so a note with an Excluded tag is not edited here.
+      if (view.file && isFileExcludedFromContext(host.app, view.file, host.settings.excludedTags)) {
+        new Notice(excludedFromContextMessage([view.file.path]));
         return;
       }
 

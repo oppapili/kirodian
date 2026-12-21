@@ -140,6 +140,11 @@
       "current": "현재 세션",
       "loadFailed": "대화를 불러오지 못했습니다"
     },
+    "excludedTags": {
+      "notAdded": "{paths}: 제외 태그가 있거나 태그를 아직 불러오지 못해 컨텍스트로 보내지 않았습니다",
+      "sendBlocked": "보내지 않음: {paths}에 제외 태그가 있습니다. 멘션을 지우고 다시 보내세요.",
+      "canvasExcluded": "태그로 {count}개 제외"
+    },
     "linkedContent": {
       "label": "연결된 콘텐츠:",
       "choices": "연결된 콘텐츠 선택 항목",
@@ -468,7 +473,7 @@
     },
     "excludedTags": {
       "name": "제외 태그",
-      "desc": "이 태그가 포함된 노트는 자동으로 컨텍스트로 로드되지 않습니다 (한 줄에 하나, # 제외)"
+      "desc": "이 태그가 있는 노트는 Kirodian이 컨텍스트로 보내지 않습니다: 열린 노트, 선택한 텍스트, 고른 파일, @ 멘션, 드롭한 파일, 인라인 편집, Canvas 노드 (한 줄에 하나, # 없이). 에이전트가 직접 파일을 읽는 것은 Kirodian이 막을 수 없습니다."
     },
     "mediaFolder": {
       "name": "미디어 폴더",

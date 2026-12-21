@@ -280,6 +280,8 @@ export class Vault extends Events {
   getAbstractFileByPath(path: string): TFile | TFolder | null {
     return this.getAllLoadedFiles().find(file => file.path === path) ?? null;
   }
+  /** Not modeled: a test that reads file content supplies it through this method. */
+  async read(file: TFile): Promise<string> { throw new Error(`Vault.read is not modeled: ${file.path}`); }
 }
 
 export class MetadataCache extends Events {

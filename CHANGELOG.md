@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Apply the Excluded tags setting to every context Kirodian sends (the open note, a picked file, selected text, `@` and wikilink mentions, dropped files, Inline Edit, and Canvas nodes), not only the open note. The agent reading a file by itself is not stopped (#209).
+
 ### Changed
 
 - Document in the README the context that is sent with a message (selected text, selected Canvas nodes, the open note) and what the Excluded tags setting does (#185).

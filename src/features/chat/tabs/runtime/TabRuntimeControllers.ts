@@ -67,6 +67,7 @@ export function buildTabRuntimeControllers(
       [dom.contentEl, dom.inputComposerEl, ...getSharedSelectionFocusScopeEls(component)],
       () => runtimeRef.requirePublished().session.claimUserOwnership(),
       owningLeaf,
+      () => plugin.settings.excludedTags,
     ),
     browser: new BrowserSelectionController(
       plugin.app,
@@ -79,6 +80,7 @@ export function buildTabRuntimeControllers(
       ui.contextTray,
       dom.inputEl,
       () => runtimeRef.requirePublished().session.claimUserOwnership(),
+      () => plugin.settings.excludedTags,
     ),
   });
   options.registerCleanup('tab composer selections', () => composerSelections.stop());

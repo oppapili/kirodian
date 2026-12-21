@@ -140,6 +140,11 @@
       "current": "Session actuelle",
       "loadFailed": "Impossible de charger la conversation"
     },
+    "excludedTags": {
+      "notAdded": "{paths} : non envoyé comme contexte, car la note a une étiquette exclue (ou ses étiquettes ne sont pas encore chargées)",
+      "sendBlocked": "Non envoyé : {paths} a une étiquette exclue. Retirez la mention et renvoyez.",
+      "canvasExcluded": "{count} exclu(s) par étiquette"
+    },
     "linkedContent": {
       "label": "Contenu lié :",
       "choices": "Choix du contenu lié",
@@ -468,7 +473,7 @@
     },
     "excludedTags": {
       "name": "Tags exclus",
-      "desc": "Les notes avec ces tags ne seront pas chargées automatiquement comme contexte (un par ligne, sans #)"
+      "desc": "Les notes avec ces étiquettes ne sont pas envoyées comme contexte par Kirodian : note ouverte, texte sélectionné, fichiers choisis, mentions @, fichiers déposés, édition en ligne et nœuds Canvas (une par ligne, sans #). L'agent peut toujours lire ces fichiers lui-même ; Kirodian ne peut pas l'empêcher."
     },
     "mediaFolder": {
       "name": "Dossier des médias",

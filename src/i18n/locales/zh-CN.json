@@ -140,6 +140,11 @@
       "current": "当前会话",
       "loadFailed": "加载对话失败"
     },
+    "excludedTags": {
+      "notAdded": "{paths}：该笔记带有排除标签（或标签尚未加载），未作为上下文发送",
+      "sendBlocked": "未发送：{paths} 带有排除标签。请移除该提及后重新发送。",
+      "canvasExcluded": "{count} 个节点因标签被排除"
+    },
     "linkedContent": {
       "label": "关联内容：",
       "choices": "关联内容选项",
@@ -468,7 +473,7 @@
     },
     "excludedTags": {
       "name": "排除的标签",
-      "desc": "包含这些标签的笔记不会自动加载为上下文（每行一个，不带 #）"
+      "desc": "带有这些标签的笔记不会被 Kirodian 作为上下文发送：当前笔记、选中文本、所选文件、@ 提及、拖入的文件、行内编辑和 Canvas 节点（每行一个，不带 #）。代理自身仍可读取这些文件，Kirodian 无法阻止。"
     },
     "mediaFolder": {
       "name": "媒体文件夹",
