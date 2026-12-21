@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { vaultFile } from '@test/helpers/vaultEntries';
 import { fireEvent, within } from '@testing-library/dom';
 import { App, ItemView, WorkspaceLeaf } from 'obsidian';
 
@@ -185,5 +186,143 @@ describe('CanvasSelectionController', () => {
 
     expect(controller.hasSelection()).toBe(false);
     expect(contextTray.clearItems).toHaveBeenCalledWith('canvas-selection');
+  });
+
+  describe('Excluded tags', () => {
+    const tagged = { tags: [{ tag: '#private', position: {} as never }] };
+
+    /** A saved canvas with one node of each kind, and notes Obsidian has cached tags for. */
+    function useCanvas(
+      json: string | Error,
+      excludedTags: string[] = ['private'],
+      noteCaches: Record<string, import('obsidian').CachedMetadata | null> = {
+        'notes/Secret.md': tagged,
+        'notes/Open.md': { tags: [] },
+      },
+    ) {
+      const canvasFile = vaultFile('my-canvas.canvas');
+      const notes = Object.keys(noteCaches).map(path => vaultFile(path));
+      vi.spyOn(app.vault, 'getAllLoadedFiles').mockReturnValue([canvasFile, ...notes]);
+      vi.spyOn(app.vault, 'read').mockImplementation(async () => {
+        if (json instanceof Error) throw json;
+        return json;
+      });
+      vi.spyOn(app.metadataCache, 'getFileCache').mockImplementation(file => noteCaches[file.path] ?? null);
+      controller = new CanvasSelectionController(app, contextTray, inputEl, undefined, () => excludedTags);
+    }
+    const canvasJson = JSON.stringify({
+      nodes: [
+        { id: 'secretFile', type: 'file', file: 'notes/Secret.md' },
+        { id: 'openFile', type: 'file', file: 'notes/Open.md' },
+        { id: 'secretText', type: 'text', text: 'Trip plan #private' },
+        { id: 'openText', type: 'text', text: 'Trip plan #public' },
+        { id: 'group', type: 'group', label: '#private' },
+      ],
+    });
+
+    async function select(ids: string[]) {
+      canvasView.canvas.selection = new Set(ids.map(id => ({ id })));
+      startPolling(controller);
+      await vi.advanceTimersByTimeAsync(250);
+    }
+
+    it('should drop a file node whose note has an Excluded tag', async () => {
+      useCanvas(canvasJson);
+      await select(['secretFile', 'openFile']);
+
+      expect(controller.getContext()?.nodeIds).toEqual(['openFile']);
+    });
+
+    it('should drop a text node that contains an Excluded tag', async () => {
+      useCanvas(canvasJson);
+      await select(['secretText', 'openText']);
+
+      expect(controller.getContext()?.nodeIds).toEqual(['openText']);
+    });
+
+    it('should keep a group node, which has no note or text', async () => {
+      useCanvas(canvasJson);
+      await select(['group']);
+
+      expect(controller.getContext()?.nodeIds).toEqual(['group']);
+    });
+
+    it('should say in the chip how many nodes were left out', async () => {
+      useCanvas(canvasJson);
+      await select(['secretFile', 'secretText', 'openFile']);
+
+      expect(contextTray.setItems).toHaveBeenLastCalledWith('canvas-selection', [
+        expect.objectContaining({ label: '1 node selected · 2 excluded by tag' }),
+      ]);
+    });
+
+    it('should send no context when every selected node is excluded', async () => {
+      useCanvas(canvasJson);
+      await select(['secretFile']);
+
+      expect(controller.getContext()).toBeNull();
+    });
+
+    it('should still show the chip when every selected node is excluded', async () => {
+      useCanvas(canvasJson);
+      await select(['secretFile']);
+
+      expect(contextTray.setItems).toHaveBeenLastCalledWith('canvas-selection', [
+        expect.objectContaining({ label: '1 excluded by tag' }),
+      ]);
+    });
+
+    it('should exclude a selected node that is not in the saved canvas', async () => {
+      useCanvas(canvasJson);
+      await select(['justAdded']);
+
+      expect(controller.getContext()).toBeNull();
+    });
+
+    it('should exclude every selected node when the canvas cannot be read', async () => {
+      useCanvas(new Error('read failed'));
+      await select(['openFile', 'openText']);
+
+      expect(controller.getContext()).toBeNull();
+    });
+
+    it('should exclude every selected node when the canvas is not valid JSON Canvas', async () => {
+      useCanvas('not json');
+      await select(['openFile']);
+
+      expect(controller.getContext()).toBeNull();
+    });
+
+    it('should exclude a file node whose note metadata is not loaded', async () => {
+      useCanvas(canvasJson, ['private'], { 'notes/Secret.md': null, 'notes/Open.md': null });
+      await select(['openFile']);
+
+      expect(controller.getContext()).toBeNull();
+    });
+
+    it('should not read the canvas file when no Excluded tag is configured', async () => {
+      useCanvas(canvasJson, []);
+      await select(['secretFile']);
+
+      expect(app.vault.read).not.toHaveBeenCalled();
+    });
+
+    it('should keep every node when no Excluded tag is configured', async () => {
+      useCanvas(canvasJson, []);
+      await select(['secretFile', 'secretText']);
+
+      expect(controller.getContext()?.nodeIds).toEqual(['secretFile', 'secretText']);
+    });
+
+    it('should not apply a result that arrives after the selection was cleared', async () => {
+      useCanvas(canvasJson);
+      canvasView.canvas.selection = new Set([{ id: 'openFile' }]);
+      startPolling(controller);
+      vi.advanceTimersByTime(250);
+      controller.clear();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(controller.getContext()).toBeNull();
+    });
   });
 });

@@ -6,10 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Remove Claude wording from the UI text in all 10 languages: two setting descriptions now say "the agent", and 13 unused Claude-only strings are deleted (#207).
+
 ### Added
 
 - Add the permission mode **Accept file changes** (V3 only): file edits in the vault run without asking, shell commands still ask (#187).
 - List the permission rules kiro-cli loaded, read-only, in **Settings -> Kirodian -> Kiro -> Permission rules** (V3 only). It uses a kiro-cli method that kiro-cli does not publish (checked on 3.13.0), and removal stays a manual edit of the file shown (#189).
+
+### Fixed
+
+- Apply the Excluded tags setting to every context Kirodian sends (the open note, a picked file, selected text, `@` and wikilink mentions, dropped files, Inline Edit, and Canvas nodes), not only the open note. The agent reading a file by itself is not stopped (#209).
 
 ### Changed
 
@@ -65,6 +73,7 @@ Read these before updating from 0.5.0.
 
 ### Security
 
+- Pin the `parse5` override to 8.1.1 (a transitive dev dependency of `jsdom`, with `entities` 6.0.1 to 9.0.0) to resolve GHSA-wp8c-jm64-5g84, a denial of service in surrogate-pair handling. It affects tests only and is not in the production bundle (#224).
 - Update `vite` (8.3.6 to 8.4.4, a transitive dependency of `vitest`) to resolve GHSA-p4f5-76q4-ffq7, a remote code execution in the Vite development server (#174).
 - Update `semver` (7.8.5 to 7.8.6, and 6.3.1 to 6.3.2 under `eslint-plugin-import`, `eslint-plugin-react` and `node-exports-info`) to resolve GHSA-rfgr-cjwv-66j6, a ReDoS in range parsing (#174).
 - Update `cross-spawn` (7.0.6 to 7.1.2), `ws` (8.21.2 to 8.23.2) and the `minimatch` override (11.0.3 to 11.0.12) to resolve new `npm audit` advisories (#133).

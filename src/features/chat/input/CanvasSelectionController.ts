@@ -1,7 +1,13 @@
 import type { App, ItemView } from 'obsidian';
+import { TFile } from 'obsidian';
 
 import type { CanvasSelectionContext } from '@/core/prompt/canvasContext';
 import type { ComposerContextTray } from '@/features/chat/composer/ComposerContextTray';
+import { t } from '@/i18n/i18n';
+import {
+  isPathExcludedFromContext,
+  textHasExcludedTag,
+} from '@/shared/excluded-tags/excludedTags';
 
 type CanvasSelectionNode = { id?: unknown };
 
@@ -14,6 +20,11 @@ type CanvasViewLike = ItemView & {
   };
 };
 
+interface RawCanvasSelection {
+  readonly canvasPath: string;
+  readonly nodeIds: readonly string[];
+}
+
 export class CanvasSelectionController {
   private app: App;
   private contextTray: ComposerContextTray;
@@ -21,13 +32,20 @@ export class CanvasSelectionController {
   private onUserSelectionChanged: (() => void) | null;
   private storedSelection: CanvasSelectionContext | null = null;
   private sourceView: CanvasViewLike | null = null;
+  /** What is selected on the canvas, before Excluded tags drop nodes from `storedSelection`. */
+  private rawSelection: RawCanvasSelection | null = null;
+  private excludedCount = 0;
+  private resolveVersion = 0;
+  private getExcludedTags: () => readonly string[];
 
   constructor(
     app: App,
     contextTray: ComposerContextTray,
     inputEl: HTMLElement,
     onUserSelectionChanged?: () => void,
+    getExcludedTags?: () => readonly string[],
   ) {
+    this.getExcludedTags = getExcludedTags ?? (() => []);
     this.app = app;
     this.contextTray = contextTray;
     this.inputEl = inputEl;
@@ -41,7 +59,7 @@ export class CanvasSelectionController {
       const activeView = this.app.workspace.getMostRecentLeaf?.()?.view;
       const ownInputHandoff = this.inputEl.contains(this.#getActiveElement())
         && activeView?.containerEl?.contains(this.inputEl)
-        && this.sourceView?.file?.path === this.storedSelection?.canvasPath
+        && this.sourceView?.file?.path === this.rawSelection?.canvasPath
         && this.app.workspace.getLeavesOfType('canvas').some(leaf => leaf.view === this.sourceView);
       if (!ownInputHandoff) this.#clearSelection();
       return;
@@ -59,21 +77,89 @@ export class CanvasSelectionController {
       .filter((id): id is string => typeof id === 'string' && id.length > 0);
 
     if (nodeIds.length > 0) {
-      const sameSelection = this.sourceView === canvasView && this.storedSelection
-        && this.storedSelection.canvasPath === canvasPath
-        && this.storedSelection.nodeIds.length === nodeIds.length
-        && this.storedSelection.nodeIds.every(id => nodeIds.includes(id));
+      const sameSelection = this.sourceView === canvasView && this.rawSelection
+        && this.rawSelection.canvasPath === canvasPath
+        && this.rawSelection.nodeIds.length === nodeIds.length
+        && this.rawSelection.nodeIds.every(id => nodeIds.includes(id));
 
       if (!sameSelection) {
         this.sourceView = canvasView;
-        this.storedSelection = { canvasPath, nodeIds };
-        this.updateIndicator();
-        this.onUserSelectionChanged?.();
+        this.rawSelection = { canvasPath, nodeIds };
+        const excludedTags = this.getExcludedTags();
+        if (excludedTags.length === 0) {
+          this.#apply(canvasPath, nodeIds, 0);
+        } else {
+          // Nothing is sent until the nodes are judged.
+          this.storedSelection = null;
+          void this.#resolveExclusions(canvasPath, nodeIds, excludedTags);
+        }
       }
     } else if (!this.inputEl.contains(this.#getActiveElement())
-      || this.sourceView !== canvasView || this.storedSelection?.canvasPath !== canvasPath) {
+      || this.sourceView !== canvasView || this.rawSelection?.canvasPath !== canvasPath) {
       this.#clearSelection();
     }
+  }
+
+  #apply(canvasPath: string, keptIds: readonly string[], excludedCount: number): void {
+    this.storedSelection = keptIds.length > 0 ? { canvasPath, nodeIds: [...keptIds] } : null;
+    this.excludedCount = excludedCount;
+    this.updateIndicator();
+    this.onUserSelectionChanged?.();
+  }
+
+  /**
+   * Splits the selected nodes by reading the saved `.canvas` JSON (JSON Canvas 1.0) through the Vault,
+   * not Obsidian's internal `canvas.nodes`. A `file` node is excluded when its note has an Excluded tag,
+   * a `text` node when its text contains one. Anything unreadable or not found in the saved file
+   * (such as a node added a moment ago) is excluded.
+   * shortcut: an unsaved edit to a node is not seen until Obsidian saves the canvas.
+   */
+  async #resolveExclusions(
+    canvasPath: string,
+    nodeIds: readonly string[],
+    excludedTags: readonly string[],
+  ): Promise<void> {
+    const version = ++this.resolveVersion;
+    const excluded = await this.#findExcludedNodeIds(canvasPath, nodeIds, excludedTags);
+    if (version !== this.resolveVersion) return;
+    this.#apply(canvasPath, nodeIds.filter(id => !excluded.has(id)), excluded.size);
+  }
+
+  async #findExcludedNodeIds(
+    canvasPath: string,
+    nodeIds: readonly string[],
+    excludedTags: readonly string[],
+  ): Promise<Set<string>> {
+    const all = new Set(nodeIds);
+    const canvasFile = this.app.vault.getAbstractFileByPath(canvasPath);
+    if (!(canvasFile instanceof TFile)) return all;
+    let nodes: unknown;
+    try {
+      nodes = (JSON.parse(await this.app.vault.read(canvasFile)) as { nodes?: unknown }).nodes;
+    } catch {
+      return all;
+    }
+    if (!Array.isArray(nodes)) return all;
+    const byId = new Map<string, Record<string, unknown>>();
+    for (const node of nodes as unknown[]) {
+      if (typeof node === 'object' && node !== null && typeof (node as { id?: unknown }).id === 'string') {
+        byId.set((node as { id: string }).id, node as Record<string, unknown>);
+      }
+    }
+    const excluded = new Set<string>();
+    for (const id of nodeIds) {
+      const node = byId.get(id);
+      if (
+        !node
+        || (node.type === 'file' && typeof node.file === 'string'
+          && isPathExcludedFromContext(this.app, node.file, excludedTags))
+        || (node.type === 'text' && typeof node.text === 'string'
+          && textHasExcludedTag(node.text, excludedTags))
+      ) {
+        excluded.add(id);
+      }
+    }
+    return excluded;
   }
 
   #getActiveElement(): Element | null {
@@ -91,10 +177,16 @@ export class CanvasSelectionController {
   }
 
   private updateIndicator(): void {
-    if (this.storedSelection) {
-      const { nodeIds } = this.storedSelection;
-      const nodeLabel = nodeIds.length === 1 ? '1 node' : `${nodeIds.length} nodes`;
-      const label = `${nodeLabel} selected`;
+    if (this.storedSelection || this.excludedCount > 0) {
+      const nodeIds = this.storedSelection?.nodeIds ?? [];
+      const labelParts: string[] = [];
+      if (nodeIds.length > 0) {
+        labelParts.push(`${nodeIds.length === 1 ? '1 node' : `${nodeIds.length} nodes`} selected`);
+      }
+      if (this.excludedCount > 0) {
+        labelParts.push(t('chat.excludedTags.canvasExcluded', { count: String(this.excludedCount) }));
+      }
+      const label = labelParts.join(' · ');
       this.contextTray.setItems('canvas-selection', [{
         id: 'canvas-selection',
         kind: 'selection',
@@ -120,14 +212,17 @@ export class CanvasSelectionController {
   }
 
   #clearSelection(): void {
-    if (!this.storedSelection) return;
+    if (!this.rawSelection) return;
     this.clear();
     this.onUserSelectionChanged?.();
   }
 
   clear(): void {
+    this.resolveVersion++;
     this.sourceView = null;
+    this.rawSelection = null;
     this.storedSelection = null;
+    this.excludedCount = 0;
     this.updateIndicator();
   }
 }

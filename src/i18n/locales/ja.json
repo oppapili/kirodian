@@ -140,6 +140,11 @@
       "current": "現在のセッション",
       "loadFailed": "会話の読み込みに失敗しました"
     },
+    "excludedTags": {
+      "notAdded": "{paths}: 除外タグが付いている（またはタグを読み込み中）ため、文脈として送りませんでした",
+      "sendBlocked": "送信しませんでした: {paths} に除外タグが付いています。メンションを外してもう一度送ってください。",
+      "canvasExcluded": "{count} 件はタグで除外"
+    },
     "linkedContent": {
       "label": "リンクされたコンテンツ：",
       "choices": "リンクするコンテンツの選択肢",
@@ -248,7 +253,6 @@
       "label": "権限モード",
       "current": "権限モード：{mode}",
       "changeFailed": "権限モードの変更に失敗しました",
-      "claude": {},
       "codex": {}
     },
     "thinking": {
@@ -448,8 +452,7 @@
     "tabs": {
       "general": "一般",
       "providers": "プロバイダー",
-      "skills": "スキル",
-      "claude": "Claude"
+      "skills": "スキル"
     },
     "providerSettings": {
       "unavailable": "プロバイダー設定を利用できません。",
@@ -468,11 +471,11 @@
     },
     "excludedTags": {
       "name": "除外タグ",
-      "desc": "これらのタグを含むノートは自動的にコンテキストとして読み込まれません（1行に1つ、#なし）"
+      "desc": "これらのタグを持つノートは、Kirodian が文脈として送りません（開いているノート、選択テキスト、選んだファイル、@ 参照、ドロップしたファイル、インライン編集、Canvas のノード）。1行に1つ、#なし。エージェント自身がファイルを読むことは Kirodian では止められません。"
     },
     "mediaFolder": {
       "name": "メディアフォルダ",
-      "desc": "添付ファイル/画像を格納するフォルダ。ノートが ![[image.jpg]] を使用する場合、Claude はここで探します。空欄でリポジトリのルートを使用。"
+      "desc": "添付ファイル/画像を格納するフォルダ。ノートが ![[image.jpg]] を使用する場合、エージェントはここで探します。空欄でリポジトリのルートを使用。"
     },
     "systemPrompt": {
       "name": "カスタムシステムプロンプト",
@@ -502,10 +505,6 @@
       "desc": "有効にすると、Enter は改行を挿入します。macOS では Command+Enter、Windows と Linux では Ctrl+Enter で送信します。"
     },
     "safety": "セキュリティ",
-    "loadUserSettings": {
-      "name": "ユーザーの Claude Code 設定を読み込む",
-      "desc": "~/.claude からユーザーレベルの Claude Code 設定（settings.json、スキル、コマンド、エージェント、プラグイン）を読み込みます。無効にすると、Vault レベルの設定のみ利用できます。有効にすると、ユーザーの許可ルールがセキュリティモードをバイパスする可能性があります。"
-    },
     "codexSandbox": {
       "name": "サンドボックス",
       "desc": "承認を任せる と 承認を求める モードでのファイルアクセスです。読み取り専用では編集のたびに確認します。フルアクセス では無視されます。"
@@ -516,8 +515,7 @@
       "desc": "すべてのプロバイダーで共有される、プロバイダー非依存のランタイム変数。PATH、プロキシ、証明書、一時ディレクトリの変数に使用します。"
     },
     "customVariables": {
-      "name": "カスタム変数",
-      "desc": "Claude Code が所有するランタイム変数のみ。ANTHROPIC_* と Claude Code 固有の切り替えに使用します。"
+      "name": "カスタム変数"
     },
     "envSnippets": {
       "name": "スニペット",
@@ -555,8 +553,7 @@
       "invalid": "無効な形式です。使用：256k、1m、または正確な数値（1000-10000000）。"
     },
     "enableChrome": {
-      "name": "Chrome拡張機能を有効化",
-      "desc": "claude-in-chrome 拡張機能を通じて Claude Code が Chrome と連携できるようにします。拡張機能のインストールが必要です。セッションの再起動が必要です。"
+      "name": "Chrome拡張機能を有効化"
     },
     "enableDualPane": {
       "name": "デュアルペインモードを有効化",
@@ -583,7 +580,7 @@
     },
     "enableAutoScroll": {
       "name": "ストリーミング中の自動スクロール",
-      "desc": "Claudeが応答をストリーミングしている間、自動的に下にスクロールします。無効にすると上部に留まり、最初から読むことができます。"
+      "desc": "エージェントが応答をストリーミングしている間、自動的に下にスクロールします。無効にすると上部に留まり、最初から読むことができます。"
     },
     "showMessageTimestamps": {
       "name": "メッセージのタイムスタンプを表示",
@@ -624,7 +621,6 @@
       "saveFailed": "パスを保存できません。再試行してください。"
     },
     "cliPath": {
-      "name": "Claude Code CLI パス",
       "genericName": "CLI パス",
       "validation": {
         "notExist": "パスが存在しません",
@@ -673,10 +669,6 @@
       "emptyCatalog": "{provider} からモデルが報告されていません。設定を確認して「検出」をクリックしてください。",
       "loadingCatalog": "{provider} モデルを読み込んでいます…",
       "stale": "{provider} のモデルカタログが古くなっています。「検出」をクリックして更新してください。"
-    },
-    "claude": {
-      "promptSuggestions": {},
-      "responseStyle": {}
     },
     "codex": {
       "installationMethod": {},
@@ -853,17 +845,11 @@
       "name": "タブを閉じる"
     },
     "slashCommands": {
-      "name": "コマンドとスキル",
-      "desc": ".claude/commands/ と .claude/skills/ に保存された Vault レベルのコマンドとスキルを管理します。/名前 でトリガーされます。"
+      "name": "コマンドとスキル"
     },
     "hiddenSlashCommands": {
       "name": "非表示のコマンドとスキル",
-      "desc": "ドロップダウンから特定のコマンドとスキルを非表示にします。Kirodian に関係のない Claude Code の項目を隠すのに便利です。先頭のスラッシュなしで名前を1行に1つ入力してください。",
       "placeholder": "commit\nbuild\ntest"
-    },
-    "claudeSafeMode": {
-      "name": "セーフモード",
-      "desc": "Safe トグルが有効なときに使用する権限モードです。"
     },
     "executionTarget": {
       "installationMethod": {

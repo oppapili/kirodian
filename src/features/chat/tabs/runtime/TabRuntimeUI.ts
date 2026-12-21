@@ -18,7 +18,7 @@ import { getChatSettingsSnapshot } from '@/features/chat/ChatSettings';
 import { ComposerContextTray } from '@/features/chat/composer/ComposerContextTray';
 import { ComposerInfoRow } from '@/features/chat/composer/ComposerInfoRow';
 import { ComposerPromptSuggestion } from '@/features/chat/composer/ComposerPromptSuggestion';
-import { appendDroppedFileMentions } from '@/features/chat/composer/droppedFileMentions';
+import { appendDroppedFileMentions, isDroppedFileExcluded } from '@/features/chat/composer/droppedFileMentions';
 import { FileContextManager } from '@/features/chat/composer/FileContextManager';
 import { ImageContextManager } from '@/features/chat/composer/ImageContextManager';
 import { MainChatComposerDropdown } from '@/features/chat/composer/MainChatComposerDropdown';
@@ -42,6 +42,7 @@ import type {
   TabUIComponents,
 } from '@/features/chat/tabs/types';
 import { BRAND_NAME } from '@/i18n/constants';
+import { excludedFromContextMessage } from '@/shared/excluded-tags/excludedTags';
 import { getProviderPickerModelOptions } from '@/shared/toolbar/providerPickerModelOptions';
 import { getVaultPath } from '@/utils/path';
 
@@ -77,7 +78,12 @@ function buildContextManagers(
     {
       onUserImagesChanged: onUserModified,
       onFilesDropped: (filePaths) => {
-        appendDroppedFileMentions(dom.inputEl, filePaths, getVaultPath(plugin.app));
+        const vaultPath = getVaultPath(plugin.app);
+        const excludedTags = plugin.settings.excludedTags;
+        const excluded = filePaths.filter(filePath =>
+          isDroppedFileExcluded(plugin.app, filePath, vaultPath, excludedTags));
+        if (excluded.length > 0) new Notice(excludedFromContextMessage(excluded.map(filePath => filePath.split(/[\\/]/).pop() ?? filePath)));
+        appendDroppedFileMentions(dom.inputEl, filePaths.filter(filePath => !excluded.includes(filePath)), vaultPath);
         onUserModified();
       },
     },

@@ -1,8 +1,10 @@
 /** @vitest-environment jsdom */
 
+import { vaultFile } from '@test/helpers/vaultEntries';
+import { App } from 'obsidian';
 import * as path from 'path';
 
-import { appendDroppedFileMentions, formatDroppedFileMention, getDroppedFilePath } from '@/features/chat/composer/droppedFileMentions';
+import { appendDroppedFileMentions, formatDroppedFileMention, getDroppedFilePath, isDroppedFileExcluded } from '@/features/chat/composer/droppedFileMentions';
 import type { ComposerInputElement } from '@/shared/composer-dropdown/types';
 
 describe('formatDroppedFileMention', () => {
@@ -74,5 +76,31 @@ describe('appendDroppedFileMentions', () => {
     const el = textarea('see');
     appendDroppedFileMentions(el, ['/v/a.txt', '/o/b.txt'], '/v');
     expect(el.value).toBe('see @a.txt @/o/b.txt ');
+  });
+});
+
+describe('isDroppedFileExcluded', () => {
+  function setup(cache: import('obsidian').CachedMetadata | null) {
+    const app = new App();
+    vi.spyOn(app.vault, 'getAllLoadedFiles').mockReturnValue([vaultFile('dir/Secret.md')]);
+    vi.spyOn(app.metadataCache, 'getFileCache').mockReturnValue(cache);
+    return app;
+  }
+  const tagged = { tags: [{ tag: '#private', position: {} as never }] };
+
+  it('should exclude a dropped Vault note with an excluded tag', () => {
+    expect(isDroppedFileExcluded(setup(tagged), '/v/dir/Secret.md', '/v', ['private'])).toBe(true);
+  });
+
+  it('should not exclude a dropped Vault note without the tag', () => {
+    expect(isDroppedFileExcluded(setup({ tags: [] }), '/v/dir/Secret.md', '/v', ['private'])).toBe(false);
+  });
+
+  it('should not exclude a file outside the Vault, which has no tags', () => {
+    expect(isDroppedFileExcluded(setup(tagged), '/other/Secret.md', '/v', ['private'])).toBe(false);
+  });
+
+  it('should not exclude a dropped note when no tag is configured', () => {
+    expect(isDroppedFileExcluded(setup(tagged), '/v/dir/Secret.md', '/v', [])).toBe(false);
   });
 });

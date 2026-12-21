@@ -204,6 +204,7 @@ type TestTab = Omit<AssembledTabRuntime, 'dom'> & { dom: MockDom<AssembledTabRun
 
 function createPlugin(overrides: Record<string, unknown> = {}) {
   const settings: Record<string, unknown> = {
+    excludedTags: [],
     model: 'claude-default',
     permissionMode: 'normal',
   };

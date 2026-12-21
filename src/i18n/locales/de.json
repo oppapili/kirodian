@@ -140,6 +140,11 @@
       "current": "Aktuelle Sitzung",
       "loadFailed": "Unterhaltung konnte nicht geladen werden"
     },
+    "excludedTags": {
+      "notAdded": "{paths}: nicht als Kontext gesendet, weil die Notiz ein ausgeschlossenes Tag hat (oder ihre Tags noch nicht geladen sind)",
+      "sendBlocked": "Nicht gesendet: {paths} hat ein ausgeschlossenes Tag. Erwähnung entfernen und erneut senden.",
+      "canvasExcluded": "{count} per Tag ausgeschlossen"
+    },
     "linkedContent": {
       "label": "Verknüpfter Inhalt:",
       "choices": "Auswahl verknüpfter Inhalte",
@@ -248,7 +253,6 @@
       "label": "Berechtigungsmodus",
       "current": "Berechtigungsmodus: {mode}",
       "changeFailed": "Berechtigungsmodus konnte nicht geändert werden",
-      "claude": {},
       "codex": {}
     },
     "thinking": {
@@ -448,8 +452,7 @@
     "tabs": {
       "general": "Allgemein",
       "providers": "Anbieter",
-      "skills": "Skills",
-      "claude": "Claude"
+      "skills": "Skills"
     },
     "providerSettings": {
       "unavailable": "Anbietereinstellungen sind nicht verfügbar.",
@@ -468,11 +471,11 @@
     },
     "excludedTags": {
       "name": "Ausgeschlossene Tags",
-      "desc": "Notizen mit diesen Tags werden nicht automatisch als Kontext geladen (einer pro Zeile, ohne #)"
+      "desc": "Notizen mit diesen Tags sendet Kirodian nicht als Kontext: geöffnete Notiz, markierter Text, gewählte Dateien, @-Erwähnungen, abgelegte Dateien, Inline-Bearbeitung und Canvas-Knoten (eines pro Zeile, ohne #). Der Agent kann diese Dateien weiterhin selbst lesen; Kirodian kann das nicht verhindern."
     },
     "mediaFolder": {
       "name": "Medienordner",
-      "desc": "Ordner mit Anhängen/Bildern. Wenn Notizen ![[image.jpg]] verwenden, sucht Claude hier. Leer lassen für Vault-Stammverzeichnis."
+      "desc": "Ordner mit Anhängen/Bildern. Wenn Notizen ![[image.jpg]] verwenden, sucht der Agent hier. Leer lassen für Vault-Stammverzeichnis."
     },
     "systemPrompt": {
       "name": "Benutzerdefinierter System-Prompt",
@@ -502,10 +505,6 @@
       "desc": "Wenn aktiviert, fügt Enter einen Zeilenumbruch ein. Command+Enter sendet unter macOS; Ctrl+Enter sendet unter Windows und Linux."
     },
     "safety": "Sicherheit",
-    "loadUserSettings": {
-      "name": "Claude-Code-Benutzereinstellungen laden",
-      "desc": "Lädt die Claude-Code-Konfiguration auf Benutzerebene aus ~/.claude: settings.json, Skills, Befehle, Agenten und Plugins. Wenn deaktiviert, ist nur die Konfiguration auf Vault-Ebene verfügbar. Wenn aktiviert, können Benutzer-Berechtigungsregeln den Sicherheitsmodus umgehen."
-    },
     "codexSandbox": {
       "name": "Sandbox",
       "desc": "Dateizugriff in den Modi „Für mich genehmigen“ und „Genehmigung anfragen“. „Nur lesen“ fragt vor jeder Änderung; „Vollzugriff“ ignoriert diese Einstellung."
@@ -516,8 +515,7 @@
       "desc": "Anbieterunabhängige Laufzeitvariablen, die mit allen Anbietern geteilt werden. Verwenden Sie dies für PATH-, Proxy-, Zertifikats- und Temp-Variablen."
     },
     "customVariables": {
-      "name": "Benutzerdefinierte Variablen",
-      "desc": "Nur Laufzeitvariablen, die Claude Code gehören. Verwenden Sie dies für ANTHROPIC_* und Claude-Code-spezifische Schalter."
+      "name": "Benutzerdefinierte Variablen"
     },
     "envSnippets": {
       "name": "Snippets",
@@ -555,8 +553,7 @@
       "invalid": "Ungültiges Format. Verwenden Sie: 256k, 1m oder exakte Anzahl (1000-10000000)."
     },
     "enableChrome": {
-      "name": "Chrome-Erweiterung aktivieren",
-      "desc": "Erlaubt Claude Code die Interaktion mit Chrome über die claude-in-chrome-Erweiterung. Die Erweiterung muss installiert sein. Erfordert Neustart der Sitzung."
+      "name": "Chrome-Erweiterung aktivieren"
     },
     "enableDualPane": {
       "name": "Zwei-Spalten-Modus aktivieren",
@@ -583,7 +580,7 @@
     },
     "enableAutoScroll": {
       "name": "Automatisches Scrollen während Streaming",
-      "desc": "Automatisch nach unten scrollen, während Claude Antworten streamt. Deaktivieren, um oben zu bleiben und von Anfang an zu lesen."
+      "desc": "Automatisch nach unten scrollen, während der Agent Antworten streamt. Deaktivieren, um oben zu bleiben und von Anfang an zu lesen."
     },
     "showMessageTimestamps": {
       "name": "Nachrichtenzeitstempel anzeigen",
@@ -624,7 +621,6 @@
       "saveFailed": "Pfad konnte nicht gespeichert werden. Erneut versuchen."
     },
     "cliPath": {
-      "name": "Claude-Code-CLI-Pfad",
       "genericName": "CLI-Pfad",
       "validation": {
         "notExist": "Pfad existiert nicht",
@@ -673,10 +669,6 @@
       "emptyCatalog": "Keine {provider}-Modelle gemeldet. Prüfen Sie Ihre Konfiguration und klicken Sie auf Erkennen.",
       "loadingCatalog": "{provider}-Modelle werden geladen…",
       "stale": "Der {provider}-Modellkatalog ist veraltet. Klicken Sie auf Erkennen, um ihn zu aktualisieren."
-    },
-    "claude": {
-      "promptSuggestions": {},
-      "responseStyle": {}
     },
     "codex": {
       "installationMethod": {},
@@ -853,17 +845,11 @@
       "name": "Tab schließen"
     },
     "slashCommands": {
-      "name": "Befehle und Fähigkeiten",
-      "desc": "Verwalte Vault-Befehle und -Fähigkeiten in .claude/commands/ und .claude/skills/. Ausgelöst durch /Name."
+      "name": "Befehle und Fähigkeiten"
     },
     "hiddenSlashCommands": {
       "name": "Ausgeblendete Befehle und Fähigkeiten",
-      "desc": "Bestimmte Befehle und Fähigkeiten aus dem Dropdown ausblenden. Nützlich, um Claude Code-Einträge auszublenden, die für Kirodian nicht relevant sind. Gib Namen ohne führenden Schrägstrich ein, einen pro Zeile.",
       "placeholder": "commit\nbuild\ntest"
-    },
-    "claudeSafeMode": {
-      "name": "Sicherheitsmodus",
-      "desc": "Berechtigungsmodus, der verwendet wird, wenn der Safe-Schalter aktiv ist."
     },
     "executionTarget": {
       "installationMethod": {

@@ -2,6 +2,7 @@ import '@/providers';
 
 // @vitest-environment jsdom
 import { createFixture, deferred } from '@test/helpers/ChatInputHarness';
+import { vaultFile } from '@test/helpers/vaultEntries';
 import { Notice } from 'obsidian';
 
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
@@ -335,5 +336,49 @@ describe('async question answer submission', () => {
     await expect(fixture.controller.answerQuestion(tool, { '0': 'Answer' }, 'conversation-1')).rejects.toThrow('not sent');
     expect(fixture.native.requests).toHaveLength(0);
     expect(fixture.state.queuedMessage).toBeNull();
+  });
+});
+
+describe('Excluded tags in a submitted message', () => {
+  async function setup(excludedTags: string[]) {
+    const fixture = await createFixture();
+    const secret = vaultFile('notes/Secret.md');
+    vi.spyOn(fixture.plugin.app.vault, 'getAllLoadedFiles').mockReturnValue([secret]);
+    vi.spyOn(fixture.plugin.app.metadataCache, 'getFileCache')
+      .mockReturnValue({ tags: [{ tag: '#private', position: {} as never }] });
+    vi.spyOn(fixture.plugin.app.metadataCache, 'getFirstLinkpathDest').mockReturnValue(secret);
+    fixture.plugin.settings.excludedTags = excludedTags;
+    vi.mocked(Notice).mockClear();
+    return fixture;
+  }
+
+  it.each([
+    ['an @path mention', 'Summarize @notes/Secret.md'],
+    ['a wikilink', 'Summarize [[notes/Secret.md|Secret]]'],
+  ])('should send nothing and keep the draft when it holds %s of a tagged note', async (_kind, content) => {
+    const fixture = await setup(['private']);
+    fixture.input.value = content;
+
+    await fixture.controller.sendMessage();
+
+    expect([fixture.native.requests, fixture.input.value]).toEqual([[], content]);
+  });
+
+  it('should tell the user which note blocked the send', async () => {
+    const fixture = await setup(['private']);
+    fixture.input.value = 'Summarize @notes/Secret.md';
+
+    await fixture.controller.sendMessage();
+
+    expect(Notice).toHaveBeenCalledWith(expect.stringContaining('notes/Secret.md'));
+  });
+
+  it('should send the same message when no Excluded tag is configured', async () => {
+    const fixture = await setup([]);
+    fixture.input.value = 'Summarize @notes/Secret.md';
+
+    await fixture.controller.sendMessage();
+
+    expect(fixture.native.requests).toHaveLength(1);
   });
 });

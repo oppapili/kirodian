@@ -10,6 +10,7 @@ import {
   typeInstruction,
 } from '@test/helpers/features/inline-edit/InlineEditDOMHarness';
 import { partialMock } from '@test/helpers/partialMock';
+import { vaultFile } from '@test/helpers/vaultEntries';
 import { fireEvent, screen, waitFor, within } from '@testing-library/dom';
 import { Component, type Editor, MarkdownRenderer, type MetadataCache, Notice, TFile, TFolder, type Workspace, WorkspaceLeaf } from 'obsidian';
 
@@ -544,4 +545,37 @@ it.each([false, true].flatMap(alreadyOpen => [
     fireEvent.click(link);
     expect(alreadyOpen ? h.app.workspace.revealLeaf : h.app.workspace.openLinkText).toHaveBeenCalledTimes(1);
   } finally { session.close(); }
+});
+
+describe('Excluded tags', () => {
+  function excludeNote(h: Awaited<ReturnType<typeof createHarness>>, tags: string[]) {
+    const secret = vaultFile('notes/Secret.md');
+    Object.assign(h.app.vault, {
+      getFiles: () => [secret],
+      getAbstractFileByPath: (path: string) => (path === secret.path ? secret : null),
+    });
+    Object.assign(h.app, { metadataCache: { getFileCache: () => ({ tags: [{ tag: '#private' }] }) } });
+    Object.assign(h.plugin.settings, { excludedTags: tags });
+  }
+
+  it('should send nothing when the instruction mentions a note with an Excluded tag', async () => {
+    const h = await createHarness();
+    excludeNote(h, ['private']);
+    h.createSession().show();
+
+    submitInstruction('Rewrite using @notes/Secret.md');
+
+    await waitFor(() => expect(input().placeholder).toContain('notes/Secret.md'));
+    expect(h.backend.sessions).toEqual([]);
+  });
+
+  it('should send the instruction when no Excluded tag is configured', async () => {
+    const h = await createHarness();
+    excludeNote(h, []);
+    h.createSession().show();
+
+    submitInstruction('Rewrite using @notes/Secret.md');
+
+    await waitFor(() => expect(h.backend.sessions[0]?.requests).toHaveLength(1));
+  });
 });
