@@ -35,6 +35,16 @@ Open the chat sidebar from the ribbon icon or command palette. Select text and u
 
 **Tabs & Session Management** — Use multiple tabs in [single-pane mode](assets/main-chat-single-pane.png) or a persistent session manager alongside the chat in [dual-pane mode](assets/main-chat-dual-pane.png).
 
+### Context sent with your message
+
+Kirodian adds context from Obsidian to your message. Each item shows as a chip near the composer.
+
+- **Selected text:** text you select in a note is appended to the message as `<editor_selection path="..." lines="a-b">`, with the note path, the line range and the selected text. It works in edit mode and in reading mode. Other file views (such as a text viewer) use the on-screen selection too. In reading mode and in those views the `lines` range may be left out, because the rendered text cannot always be mapped to a source line. Only the selection is sent. A cursor position with nothing selected is not sent. The chip goes away when you clear the selection in the note.
+- **Selected Canvas nodes:** nodes you select in a Canvas are appended as `<canvas_selection path="board.canvas">` with the node IDs only. The text of the nodes is not sent. Kirodian reads the selection through an Obsidian internal API (`canvas.selection`), which is not part of Obsidian's public API. An Obsidian update can break it.
+- **Open note (Linked content):** in a new conversation, the open `.md` note is linked automatically. Only its path is sent (`<linked_content path="..." />`), not its text. While the conversation has no message yet, the link follows the note you open. You can pick another file or folder from the welcome screen or the chip, or remove it with the chip's remove button. After the first message, the link is fixed for that conversation.
+- **Excluded tags:** notes that have a tag listed in **Settings -> Kirodian -> Excluded tags** are not linked automatically. Kirodian checks the `tags` property in the frontmatter and `#tag` in the note body. It ignores case and a leading `#`. When this setting has any tag, a note whose metadata is not loaded yet is not linked either. **This setting only stops the automatic link of the open note.** Its description in the settings screen says "will not auto-load as context", which is wider than what it does: Kirodian does not check tags for a file you pick yourself, for selected text, or for Canvas nodes, and it does not stop the agent from reading the file.
+- **Turning it off:** there is no setting that turns these off. Clear the selection to drop the selected text or the Canvas nodes. Remove the chip or use Excluded tags to avoid the open-note link.
+
 ## Kirodian-specific features
 
 Features added by Kirodian on top of Claudian. Add new ones here as they land.
