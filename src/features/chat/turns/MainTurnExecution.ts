@@ -2,6 +2,7 @@ import { Notice } from 'obsidian';
 
 import { parseCompactCommand } from '@/core/commands/compactCommand';
 import type { ProviderExecutionEvent, ProviderTurnEventScope } from '@/core/execution';
+import { type BacklinkContext, collectBacklinkContext } from '@/core/prompt/BacklinkContext';
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import type { ProviderId } from '@/core/providers/types';
 import { decodeSessionMessage } from '@/core/session-tools/sessionMessageEnvelope';
@@ -496,6 +497,7 @@ export class MainTurnExecution {
   ): Omit<ChatTurnSubmission, 'configuration'> {
     const images = [...(request.images ?? [])];
     const selections = captureSelectionSnapshots(request);
+    const backlinkContext = this.#captureBacklinkContext(request);
     return {
       canonicalText: request.text,
       context: {
@@ -504,6 +506,7 @@ export class MainTurnExecution {
         ...(request.linkedContentPath
           ? { linkedContent: { path: request.linkedContentPath } }
           : {}),
+        ...(backlinkContext ? { backlinkContext } : {}),
       },
       conversationHistory: user && assistant
         ? this.deps.state.messages.slice(0, -2)
@@ -515,6 +518,17 @@ export class MainTurnExecution {
       timestamp: user?.timestamp ?? Date.now(),
       toolPolicy: { kind: 'provider-default' },
     };
+  }
+
+  /** Link paths of the Linked content Note, only when Backlink context is on. */
+  #captureBacklinkContext(request: ChatTurnRequest): BacklinkContext | null {
+    const { plugin } = this.deps;
+    if (!plugin.settings.backlinkContext || !request.linkedContentPath) return null;
+    return collectBacklinkContext(
+      plugin.app.metadataCache.resolvedLinks,
+      request.linkedContentPath,
+      plugin.settings.backlinkContextLimit,
+    );
   }
 
   // ============================================

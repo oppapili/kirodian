@@ -470,6 +470,14 @@
       "name": "Etiquetas excluidas",
       "desc": "Las notas con estas etiquetas no se cargarán automáticamente como contexto (una por línea, sin #)"
     },
+    "backlinkContext": {
+      "name": "Contexto de backlinks",
+      "desc": "Añade al mensaje las rutas de las notas que enlazan a la nota vinculada y de las notas a las que enlaza. Solo se envían rutas, no el texto. Solo para notas .md vinculadas. La opción de etiquetas excluidas no se aplica aquí. Desactivado por defecto."
+    },
+    "backlinkContextLimit": {
+      "name": "Límite del contexto de backlinks",
+      "desc": "Máximo de rutas por dirección ({min}-{max}). Los enlaces sobrantes solo se cuentan."
+    },
     "mediaFolder": {
       "name": "Carpeta de medios",
       "desc": "Carpeta que contiene archivos adjuntos/imagenes. Cuando las notas usan ![[image.jpg]], Claude buscará aquí. Dejar vacío para la raíz del depósito."

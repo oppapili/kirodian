@@ -470,6 +470,14 @@
       "name": "Tags exclus",
       "desc": "Les notes avec ces tags ne seront pas chargées automatiquement comme contexte (un par ligne, sans #)"
     },
+    "backlinkContext": {
+      "name": "Contexte des rétroliens",
+      "desc": "Ajoute au message les chemins des notes qui pointent vers la note liée et des notes vers lesquelles elle pointe. Seuls les chemins sont envoyés, pas le texte. Uniquement pour une note .md liée. Le réglage des tags exclus ne s’applique pas ici. Désactivé par défaut."
+    },
+    "backlinkContextLimit": {
+      "name": "Limite du contexte des rétroliens",
+      "desc": "Nombre maximal de chemins par sens ({min}-{max}). Les liens au-delà sont seulement comptés."
+    },
     "mediaFolder": {
       "name": "Dossier des médias",
       "desc": "Dossier contenant les pièces jointes/images. Lorsque les notes utilisent ![[image.jpg]], Claude cherchera ici. Laisser vide pour la racine du coffre."

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Add the opt-in **Backlink context** setting, which sends the paths of the open note's backlinks and outgoing links with your message (#186).
+
 ### Changed
 
 - Document in the README the context that is sent with a message (selected text, selected Canvas nodes, the open note) and what the Excluded tags setting does (#185).

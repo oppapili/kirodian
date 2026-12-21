@@ -123,6 +123,10 @@ export interface ClaudianSettings {
 
   // Content settings
   excludedTags: string[];
+  /** Sends the paths of the Linked content Note's backlinks and outgoing links with each message. */
+  backlinkContext: boolean;
+  /** Most paths listed per direction when `backlinkContext` is on. */
+  backlinkContextLimit: number;
   mediaFolder: string;
   systemPrompt: string;
 

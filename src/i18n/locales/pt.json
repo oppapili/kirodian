@@ -470,6 +470,14 @@
       "name": "Tags excluídas",
       "desc": "Notas com estas tags não serão carregadas automaticamente como contexto (uma por linha, sem #)"
     },
+    "backlinkContext": {
+      "name": "Contexto de backlinks",
+      "desc": "Adiciona à mensagem os caminhos das notas que apontam para a nota vinculada e das notas para as quais ela aponta. Só caminhos são enviados, não o texto. Apenas para nota .md vinculada. A configuração de tags excluídas não se aplica aqui. Desativado por padrão."
+    },
+    "backlinkContextLimit": {
+      "name": "Limite do contexto de backlinks",
+      "desc": "Máximo de caminhos por direção ({min}-{max}). Links além do limite são só contados."
+    },
     "mediaFolder": {
       "name": "Pasta de mídia",
       "desc": "Pasta contendo anexos/imagens. Quando notas usam ![[image.jpg]], Claude procurará aqui. Deixe vazio para a raiz do repositório."

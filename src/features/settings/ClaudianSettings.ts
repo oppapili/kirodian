@@ -2,6 +2,11 @@ import type { App, Plugin, SettingDefinitionItem } from 'obsidian';
 import { Notice, PluginSettingTab } from 'obsidian';
 
 import { parseEnvironmentVariables } from '@/core/process/env';
+import {
+  BACKLINK_CONTEXT_MAX_LIMIT,
+  BACKLINK_CONTEXT_MIN_LIMIT,
+  normalizeBacklinkContextLimit,
+} from '@/core/prompt/BacklinkContext';
 import { ProviderRegistry } from '@/core/providers/ProviderRegistry';
 import { ProviderSettingsCoordinator } from '@/core/providers/ProviderSettingsCoordinator';
 import { ProviderWorkspaceRegistry } from '@/core/providers/ProviderWorkspaceRegistry';
@@ -621,6 +626,41 @@ export class ClaudianSettingTab extends PluginSettingTab {
         text.inputEl.addEventListener('blur', () => { void this.textEdits.flush(); });
         text.inputEl.rows = 4;
         text.inputEl.cols = 30;
+      });
+
+    new AccessibleSetting(container)
+      .setName(t('settings.backlinkContext.name'))
+      .setDesc(t('settings.backlinkContext.desc'))
+      .addToggle((toggle) =>
+        toggle
+          .setValue(this.host.settings.backlinkContext === true)
+          .onChange(async (value) => {
+            await this.host.mutateSettings((settings) => {
+              settings.backlinkContext = value;
+            });
+          })
+      );
+
+    new AccessibleSetting(container)
+      .setName(t('settings.backlinkContextLimit.name'))
+      .setDesc(t('settings.backlinkContextLimit.desc', {
+        min: String(BACKLINK_CONTEXT_MIN_LIMIT),
+        max: String(BACKLINK_CONTEXT_MAX_LIMIT),
+      }))
+      .addText((text) => {
+        const save = async (): Promise<void> => {
+          const limit = normalizeBacklinkContextLimit(Number(text.getValue().trim()));
+          text.setValue(String(limit));
+          await this.host.mutateSettings((settings) => {
+            settings.backlinkContextLimit = limit;
+          });
+        };
+        text
+          .setValue(String(normalizeBacklinkContextLimit(this.host.settings.backlinkContextLimit)));
+        text.inputEl.type = 'number';
+        text.inputEl.min = String(BACKLINK_CONTEXT_MIN_LIMIT);
+        text.inputEl.max = String(BACKLINK_CONTEXT_MAX_LIMIT);
+        text.inputEl.addEventListener('change', () => { void save(); });
       });
 
     new AccessibleSetting(container)

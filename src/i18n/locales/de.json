@@ -470,6 +470,14 @@
       "name": "Ausgeschlossene Tags",
       "desc": "Notizen mit diesen Tags werden nicht automatisch als Kontext geladen (einer pro Zeile, ohne #)"
     },
+    "backlinkContext": {
+      "name": "Backlink-Kontext",
+      "desc": "Fügt der Nachricht die Pfade der Notizen hinzu, die auf die verknüpfte Notiz verweisen, und der Notizen, auf die sie verweist. Es werden nur Pfade gesendet, kein Notiztext. Nur für verknüpfte .md-Notizen. Die Einstellung „Ausgeschlossene Tags“ gilt hier nicht. Standardmäßig aus."
+    },
+    "backlinkContextLimit": {
+      "name": "Limit für Backlink-Kontext",
+      "desc": "Höchstzahl der Pfade je Richtung ({min}–{max}). Weitere Links werden nur gezählt."
+    },
     "mediaFolder": {
       "name": "Medienordner",
       "desc": "Ordner mit Anhängen/Bildern. Wenn Notizen ![[image.jpg]] verwenden, sucht Claude hier. Leer lassen für Vault-Stammverzeichnis."

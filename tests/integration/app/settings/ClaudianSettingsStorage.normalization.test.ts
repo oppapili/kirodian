@@ -41,6 +41,20 @@ describe('ClaudianSettingsStorage', () => {
   });
 
   describe('load', () => {
+    it('should default Backlink context to off and 20 paths for settings saved before it existed', async () => {
+      mockAdapter.exists.mockResolvedValue(true);
+      mockAdapter.read.mockResolvedValue(JSON.stringify({ userName: 'Ada' }));
+      expect(await storage.load()).toMatchObject({
+        userName: 'Ada', backlinkContext: false, backlinkContextLimit: 20,
+      });
+    });
+
+    it('should keep a saved Backlink context choice', async () => {
+      mockAdapter.exists.mockResolvedValue(true);
+      mockAdapter.read.mockResolvedValue(JSON.stringify({ backlinkContext: true, backlinkContextLimit: 5 }));
+      expect(await storage.load()).toMatchObject({ backlinkContext: true, backlinkContextLimit: 5 });
+    });
+
     it('retires obsolete saved settings while preserving current settings and provider configuration', async () => {
       mockAdapter.exists.mockResolvedValue(true);
       mockAdapter.read.mockResolvedValue(JSON.stringify({

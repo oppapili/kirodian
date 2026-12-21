@@ -342,6 +342,36 @@ describe('MainTurnExecution', () => {
     });
   });
 
+  describe('Backlink context', () => {
+    const resolvedLinks = { 'other.md': { 'note.md': 1 }, 'note.md': { 'next.md': 1 } };
+
+    async function submit(settings: Record<string, unknown>, linkedPath: string) {
+      const fixture = await createFixture();
+      Object.assign(fixture.plugin.settings, settings);
+      Object.assign(fixture.plugin.app.metadataCache.resolvedLinks, resolvedLinks);
+      fixture.linkedContentController.lock(linkedPath);
+      await fixture.controller.sendMessage({ content: 'ask' });
+      return fixture.native.requests[0];
+    }
+
+    it('should capture the link paths of the Linked content note when the setting is on', async () => {
+      const request = await submit({ backlinkContext: true, backlinkContextLimit: 20 }, 'note.md');
+      expect(request.context?.backlinkContext).toMatchObject({
+        path: 'note.md', backlinks: ['other.md'], outgoingLinks: ['next.md'],
+      });
+    });
+
+    it('should capture nothing when the setting is off', async () => {
+      const request = await submit({ backlinkContext: false, backlinkContextLimit: 20 }, 'note.md');
+      expect(request.context).not.toHaveProperty('backlinkContext');
+    });
+
+    it('should capture nothing for a folder', async () => {
+      const request = await submit({ backlinkContext: true, backlinkContextLimit: 20 }, 'Projects');
+      expect(request.context).not.toHaveProperty('backlinkContext');
+    });
+  });
+
   it('restores composer input and rolls back the local turn on definite pre-handoff failure', async () => {
     const image: ImageAttachment = {
       id: 'image-1',
