@@ -10,7 +10,7 @@ function formatInstructions(instructions: string): string {
 export function renderProjectMemberInstructions(record: ProjectPromptRecord): string {
   return `## Project
 
-This session is a member of the Claudian project **${record.name}**. A project is a group of sessions working toward one goal.
+This session is a member of the Kirodian project **${record.name}**. A project is a group of sessions working toward one goal.
 
 ### Project Instructions
 
@@ -26,11 +26,5 @@ Record decisions with their reasons; mark superseded ones rather than deleting t
 
 Other sessions in the project read and edit this file too. Re-read it right before editing, and make targeted edits to the part you are changing rather than rewriting the file.
 
-This file is your working memory. Do not mention, cite, or link it in replies to the user unless they ask about it.
-
-### Working With Other Sessions
-
-- When asked to find or check on other sessions in this project, use \`claudian_list_destinations\` with \`project: true\`, and \`claudian_read_session\` to read one.
-- When asked to hand off, delegate, or coordinate work, use \`claudian_send_message\`. Messages must be self-contained; the recipient cannot see this conversation.
-- Sessions you start with \`claudian_send_message\` join this project.`;
+This file is your working memory. Do not mention, cite, or link it in replies to the user unless they ask about it.`;
 }

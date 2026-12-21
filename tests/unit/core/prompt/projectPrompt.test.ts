@@ -6,7 +6,7 @@ const MEMORY_PATH = '.obsidian/plugins/kirodian/projects/alpha-beta/MEMORY.md';
 const MEMBER_TEXT = [
   '## Project',
   '',
-  'This session is a member of the Claudian project **Alpha & Beta**. A project is a group of sessions working toward one goal.',
+  'This session is a member of the Kirodian project **Alpha & Beta**. A project is a group of sessions working toward one goal.',
   '',
   '### Project Instructions',
   '',
@@ -25,15 +25,14 @@ const MEMBER_TEXT = [
   'Other sessions in the project read and edit this file too. Re-read it right before editing, and make targeted edits to the part you are changing rather than rewriting the file.',
   '',
   'This file is your working memory. Do not mention, cite, or link it in replies to the user unless they ask about it.',
-  '',
-  '### Working With Other Sessions',
-  '',
-  '- When asked to find or check on other sessions in this project, use `claudian_list_destinations` with `project: true`, and `claudian_read_session` to read one.',
-  '- When asked to hand off, delegate, or coordinate work, use `claudian_send_message`. Messages must be self-contained; the recipient cannot see this conversation.',
-  '- Sessions you start with `claudian_send_message` join this project.',
   ].join('\n');
 
 describe('project prompt renderers', () => {
+  it('names no Claudian session tool, because Kiro is not given them', () => {
+    const text = renderProjectMemberInstructions({ name: 'Alpha', instructions: '', memoryPath: MEMORY_PATH });
+    expect(text).not.toMatch(/claudian/i);
+  });
+
   it('renders the member variant', () => {
     expect(renderProjectMemberInstructions(
       { name: 'Alpha & Beta', instructions: 'Ship the importer.\n\nKeep the old format readable.', memoryPath: MEMORY_PATH },
