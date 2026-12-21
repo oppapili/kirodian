@@ -34,6 +34,7 @@ import type { TurnCoordinator } from '@/features/chat/turns/TurnCoordinator';
 import type { TurnQueue } from '@/features/chat/turns/TurnQueue';
 import type { TurnSteering } from '@/features/chat/turns/TurnSteering';
 import { BRAND_NAME } from '@/i18n/constants';
+import { isPathExcludedFromContext } from '@/shared/excluded-tags/excludedTags';
 import { toError } from '@/utils/error';
 
 /** A main turn admitted for execution, with everything captured when it was admitted. */
@@ -528,6 +529,7 @@ export class MainTurnExecution {
       plugin.app.metadataCache.resolvedLinks,
       request.linkedContentPath,
       plugin.settings.backlinkContextLimit,
+      linked => isPathExcludedFromContext(plugin.app, linked, plugin.settings.excludedTags),
     );
   }
 

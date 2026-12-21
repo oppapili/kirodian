@@ -78,7 +78,7 @@ import type { KiroModelCatalogCoordinator } from '../runtime/KiroModelCatalogCoo
 import { buildKiroRuntimeEnv, computeKiroRuntimeInputHash } from '../runtime/KiroRuntimeEnvironment';
 import { KiroSessionNotificationMirrorDeduplicator } from '../runtime/KiroSessionNotificationMirrorDeduplicator';
 import { parseKiroAvailableCommandsUpdate, parseKiroContextUsage, parseKiroTurnCost } from '../runtime/KiroSessionNotifications';
-import { type KiroEngine, parseKiroProviderState } from '../types';
+import { KIRO_ACCEPT_EDITS_MODE, type KiroEngine, parseKiroProviderState } from '../types';
 import { ensureKiroSupervisedApproval, resolveKiroPermission } from './KiroApproval';
 import { applyKiroConsent } from './KiroApprovalConsent';
 import { KiroToolCallMemory, presentKiroPermission } from './KiroApprovalDiff';
@@ -614,7 +614,12 @@ SessionActionsExecutionSession {
         const policy = this.active?.request.toolPolicy.kind;
         const autoApprove = policy === 'unrestricted'
           || this.active?.request.configuration.permissionMode === 'yolo';
-        const resolution = resolveKiroPermission(request, policy, autoApprove);
+        const resolution = resolveKiroPermission(
+          request,
+          policy,
+          autoApprove,
+          this.active?.request.configuration.permissionMode === KIRO_ACCEPT_EDITS_MODE,
+        );
         if (resolution.kind === 'respond') return Promise.resolve(resolution.response);
         return this.interactionController.requestPermission(
           resolution.request,
@@ -751,7 +756,7 @@ SessionActionsExecutionSession {
       );
     }
     const response = await native.newSession({
-      _meta: buildSessionMeta(request, this.resolveInitialV3ModeId(owner, request)),
+      _meta: buildSessionMeta(request, owner.engine, this.resolveInitialV3ModeId(owner, request)),
       cwd: this.config.workingDirectory,
       mcpServers: [],
     });
@@ -785,7 +790,7 @@ SessionActionsExecutionSession {
       targetSessionId,
     );
     const response = await native.loadSession({
-      _meta: buildSessionMeta(request),
+      _meta: buildSessionMeta(request, owner.engine),
       cwd: this.config.workingDirectory,
       mcpServers: [],
       sessionId: targetSessionId,
@@ -831,7 +836,10 @@ SessionActionsExecutionSession {
   private buildSessionConfigurationKey(request: ProviderExecutionRequest): string {
     // yoloMode is deliberately not part of the key: YOLO is applied client-side by
     // approving requests (see requestPermission), so toggling it must not restart kiro-cli.
+    // Accept file changes is the exception: its `edit-workspace` preset is seeded only by
+    // `session/new` / `session/load`, so toggling it restarts kiro-cli and reloads the session.
     return JSON.stringify({
+      acceptEdits: request.configuration.permissionMode === KIRO_ACCEPT_EDITS_MODE,
       // A changed engine setting restarts the native process on the next turn.
       engine: decodeKiroConfig(this.host.config, this.host.selection).acpEngine,
       // The Obsidian instructions are not part of the key: they travel in the first prompt
@@ -1589,15 +1597,23 @@ function buildPromptBlocks(
 
 function buildSessionMeta(
   request: ProviderExecutionRequest | undefined,
+  engine: KiroEngine,
   initialModeId: string | null = null,
 ): Record<string, unknown> {
   if (!request) return {};
+  // V2 ignores `_meta.kiro`; the preset also has to be re-sent on every `session/load`.
+  const kiroMeta = {
+    ...(initialModeId ? { modeId: initialModeId } : {}),
+    ...(engine === 'v3' && request.configuration.permissionMode === KIRO_ACCEPT_EDITS_MODE
+      ? { policyPreset: ['edit-workspace'] }
+      : {}),
+  };
   const rawModel = request.configuration.model
     ? decodeKiroModelId(request.configuration.model)
     : null;
   return {
     ...(rawModel ? { modelId: rawModel } : {}),
-    ...(initialModeId ? { kiro: { modeId: initialModeId } } : {}),
+    ...(Object.keys(kiroMeta).length > 0 ? { kiro: kiroMeta } : {}),
     yoloMode: request.configuration.permissionMode === 'yolo'
       || request.toolPolicy.kind === 'unrestricted',
   };
@@ -1639,7 +1655,9 @@ export function resolveKiroNativeMode(
 ): 'kiro_default' | 'kiro_planner' | null {
   const permissionMode = request.configuration.permissionMode;
   if (permissionMode === 'plan') return 'kiro_planner';
-  if (permissionMode === 'normal' || permissionMode === 'yolo') return 'kiro_default';
+  if (permissionMode === 'normal' || permissionMode === 'yolo' || permissionMode === KIRO_ACCEPT_EDITS_MODE) {
+    return 'kiro_default';
+  }
   return null;
 }
 

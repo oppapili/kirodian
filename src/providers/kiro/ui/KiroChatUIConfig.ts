@@ -26,23 +26,29 @@ import {
   resolveKiroSelectedAgentMode,
   updateKiroProviderSettings,
 } from '../settings';
+import { KIRO_ACCEPT_EDITS_MODE } from '../types';
 
 const KIRO_AUTONOMOUS_MODE_ID = 'autonomous';
 
 const KIRO_PERMISSION_MODE_OPTIONS: readonly ProviderPermissionModeOption[] = Object.freeze([
   { value: 'normal', label: 'Safe', description: 'Ask before actions your Kiro permission settings do not allow' },
   {
+    value: KIRO_ACCEPT_EDITS_MODE,
+    label: 'Accept file changes',
+    description: 'Edit files in the vault without asking. Shell commands and anything else still ask (V3 only)',
+  },
+  {
     value: 'yolo',
     label: 'YOLO',
-    description: 'Accept all permissions without asking',
+    description: 'Accept all permissions without asking, including shell commands',
     bypassesApprovals: true,
   },
 ]);
 
-// Kiro offers only Safe (`normal`) and YOLO. Retired upstream modes such as
+// Kiro offers Safe (`normal`), Accept file changes and YOLO. Retired upstream modes such as
 // `plan` are not Kiro values; a stored legacy mode fails closed to Safe.
 const KIRO_PERMISSION_MODE_POLICY: ProviderPermissionModePolicy = Object.freeze({
-  values: ['normal', 'yolo'],
+  values: ['normal', KIRO_ACCEPT_EDITS_MODE, 'yolo'],
   fallbackValue: 'normal',
   defaultValue: 'normal',
 });
@@ -177,17 +183,24 @@ export const kiroChatUIConfig: ProviderChatUIConfig & Pick<ProviderModelPolicy, 
     return new Set();
   },
 
-  getPermissionModeOptions(): readonly ProviderPermissionModeOption[] {
-    return KIRO_PERMISSION_MODE_OPTIONS;
+  getPermissionModeOptions(settings): readonly ProviderPermissionModeOption[] {
+    // The preset behind Accept file changes is a V3 feature; V2 ignores it.
+    return settings && getKiroProviderSettings(settings).acpEngine !== 'v3'
+      ? KIRO_PERMISSION_MODE_OPTIONS.filter(option => option.value !== KIRO_ACCEPT_EDITS_MODE)
+      : KIRO_PERMISSION_MODE_OPTIONS;
   },
 
   resolvePermissionMode(settings): string {
-    return settings.permissionMode === 'yolo' ? 'yolo' : 'normal';
+    const mode = settings.permissionMode;
+    if (mode === 'yolo') return 'yolo';
+    return mode === KIRO_ACCEPT_EDITS_MODE && getKiroProviderSettings(settings).acpEngine === 'v3'
+      ? KIRO_ACCEPT_EDITS_MODE
+      : 'normal';
   },
 
   applyPermissionMode(value, settings): void {
     if (isRecord(settings)) {
-      settings.permissionMode = value === 'yolo' ? 'yolo' : 'normal';
+      settings.permissionMode = value === 'yolo' || value === KIRO_ACCEPT_EDITS_MODE ? value : 'normal';
     }
   },
 

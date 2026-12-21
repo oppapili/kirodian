@@ -14,6 +14,11 @@ import {
 } from '@/features/chat/linked-content/LinkedContentPresentation';
 import { LinkedContentSelector } from '@/features/chat/linked-content/LinkedContentSelector';
 import { t } from '@/i18n/i18n';
+import {
+  excludedFromContextMessage,
+  isFileExcludedFromContext,
+  isPathExcludedFromContext,
+} from '@/shared/excluded-tags/excludedTags';
 import { revealWorkspaceLeaf } from '@/utils/obsidianCompat';
 
 export type LinkedContentMode = 'auto-draft' | 'explicit-draft' | 'submitting' | 'locked';
@@ -22,8 +27,6 @@ export interface LinkedContentSnapshot {
   readonly mode: LinkedContentMode;
   readonly path: string | null;
 }
-
-type ExcludedTagState = 'excluded' | 'not-excluded' | 'unknown';
 
 export interface LinkedContentSubmissionToken {
   readonly path?: string;
@@ -127,8 +130,13 @@ export class LinkedContentController {
     if (this.mode === 'locked') {
       throw new Error('Linked content is locked for this Conversation');
     }
+    const nextPath = path === null ? null : assertLinkedContentPath(path);
+    if (nextPath !== null && isPathExcludedFromContext(this.app, nextPath, this.options.getExcludedTags())) {
+      new Notice(excludedFromContextMessage([nextPath]));
+      return;
+    }
     this.mode = 'explicit-draft';
-    this.path = path === null ? null : assertLinkedContentPath(path);
+    this.path = nextPath;
     this.publish();
   }
 
@@ -329,33 +337,11 @@ export class LinkedContentController {
     if (
       !file
       || file.extension.toLocaleLowerCase() !== 'md'
-      || this.#getExcludedTagState(file) !== 'not-excluded'
+      || isFileExcludedFromContext(this.app, file, this.options.getExcludedTags())
     ) {
       return null;
     }
     return normalizeLinkedContentPath(file.path);
-  }
-
-  #getExcludedTagState(file: TFile): ExcludedTagState {
-    const excludedTags = this.options.getExcludedTags();
-    if (excludedTags.length === 0) return 'not-excluded';
-    const cache = this.app.metadataCache.getFileCache(file);
-    if (!cache) return 'unknown';
-    const fileTags: string[] = [];
-    const frontmatterTags: unknown = cache.frontmatter?.tags;
-    if (Array.isArray(frontmatterTags)) {
-      fileTags.push(...frontmatterTags.filter(
-        (tag): tag is string => typeof tag === 'string',
-      ));
-    } else if (typeof frontmatterTags === 'string') {
-      fileTags.push(frontmatterTags);
-    }
-    if (cache.tags) fileTags.push(...cache.tags.map(tag => tag.tag));
-    const normalizeTag = (tag: string): string => tag.replace(/^#/, '').toLowerCase();
-    const normalizedExcluded = new Set(excludedTags.map(normalizeTag));
-    return fileTags.some(tag => normalizedExcluded.has(normalizeTag(tag)))
-      ? 'excluded'
-      : 'not-excluded';
   }
 
   private publish(): void {

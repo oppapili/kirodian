@@ -140,6 +140,11 @@
       "current": "Current session",
       "loadFailed": "Failed to load conversation"
     },
+    "excludedTags": {
+      "notAdded": "{paths}: not sent as context because the note has an Excluded tag (or its tags have not loaded yet)",
+      "sendBlocked": "Not sent: {paths} has an Excluded tag. Remove the mention and send again.",
+      "canvasExcluded": "{count} excluded by tag"
+    },
     "linkedContent": {
       "label": "Linked content:",
       "choices": "Linked content choices",
@@ -248,7 +253,6 @@
       "label": "Permission mode",
       "current": "Permission mode: {mode}",
       "changeFailed": "Failed to change permission mode",
-      "claude": {},
       "codex": {}
     },
     "thinking": {
@@ -448,8 +452,7 @@
     "tabs": {
       "general": "General",
       "providers": "Providers",
-      "skills": "Skills",
-      "claude": "Claude"
+      "skills": "Skills"
     },
     "providerSettings": {
       "unavailable": "Provider settings are unavailable.",
@@ -468,11 +471,11 @@
     },
     "excludedTags": {
       "name": "Excluded tags",
-      "desc": "Notes with these tags will not auto-load as context (one per line, without #)"
+      "desc": "Notes with these tags are not sent as context by Kirodian: the open note, selected text, files you pick, @ mentions, dropped files, inline edit and Canvas nodes (one per line, without #). The agent can still read these files itself; Kirodian cannot stop that."
     },
     "backlinkContext": {
       "name": "Backlink context",
-      "desc": "Adds the paths of notes that link to the linked note, and of notes it links to, to your message. Only paths are sent, not note text. Applies only when the linked content is a .md note. The Excluded tags setting is not applied here, so a note with an excluded tag can appear in the list. Off by default."
+      "desc": "Adds the paths of notes that link to the linked note, and of notes it links to, to your message. Only paths are sent, not note text. Applies only when the linked content is a .md note. The Excluded tags setting applies: a note with an excluded tag is left out of the list. Off by default."
     },
     "backlinkContextLimit": {
       "name": "Backlink context limit",
@@ -480,7 +483,7 @@
     },
     "mediaFolder": {
       "name": "Media folder",
-      "desc": "Folder containing attachments/images. When notes use ![[image.jpg]], Claude will look here. Leave empty for vault root."
+      "desc": "Folder containing attachments/images. When notes use ![[image.jpg]], the agent will look here. Leave empty for vault root."
     },
     "systemPrompt": {
       "name": "Custom system prompt",
@@ -510,10 +513,6 @@
       "desc": "When enabled, Enter inserts a newline. Command+Enter sends on macOS; Ctrl+Enter sends on Windows and Linux."
     },
     "safety": "Safety",
-    "loadUserSettings": {
-      "name": "Load user Claude Code settings",
-      "desc": "Load user-level Claude Code configuration from ~/.claude: settings.json, skills, commands, agents, and plugins. When disabled, only vault-level configuration is available. When enabled, user permission rules may bypass Safe mode."
-    },
     "codexSandbox": {
       "name": "Sandbox",
       "desc": "File access in Approve for me and Ask for approval modes. Read only asks before every edit; Full access ignores this."
@@ -524,8 +523,7 @@
       "desc": "Provider-neutral runtime variables shared across all providers. Use this for PATH, proxy, cert, and temp variables."
     },
     "customVariables": {
-      "name": "Custom variables",
-      "desc": "Runtime variables owned by Claude Code only. Use this for ANTHROPIC_* and Claude Code-specific toggles."
+      "name": "Custom variables"
     },
     "envSnippets": {
       "name": "Snippets",
@@ -563,8 +561,7 @@
       "invalid": "Invalid format. Use: 256k, 1m, or exact count (1000-10000000)."
     },
     "enableChrome": {
-      "name": "Enable Chrome extension",
-      "desc": "Allow Claude Code to interact with Chrome via the claude-in-chrome extension. Requires the extension to be installed. Requires session restart."
+      "name": "Enable Chrome extension"
     },
     "enableDualPane": {
       "name": "Enable dual-pane mode",
@@ -591,7 +588,7 @@
     },
     "enableAutoScroll": {
       "name": "Auto-scroll during streaming",
-      "desc": "Automatically scroll to the bottom as Claude streams responses. Disable to stay at the top and read from the beginning."
+      "desc": "Automatically scroll to the bottom as the agent streams responses. Disable to stay at the top and read from the beginning."
     },
     "showMessageTimestamps": {
       "name": "Show message timestamps",
@@ -632,7 +629,6 @@
       "saveFailed": "Could not save the path. Try again."
     },
     "cliPath": {
-      "name": "Claude Code CLI path",
       "genericName": "CLI path",
       "validation": {
         "notExist": "Path does not exist",
@@ -681,10 +677,6 @@
       "emptyCatalog": "No {provider} models reported. Check your configuration and click Discover.",
       "loadingCatalog": "Loading {provider} models…",
       "stale": "{provider} model catalog is stale. Click Discover to refresh it."
-    },
-    "claude": {
-      "promptSuggestions": {},
-      "responseStyle": {}
     },
     "codex": {
       "installationMethod": {},
@@ -834,17 +826,11 @@
       "name": "Close Tab"
     },
     "slashCommands": {
-      "name": "Commands and Skills",
-      "desc": "Manage vault-level commands and skills stored in .claude/commands/ and .claude/skills/. Triggered by /name."
+      "name": "Commands and Skills"
     },
     "hiddenSlashCommands": {
       "name": "Hidden Commands and Skills",
-      "desc": "Hide specific commands and skills from the dropdown. Useful for hiding Claude Code entries that are not relevant to Kirodian. Enter names without the leading slash, one per line.",
       "placeholder": "commit\nbuild\ntest"
-    },
-    "claudeSafeMode": {
-      "name": "Safe mode",
-      "desc": "Permission mode used when the Safe toggle is active."
     },
     "executionTarget": {
       "installationMethod": {

@@ -6,13 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Remove Claude wording from the UI text in all 10 languages: two setting descriptions now say "the agent", and 13 unused Claude-only strings are deleted (#207).
+
 ### Added
 
-- Add the opt-in **Backlink context** setting, which sends the paths of the open note's backlinks and outgoing links with your message (#186).
+- Add the permission mode **Accept file changes** (V3 only): file edits in the vault run without asking, shell commands still ask (#187).
+- Add the opt-in **Backlink context** setting, which sends the paths of the open note's backlinks and outgoing links with your message. Notes with an Excluded tags tag are left out of the lists (#186).
+
+### Fixed
+
+- Apply the Excluded tags setting to every context Kirodian sends (the open note, a picked file, selected text, `@` and wikilink mentions, dropped files, Inline Edit, and Canvas nodes), not only the open note. The agent reading a file by itself is not stopped (#209).
 
 ### Changed
 
-- Document in the README the context that is sent with a message (selected text, selected Canvas nodes, the open note) and what the Excluded tags setting does (#185).
+- Document in the README the context that is sent with a message (selected text, selected browser text, selected Canvas nodes, the open note) and what the Excluded tags setting does (#185).
 
 ## [0.6.0] - 2026-12-20
 

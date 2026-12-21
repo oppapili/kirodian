@@ -312,3 +312,53 @@ describe('kiroChatUIConfig.getModelOptions rate display', () => {
     expect(kiroChatUIConfig.getModelOptions(settings)[0].description).toBe('Sonnet');
   });
 });
+
+describe('kiroChatUIConfig permission modes (Accept file changes)', () => {
+  const v3 = () => {
+    const settings: Record<string, unknown> = {};
+    updateKiroProviderSettings(settings, { acpEngine: 'v3' });
+    return settings;
+  };
+  const v2 = () => {
+    const settings: Record<string, unknown> = {};
+    updateKiroProviderSettings(settings, { acpEngine: 'v2' });
+    return settings;
+  };
+
+  it('should offer Safe, Accept file changes and YOLO in that order on V3', () => {
+    const values = kiroChatUIConfig.getPermissionModeOptions?.(v3())?.map(option => option.value);
+
+    expect(values).toEqual(['normal', 'accept-edits', 'yolo']);
+  });
+
+  it('should not offer Accept file changes on V2', () => {
+    const values = kiroChatUIConfig.getPermissionModeOptions?.(v2())?.map(option => option.value);
+
+    expect(values).toEqual(['normal', 'yolo']);
+  });
+
+  it('should not mark Accept file changes as bypassing approvals', () => {
+    const option = kiroChatUIConfig.getPermissionModeOptions?.(v3())?.find(o => o.value === 'accept-edits');
+
+    expect(option?.bypassesApprovals).toBeUndefined();
+  });
+
+  it('should keep a stored accept-edits value on V3', () => {
+    expect(kiroChatUIConfig.resolvePermissionMode?.({ ...v3(), permissionMode: 'accept-edits' })).toBe('accept-edits');
+  });
+
+  it('should fall back to Safe for a stored accept-edits value on V2', () => {
+    expect(kiroChatUIConfig.resolvePermissionMode?.({ ...v2(), permissionMode: 'accept-edits' })).toBe('normal');
+  });
+
+  it.each(['normal', 'yolo'])('should keep a stored %s value unchanged', mode => {
+    expect(kiroChatUIConfig.resolvePermissionMode?.({ ...v3(), permissionMode: mode })).toBe(mode);
+  });
+
+  it('should store accept-edits when it is chosen', () => {
+    const settings: Record<string, unknown> = {};
+    kiroChatUIConfig.applyPermissionMode?.('accept-edits', settings);
+
+    expect(settings.permissionMode).toBe('accept-edits');
+  });
+});

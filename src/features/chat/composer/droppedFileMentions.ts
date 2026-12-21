@@ -1,6 +1,8 @@
+import type { App } from 'obsidian';
 import * as path from 'path';
 
 import type { ComposerInputElement } from '@/shared/composer-dropdown/types';
+import { isPathExcludedFromContext } from '@/shared/excluded-tags/excludedTags';
 import { formatVaultFileMention } from '@/shared/mention/formatMention';
 
 interface FilePathResolver {
@@ -36,6 +38,20 @@ export function getDroppedFilePath(file: File): string | null {
   return typeof filePath === 'string' && filePath ? filePath : null;
 }
 
+/** Vault-relative path of a file inside the Vault, or null for a file outside it. */
+function toVaultRelativePath(
+  filePath: string,
+  vaultPath: string | null,
+  pathApi: typeof path,
+): string | null {
+  if (!vaultPath) return null;
+  const relative = pathApi.relative(vaultPath, filePath);
+  if (relative && !relative.startsWith('..') && !pathApi.isAbsolute(relative)) {
+    return relative.split(pathApi.sep).join('/');
+  }
+  return null;
+}
+
 /**
  * Formats dropped files as the composer's existing `@path` mention: Vault-relative inside the Vault
  * (the form mention resolution matches), absolute outside it.
@@ -45,14 +61,22 @@ export function formatDroppedFileMention(
   vaultPath: string | null,
   pathApi: typeof path = path,
 ): string {
-  if (vaultPath) {
-    const relative = pathApi.relative(vaultPath, filePath);
-    if (relative && !relative.startsWith('..') && !pathApi.isAbsolute(relative)) {
-      return formatVaultFileMention(relative.split(pathApi.sep).join('/'));
-    }
-  }
+  const relative = toVaultRelativePath(filePath, vaultPath, pathApi);
+  if (relative) return formatVaultFileMention(relative);
   // shortcut: outside the Vault a path with spaces is not quoted (mentions have no quoting), upgrade with a quoted mention form.
   return formatVaultFileMention(filePath);
+}
+
+/** Whether a dropped file is a Vault note carrying an Excluded tag. Files outside the Vault have no tags. */
+export function isDroppedFileExcluded(
+  app: App,
+  filePath: string,
+  vaultPath: string | null,
+  excludedTags: readonly string[],
+  pathApi: typeof path = path,
+): boolean {
+  const relative = toVaultRelativePath(filePath, vaultPath, pathApi);
+  return relative !== null && isPathExcludedFromContext(app, relative, excludedTags);
 }
 
 /** Appends the mentions at the end of the composer without sending, leaving the caret after them. */

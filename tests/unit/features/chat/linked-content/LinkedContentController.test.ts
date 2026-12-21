@@ -1,4 +1,4 @@
-import { TFile, TFolder } from 'obsidian';
+import { Notice, TFile, TFolder } from 'obsidian';
 import type { Mock } from 'vitest';
 
 import {
@@ -180,6 +180,72 @@ describe('LinkedContentController', () => {
 
     expect(controller.getSnapshot()).toEqual({ mode: 'auto-draft', path: null });
     expect(controller.beginSubmission()).toEqual({});
+  });
+
+  describe('explicit choice and excluded tags', () => {
+    function createExcludingController(cache: unknown, excludedTags: string[] = ['private']) {
+      const note = createFile('Notes/Private.md');
+      const folder = createFolder('Notes');
+      const harness = createHarness([note, folder]);
+      (harness.app.metadataCache.getFileCache as Mock).mockReturnValue(cache);
+      const controller = new LinkedContentController({
+        app: harness.app as never,
+        getExcludedTags: () => excludedTags,
+        getCachedVaultFiles: () => [],
+        getCachedVaultFolders: () => [],
+      });
+      return { controller, note };
+    }
+
+    it('should keep a chosen note out of the context and keep the previous choice', () => {
+      const { controller, note } = createExcludingController({ tags: [{ tag: '#private' }] });
+      controller.selectExplicit('Notes');
+
+      controller.selectExplicit(note.path);
+
+      expect(controller.getSnapshot()).toEqual({ mode: 'explicit-draft', path: 'Notes' });
+    });
+
+    it('should tell the user which note was not added', () => {
+      vi.mocked(Notice).mockClear();
+      const { controller, note } = createExcludingController({ tags: [{ tag: '#private' }] });
+
+      controller.selectExplicit(note.path);
+
+      expect(Notice).toHaveBeenCalledWith(expect.stringContaining(note.path));
+    });
+
+    it('should link a chosen note that has no excluded tag', () => {
+      const { controller, note } = createExcludingController({ tags: [{ tag: '#public' }] });
+
+      controller.selectExplicit(note.path);
+
+      expect(controller.getSnapshot().path).toBe(note.path);
+    });
+
+    it('should link a chosen folder', () => {
+      const { controller } = createExcludingController({ tags: [{ tag: '#private' }] });
+
+      controller.selectExplicit('Notes');
+
+      expect(controller.getSnapshot().path).toBe('Notes');
+    });
+
+    it('should keep out a chosen note whose metadata is not loaded', () => {
+      const { controller, note } = createExcludingController(null);
+
+      controller.selectExplicit(note.path);
+
+      expect(controller.getSnapshot().path).toBeNull();
+    });
+
+    it('should link a tagged note when no excluded tag is configured', () => {
+      const { controller, note } = createExcludingController({ tags: [{ tag: '#private' }] }, []);
+
+      controller.selectExplicit(note.path);
+
+      expect(controller.getSnapshot().path).toBe(note.path);
+    });
   });
 
   it('waits for metadata before auto-linking when excluded tags are configured', () => {

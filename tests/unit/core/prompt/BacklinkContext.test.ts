@@ -15,6 +15,17 @@ const links: ResolvedLinks = {
 };
 
 describe('collectBacklinkContext', () => {
+  it('should leave out excluded paths from both lists and from the counts', () => {
+    const result = collectBacklinkContext(links, 'a.md', 20, path => path === 'b.md' || path === 'z.md');
+    expect(result).toMatchObject({
+      backlinks: ['c.md'], backlinkCount: 1, outgoingLinks: ['c.md'], outgoingCount: 1,
+    });
+  });
+
+  it('should return null when every linked path is excluded', () => {
+    expect(collectBacklinkContext(links, 'a.md', 20, () => true)).toBeNull();
+  });
+
   it('should list the notes whose resolved links point at the note', () => {
     expect(collectBacklinkContext(links, 'a.md', 20)?.backlinks).toEqual(['b.md', 'c.md']);
   });
