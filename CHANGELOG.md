@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Add the permission mode **Accept file changes** (V3 only): file edits in the vault run without asking, shell commands still ask (#187).
+
 ### Changed
 
 - Document in the README the context that is sent with a message (selected text, selected browser text, selected Canvas nodes, the open note) and what the Excluded tags setting does (#185).
