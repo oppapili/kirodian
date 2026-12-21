@@ -140,6 +140,11 @@
       "current": "当前会话",
       "loadFailed": "加载对话失败"
     },
+    "excludedTags": {
+      "notAdded": "{paths}：该笔记带有排除标签（或标签尚未加载），未作为上下文发送",
+      "sendBlocked": "未发送：{paths} 带有排除标签。请移除该提及后重新发送。",
+      "canvasExcluded": "{count} 个节点因标签被排除"
+    },
     "linkedContent": {
       "label": "关联内容：",
       "choices": "关联内容选项",
@@ -248,7 +253,6 @@
       "label": "权限模式",
       "current": "权限模式：{mode}",
       "changeFailed": "切换权限模式失败",
-      "claude": {},
       "codex": {}
     },
     "thinking": {
@@ -448,8 +452,7 @@
     "tabs": {
       "general": "通用",
       "providers": "提供商",
-      "skills": "技能",
-      "claude": "Claude"
+      "skills": "技能"
     },
     "providerSettings": {
       "unavailable": "提供商设置不可用。",
@@ -468,11 +471,11 @@
     },
     "excludedTags": {
       "name": "排除的标签",
-      "desc": "包含这些标签的笔记不会自动加载为上下文（每行一个，不带 #）"
+      "desc": "带有这些标签的笔记不会被 Kirodian 作为上下文发送：当前笔记、选中文本、所选文件、@ 提及、拖入的文件、行内编辑和 Canvas 节点（每行一个，不带 #）。代理自身仍可读取这些文件，Kirodian 无法阻止。"
     },
     "mediaFolder": {
       "name": "媒体文件夹",
-      "desc": "存放附件/图片的文件夹。当笔记使用 ![[image.jpg]] 时，Claude 会在此查找。留空使用仓库根目录。"
+      "desc": "存放附件/图片的文件夹。当笔记使用 ![[image.jpg]] 时，智能体会在此查找。留空使用仓库根目录。"
     },
     "systemPrompt": {
       "name": "自定义系统提示词",
@@ -502,10 +505,6 @@
       "desc": "启用后，Enter 会插入换行。macOS 使用 Command+Enter 发送；Windows 和 Linux 使用 Ctrl+Enter 发送。"
     },
     "safety": "安全",
-    "loadUserSettings": {
-      "name": "加载用户 Claude Code 设置",
-      "desc": "从 ~/.claude 加载用户级 Claude Code 配置：settings.json、技能、命令、智能体和插件。禁用时仅可使用仓库级配置。启用后，用户的权限规则可能绕过安全模式。"
-    },
     "codexSandbox": {
       "name": "沙盒",
       "desc": "代我审批 和 请求审批 模式下的文件访问权限。只读模式会在每次编辑前请求确认；完全访问 会忽略此设置。"
@@ -516,8 +515,7 @@
       "desc": "与提供商无关、所有提供商共享的运行时变量。用于 PATH、代理、证书和临时目录变量。"
     },
     "customVariables": {
-      "name": "自定义变量",
-      "desc": "仅限 Claude Code 拥有的运行时变量。用于 ANTHROPIC_* 和 Claude Code 专属开关。"
+      "name": "自定义变量"
     },
     "envSnippets": {
       "name": "片段",
@@ -555,8 +553,7 @@
       "invalid": "格式无效。使用：256k、1m 或精确数量（1000-10000000）。"
     },
     "enableChrome": {
-      "name": "启用 Chrome 扩展",
-      "desc": "允许 Claude Code 通过 claude-in-chrome 扩展与 Chrome 交互。需要安装该扩展。需要重启会话。"
+      "name": "启用 Chrome 扩展"
     },
     "enableDualPane": {
       "name": "启用双栏模式",
@@ -583,7 +580,7 @@
     },
     "enableAutoScroll": {
       "name": "流式传输时自动滚动",
-      "desc": "在 Claude 流式传输响应时自动滚动到底部。禁用后将停留在顶部，从头开始阅读。"
+      "desc": "在智能体流式传输响应时自动滚动到底部。禁用后将停留在顶部，从头开始阅读。"
     },
     "showMessageTimestamps": {
       "name": "显示消息时间戳",
@@ -624,7 +621,6 @@
       "saveFailed": "无法保存路径，请重试。"
     },
     "cliPath": {
-      "name": "Claude Code CLI 路径",
       "genericName": "CLI 路径",
       "validation": {
         "notExist": "路径不存在",
@@ -673,10 +669,6 @@
       "emptyCatalog": "{provider} 未报告任何模型。请检查配置并点击“发现”。",
       "loadingCatalog": "正在加载 {provider} 模型…",
       "stale": "{provider} 模型目录已过期。点击“发现”以刷新。"
-    },
-    "claude": {
-      "promptSuggestions": {},
-      "responseStyle": {}
     },
     "codex": {
       "installationMethod": {},
@@ -826,17 +818,11 @@
       "name": "关闭标签页"
     },
     "slashCommands": {
-      "name": "命令与技能",
-      "desc": "管理存储在 .claude/commands/ 和 .claude/skills/ 中的 Vault 级命令与技能。由 /名称 触发。"
+      "name": "命令与技能"
     },
     "hiddenSlashCommands": {
       "name": "隐藏命令与技能",
-      "desc": "从下拉菜单中隐藏特定的命令与技能。适用于隐藏与 Kirodian 无关的 Claude Code 条目。每行输入一个名称，无需前导斜杠。",
       "placeholder": "commit\nbuild\ntest"
-    },
-    "claudeSafeMode": {
-      "name": "安全模式",
-      "desc": "启用 Safe 开关时使用的权限模式。"
     },
     "executionTarget": {
       "installationMethod": {

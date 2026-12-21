@@ -5,6 +5,7 @@ import type { EditorSelectionContext } from '@/core/prompt/editorContext';
 import type { ComposerContextTray } from '@/features/chat/composer/ComposerContextTray';
 import type { StoredSelection } from '@/features/chat/state/types';
 import { hideSelectionHighlight, showSelectionHighlight } from '@/shared/components/SelectionHighlight';
+import { isPathExcludedFromContext } from '@/shared/excluded-tags/excludedTags';
 import { getEditorView } from '@/utils/obsidianCompat';
 
 const INPUT_HANDOFF_GRACE_MS = 1500;
@@ -26,6 +27,7 @@ export class SelectionController {
   private inputEl: HTMLElement;
   private focusScopeEls: HTMLElement[];
   private onUserSelectionChanged: (() => void) | null;
+  private getExcludedTags: () => readonly string[];
   private owningLeaf: WorkspaceLeaf | null;
   private storedSelection: StoredSelection | null = null;
   private inputHandoffGraceUntil: number | null = null;
@@ -48,6 +50,7 @@ export class SelectionController {
     focusScopeEl?: FocusScopeInput,
     onUserSelectionChanged?: () => void,
     owningLeaf?: WorkspaceLeaf,
+    getExcludedTags?: () => readonly string[],
   ) {
     this.app = app;
     this.contextTray = contextTray;
@@ -55,6 +58,12 @@ export class SelectionController {
     this.focusScopeEls = this.#normalizeFocusScopes(focusScopeEl);
     this.onUserSelectionChanged = onUserSelectionChanged ?? null;
     this.owningLeaf = owningLeaf ?? null;
+    this.getExcludedTags = getExcludedTags ?? (() => []);
+  }
+
+  /** Text of a note with an Excluded tag is never captured; the chip does not appear either. */
+  #isExcludedNote(notePath: string): boolean {
+    return isPathExcludedFromContext(this.app, notePath, this.getExcludedTags());
   }
 
   /** Tracks input handoff while polling runs; ComposerSelections owns the polling cadence. */
@@ -130,6 +139,10 @@ export class SelectionController {
       const startLine = fromPos.line + 1; // 1-indexed for display
 
       const notePath = view.file?.path || 'unknown';
+      if (this.#isExcludedNote(notePath)) {
+        this.#dropExcludedSelection();
+        return;
+      }
       const lineCount = selectedText.split(/\r?\n/).length;
 
       const s = this.storedSelection;
@@ -179,6 +192,10 @@ export class SelectionController {
 
       this.inputHandoffGraceUntil = null;
       const notePath = view.file?.path || 'unknown';
+      if (this.#isExcludedNote(notePath)) {
+        this.#dropExcludedSelection();
+        return;
+      }
       const lineCount = selectedText.split(/\r?\n/).length;
       const domRanges = this.#cloneDOMRanges(selection);
 
@@ -205,6 +222,13 @@ export class SelectionController {
     } else {
       this.#handleDeselection();
     }
+  }
+
+  #dropExcludedSelection(): void {
+    this.inputHandoffGraceUntil = null;
+    if (!this.storedSelection) return;
+    this.clear();
+    this.onUserSelectionChanged?.();
   }
 
   /** Maps a selection to its 1-indexed source line only where the view renders its source verbatim. */
@@ -462,6 +486,8 @@ export class SelectionController {
 
   getContext(): EditorSelectionContext | null {
     if (!this.storedSelection) return null;
+    // Tags can change after the selection was captured.
+    if (this.#isExcludedNote(this.storedSelection.notePath)) return null;
     return {
       notePath: this.storedSelection.notePath,
       mode: 'selection',

@@ -321,6 +321,59 @@ describe('SelectionController', () => {
     expect(highlighting.hideSelectionHighlight).toHaveBeenCalledWith(editorView);
   });
 
+
+  describe('Excluded tags', () => {
+    function useExcludedTags(tags: string[], cache: import('obsidian').CachedMetadata | null) {
+      const note = Object.assign(new TFile(), { path: 'notes/test.md', extension: 'md' });
+      vi.spyOn(app.vault, 'getAllLoadedFiles').mockReturnValue([note]);
+      vi.spyOn(app.metadataCache, 'getFileCache').mockReturnValue(cache);
+      controller = new SelectionController(
+        app, contextTray, inputEl, focusScopeEl, undefined, undefined, () => tags,
+      );
+    }
+    const tagged = { tags: [{ tag: '#private', position: {} as never }] };
+
+    it('should not capture text selected in a note with an Excluded tag', () => {
+      useExcludedTags(['private'], tagged);
+      startPolling(controller);
+      vi.advanceTimersByTime(250);
+
+      expect(controller.getContext()).toBeNull();
+    });
+
+    it('should not show a selection chip for a note with an Excluded tag', () => {
+      useExcludedTags(['private'], tagged);
+      startPolling(controller);
+      vi.advanceTimersByTime(250);
+
+      expect(contextTray.setItems).not.toHaveBeenCalled();
+    });
+
+    it('should drop a selection captured before the note gained an Excluded tag', () => {
+      useExcludedTags(['private'], { tags: [] });
+      startPolling(controller);
+      vi.advanceTimersByTime(250);
+      vi.mocked(app.metadataCache.getFileCache).mockReturnValue(tagged);
+
+      expect(controller.getContext()).toBeNull();
+    });
+
+    it('should capture text selected in a note without the tag', () => {
+      useExcludedTags(['private'], { tags: [] });
+      startPolling(controller);
+      vi.advanceTimersByTime(250);
+
+      expect(controller.getContext()?.selectedText).toBe('selected text');
+    });
+
+    it('should capture text from a tagged note when no Excluded tag is configured', () => {
+      useExcludedTags([], tagged);
+      startPolling(controller);
+      vi.advanceTimersByTime(250);
+
+      expect(controller.getContext()?.selectedText).toBe('selected text');
+    });
+  });
 });
 
 // Preview selections use real browser ranges; the browser highlight registry has no jsdom implementation.

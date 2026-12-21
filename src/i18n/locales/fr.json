@@ -140,6 +140,11 @@
       "current": "Session actuelle",
       "loadFailed": "Impossible de charger la conversation"
     },
+    "excludedTags": {
+      "notAdded": "{paths} : non envoyé comme contexte, car la note a une étiquette exclue (ou ses étiquettes ne sont pas encore chargées)",
+      "sendBlocked": "Non envoyé : {paths} a une étiquette exclue. Retirez la mention et renvoyez.",
+      "canvasExcluded": "{count} exclu(s) par étiquette"
+    },
     "linkedContent": {
       "label": "Contenu lié :",
       "choices": "Choix du contenu lié",
@@ -248,7 +253,6 @@
       "label": "Mode d’autorisation",
       "current": "Mode d’autorisation : {mode}",
       "changeFailed": "Impossible de modifier le mode d’autorisation",
-      "claude": {},
       "codex": {}
     },
     "thinking": {
@@ -448,8 +452,7 @@
     "tabs": {
       "general": "Général",
       "providers": "Fournisseurs",
-      "skills": "Skills",
-      "claude": "Claude"
+      "skills": "Skills"
     },
     "providerSettings": {
       "unavailable": "Les réglages du fournisseur ne sont pas disponibles.",
@@ -468,11 +471,11 @@
     },
     "excludedTags": {
       "name": "Tags exclus",
-      "desc": "Les notes avec ces tags ne seront pas chargées automatiquement comme contexte (un par ligne, sans #)"
+      "desc": "Les notes avec ces étiquettes ne sont pas envoyées comme contexte par Kirodian : note ouverte, texte sélectionné, fichiers choisis, mentions @, fichiers déposés, édition en ligne et nœuds Canvas (une par ligne, sans #). L'agent peut toujours lire ces fichiers lui-même ; Kirodian ne peut pas l'empêcher."
     },
     "mediaFolder": {
       "name": "Dossier des médias",
-      "desc": "Dossier contenant les pièces jointes/images. Lorsque les notes utilisent ![[image.jpg]], Claude cherchera ici. Laisser vide pour la racine du coffre."
+      "desc": "Dossier contenant les pièces jointes/images. Lorsque les notes utilisent ![[image.jpg]], l'agent cherchera ici. Laisser vide pour la racine du coffre."
     },
     "systemPrompt": {
       "name": "Prompt système personnalisé",
@@ -502,10 +505,6 @@
       "desc": "Lorsque cette option est activée, Entrée insère une nouvelle ligne. Command+Entrée envoie sur macOS ; Ctrl+Entrée envoie sur Windows et Linux."
     },
     "safety": "Sécurité",
-    "loadUserSettings": {
-      "name": "Charger les paramètres utilisateur de Claude Code",
-      "desc": "Charge la configuration Claude Code au niveau utilisateur depuis ~/.claude : settings.json, skills, commandes, agents et plugins. Lorsque désactivé, seule la configuration au niveau du coffre est disponible. Lorsqu'activé, les règles de permission de l'utilisateur peuvent contourner le mode sécurisé."
-    },
     "codexSandbox": {
       "name": "Sandbox",
       "desc": "Accès aux fichiers dans les modes Approuver pour moi et Demander l’approbation. Lecture seule demande avant chaque modification ; Accès complet l'ignore."
@@ -516,8 +515,7 @@
       "desc": "Variables d'exécution indépendantes du fournisseur, partagées entre tous les fournisseurs. Utilisez ceci pour les variables PATH, de proxy, de certificats et de fichiers temporaires."
     },
     "customVariables": {
-      "name": "Variables personnalisées",
-      "desc": "Variables d'exécution appartenant uniquement à Claude Code. Utilisez ceci pour ANTHROPIC_* et les options propres à Claude Code."
+      "name": "Variables personnalisées"
     },
     "envSnippets": {
       "name": "Extraits",
@@ -555,8 +553,7 @@
       "invalid": "Format invalide. Utilisez : 256k, 1m ou nombre exact (1000-10000000)."
     },
     "enableChrome": {
-      "name": "Activer l'extension Chrome",
-      "desc": "Permettre à Claude Code d'interagir avec Chrome via l'extension claude-in-chrome. L'extension doit être installée. Nécessite un redémarrage de session."
+      "name": "Activer l'extension Chrome"
     },
     "enableDualPane": {
       "name": "Activer le mode double volet",
@@ -583,7 +580,7 @@
     },
     "enableAutoScroll": {
       "name": "Défilement automatique pendant le streaming",
-      "desc": "Défiler automatiquement vers le bas pendant que Claude diffuse les réponses. Désactiver pour rester en haut et lire depuis le début."
+      "desc": "Défiler automatiquement vers le bas pendant que l'agent diffuse les réponses. Désactiver pour rester en haut et lire depuis le début."
     },
     "showMessageTimestamps": {
       "name": "Afficher les horodatages des messages",
@@ -624,7 +621,6 @@
       "saveFailed": "Impossible d’enregistrer le chemin. Réessayez."
     },
     "cliPath": {
-      "name": "Chemin de la CLI Claude Code",
       "genericName": "Chemin de la CLI",
       "validation": {
         "notExist": "Le chemin n'existe pas",
@@ -673,10 +669,6 @@
       "emptyCatalog": "Aucun modèle {provider} signalé. Vérifiez votre configuration et cliquez sur Découvrir.",
       "loadingCatalog": "Chargement des modèles {provider}…",
       "stale": "Le catalogue de modèles {provider} est obsolète. Cliquez sur Découvrir pour l'actualiser."
-    },
-    "claude": {
-      "promptSuggestions": {},
-      "responseStyle": {}
     },
     "codex": {
       "installationMethod": {},
@@ -826,17 +818,11 @@
       "name": "Fermer l'onglet"
     },
     "slashCommands": {
-      "name": "Commandes et compétences",
-      "desc": "Gérez les commandes et compétences au niveau du vault stockées dans .claude/commands/ et .claude/skills/. Déclenchées par /nom."
+      "name": "Commandes et compétences"
     },
     "hiddenSlashCommands": {
       "name": "Commandes et compétences masquées",
-      "desc": "Masquez des commandes et compétences spécifiques du menu déroulant. Utile pour masquer les entrées Claude Code qui ne sont pas pertinentes pour Kirodian. Saisissez les noms sans le slash initial, un par ligne.",
       "placeholder": "commit\nbuild\ntest"
-    },
-    "claudeSafeMode": {
-      "name": "Mode sécurisé",
-      "desc": "Mode d'autorisation utilisé lorsque le bouton Safe est actif."
     },
     "executionTarget": {
       "installationMethod": {

@@ -1,4 +1,4 @@
-import { resolveContextFiles } from '@/features/inline-edit/ui/contextMentionResolver';
+import { resolveContextFiles } from '@/shared/mention/contextMentionResolver';
 
 const files = (...paths: string[]) => paths.map(path => ({ path }));
 
