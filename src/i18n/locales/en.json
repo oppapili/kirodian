@@ -140,6 +140,11 @@
       "current": "Current session",
       "loadFailed": "Failed to load conversation"
     },
+    "excludedTags": {
+      "notAdded": "{paths}: not sent as context because the note has an Excluded tag (or its tags have not loaded yet)",
+      "sendBlocked": "Not sent: {paths} has an Excluded tag. Remove the mention and send again.",
+      "canvasExcluded": "{count} excluded by tag"
+    },
     "linkedContent": {
       "label": "Linked content:",
       "choices": "Linked content choices",
@@ -468,7 +473,7 @@
     },
     "excludedTags": {
       "name": "Excluded tags",
-      "desc": "Notes with these tags will not auto-load as context (one per line, without #)"
+      "desc": "Notes with these tags are not sent as context by Kirodian: the open note, selected text, files you pick, @ mentions, dropped files, inline edit and Canvas nodes (one per line, without #). The agent can still read these files itself; Kirodian cannot stop that."
     },
     "mediaFolder": {
       "name": "Media folder",

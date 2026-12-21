@@ -22,6 +22,7 @@ import { FirstTurnAdmission } from '@/features/chat/conversation/FirstTurnAdmiss
 import type { ChatExecutionCoordinator } from '@/features/chat/execution/ChatExecutionCoordinator';
 import type { BuiltInCommandController } from '@/features/chat/input/BuiltInCommandController';
 import type { ComposerSelections } from '@/features/chat/input/ComposerSelections';
+import { findExcludedMentions } from '@/features/chat/input/excludedMentions';
 import { resolveSessionMentions } from '@/features/chat/input/resolveSessionMentions';
 import { SubmissionPreparations } from '@/features/chat/input/SubmissionPreparations';
 import { deliverAsyncQuestion } from '@/features/chat/interactions/asyncQuestionDelivery';
@@ -351,6 +352,16 @@ export class InputController {
       ? imageOverride.length > 0
       : (composerDraft.images.length > 0);
     if (!content && !hasImages && !options?.turnRequestOverride?.text.trim()) {
+      this.execution.reportDeferredReview();
+      return 'rejected';
+    }
+
+    // A note the user named but excluded by tag is not sent; the draft stays so the mention can be removed.
+    const excludedMentions = options?.turnRequestOverride ? [] : findExcludedMentions(
+      this.deps.plugin.app, content, this.deps.plugin.settings.excludedTags,
+    );
+    if (excludedMentions.length > 0) {
+      new Notice(t('chat.excludedTags.sendBlocked', { paths: excludedMentions.join(', ') }));
       this.execution.reportDeferredReview();
       return 'rejected';
     }

@@ -140,6 +140,11 @@
       "current": "Aktuelle Sitzung",
       "loadFailed": "Unterhaltung konnte nicht geladen werden"
     },
+    "excludedTags": {
+      "notAdded": "{paths}: nicht als Kontext gesendet, weil die Notiz ein ausgeschlossenes Tag hat (oder ihre Tags noch nicht geladen sind)",
+      "sendBlocked": "Nicht gesendet: {paths} hat ein ausgeschlossenes Tag. Erwähnung entfernen und erneut senden.",
+      "canvasExcluded": "{count} per Tag ausgeschlossen"
+    },
     "linkedContent": {
       "label": "Verknüpfter Inhalt:",
       "choices": "Auswahl verknüpfter Inhalte",
@@ -468,7 +473,7 @@
     },
     "excludedTags": {
       "name": "Ausgeschlossene Tags",
-      "desc": "Notizen mit diesen Tags werden nicht automatisch als Kontext geladen (einer pro Zeile, ohne #)"
+      "desc": "Notizen mit diesen Tags sendet Kirodian nicht als Kontext: geöffnete Notiz, markierter Text, gewählte Dateien, @-Erwähnungen, abgelegte Dateien, Inline-Bearbeitung und Canvas-Knoten (eines pro Zeile, ohne #). Der Agent kann diese Dateien weiterhin selbst lesen; Kirodian kann das nicht verhindern."
     },
     "mediaFolder": {
       "name": "Medienordner",

@@ -16,7 +16,6 @@ import { ProviderWorkspaceRegistry } from '@/core/providers/ProviderWorkspaceReg
 import type { ProviderChatUIConfig, ProviderId, ProviderUIOption } from '@/core/providers/types';
 import type { FeatureHost } from '@/features/FeatureHost';
 import type { InlineEditSessionOwner } from '@/features/inline-edit/InlineEditSessionOwner';
-import { resolveContextFiles } from '@/features/inline-edit/ui/contextMentionResolver';
 import { onInlineEditEditorDestroyed } from '@/features/inline-edit/ui/InlineEditEditorLifetime';
 import { renderInlineEditMarkdownPreview } from '@/features/inline-edit/ui/inlineEditMarkdownPreview';
 import {
@@ -27,6 +26,7 @@ import {
   diffOpsEqual,
 } from '@/features/inline-edit/ui/markdownLineDiff';
 import { normalizeInsertionText } from '@/features/inline-edit/ui/normalizeInsertionText';
+import { t } from '@/i18n/i18n';
 import { MarkdownRenderScope } from '@/shared/components/MarkdownRenderScope';
 import { hideSelectionHighlight, showSelectionHighlight } from '@/shared/components/SelectionHighlight';
 import {
@@ -34,6 +34,8 @@ import {
   MentionSource,
   SlashCommandSource,
 } from '@/shared/composer-dropdown';
+import { isPathExcludedFromContext } from '@/shared/excluded-tags/excludedTags';
+import { resolveContextFiles } from '@/shared/mention/contextMentionResolver';
 import { VaultMentionDataProvider } from '@/shared/mention/VaultMentionDataProvider';
 import { EffortSelector } from '@/shared/toolbar/EffortSelector';
 import { ModelSelector } from '@/shared/toolbar/ModelSelector';
@@ -937,6 +939,11 @@ export class InlineEditSession {
 
   #buildRequest(instruction: string): InlineEditRequest {
     const contextFiles = resolveContextFiles(instruction, this.mentionDataProvider.getCachedVaultFiles());
+    const excludedFiles = contextFiles.filter(path =>
+      isPathExcludedFromContext(this.app, path, this.host.settings?.excludedTags ?? []));
+    if (excludedFiles.length > 0) {
+      throw new Error(t('chat.excludedTags.sendBlocked', { paths: excludedFiles.join(', ') }));
+    }
     if (this.mode === 'cursor') {
       return {
         mode: 'cursor',

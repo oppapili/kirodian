@@ -125,7 +125,8 @@ export function createHarness(options: {
   } as unknown as AssembledTabRuntime & LiveForkSourceOwner;
 
   const app = { vault: { adapter: { basePath: '/vault' }, getFiles: () => [] } };
-  const settings = options.settings ?? {};
+  const settings: Record<string, unknown> = options.settings ?? {};
+  settings.excludedTags ??= [];
   const getConversationSync = () => options.providerState ? { id: 'conversation-1', providerId: 'kiro', providerState: options.providerState } : null;
   const plugin = {
     app,
