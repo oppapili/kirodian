@@ -63,4 +63,47 @@ describe('locale files', () => {
       expect(localeKeys).toEqual(englishKeys);
     }
   });
+
+  describe('Claude-derived wording', () => {
+    const allLocales = Object.fromEntries(
+      Object.entries({ en, ...locales }).map(([name, tree]) => [name, (tree as { default?: unknown }).default ?? tree])
+    );
+    const retiredPaths = [
+      'settings.loadUserSettings',
+      'settings.customVariables.desc',
+      'settings.enableChrome.desc',
+      'settings.cliPath.name',
+      'settings.slashCommands.desc',
+      'settings.hiddenSlashCommands.desc',
+      'settings.claudeSafeMode',
+      'settings.tabs.claude',
+      'settings.claude',
+      'chat.permissionMode.claude',
+    ];
+    // Model names, quotes and fork-origin mentions would be listed here; none remain today.
+    const allowedClaudeKeys: string[] = [];
+
+    function lookup(tree: unknown, path: string): unknown {
+      return path.split('.').reduce<unknown>(
+        (node, part) => (node && typeof node === 'object' ? (node as Record<string, unknown>)[part] : undefined),
+        tree
+      );
+    }
+
+    it('should not contain retired Claude-only keys in any locale', () => {
+      const present = Object.entries(allLocales).flatMap(([name, tree]) =>
+        retiredPaths.filter(path => lookup(tree, path) !== undefined).map(path => `${name}:${path}`)
+      );
+      expect(present).toEqual([]);
+    });
+
+    it('should not mention Claude in any locale text outside the allowlist', () => {
+      const offenders = Object.entries(allLocales).flatMap(([name, tree]) =>
+        Object.entries(flattenTranslations(tree as TranslationTree))
+          .filter(([key, value]) => /claude/i.test(value) && !allowedClaudeKeys.includes(key))
+          .map(([key]) => `${name}:${key}`)
+      );
+      expect(offenders).toEqual([]);
+    });
+  });
 });

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Fixed
+
+- Remove Claude wording from the UI text in all 10 languages: two setting descriptions now say "the agent", and 13 unused Claude-only strings are deleted (#207).
+
 ### Added
 
 - Add the permission mode **Accept file changes** (V3 only): file edits in the vault run without asking, shell commands still ask (#187).
