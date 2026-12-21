@@ -299,7 +299,7 @@
       "persistDenySession": "Negar sempre nesta sessão: {resource}",
       "persistDenyWorkspace": "Negar sempre neste espaço de trabalho: {resource}",
       "persistDenyUser": "Negar sempre em todos os espaços de trabalho: {resource}",
-      "persistHint": "O kiro-cli guarda as regras \"sempre\": \"sessão\" dura até a sessão terminar, \"espaço de trabalho\" fica em ~/.kiro/workspace-roots/<hash>/permissions.yaml e \"todos os espaços de trabalho\" em ~/.kiro/settings/permissions.yaml. Remova a regra desse arquivo para desfazê-la.",
+      "persistHint": "O kiro-cli guarda as regras \"sempre\": \"sessão\" dura até a sessão terminar, \"espaço de trabalho\" fica em ~/.kiro/workspace-roots/<hash>/permissions.yaml e \"todos os espaços de trabalho\" em ~/.kiro/settings/permissions.yaml. Para desfazê-la, remova a regra desse arquivo manualmente. As configurações do Kirodian listam as regras carregadas somente para leitura.",
       "diffMoreLines": "… mais {count} linhas",
       "diffNewContentOnly": "Apenas o novo conteúdo é mostrado, não o conteúdo atual do arquivo.",
       "runCommand": "Executar comando: {pattern}",
@@ -782,6 +782,33 @@
           "failed": "falhou"
         },
         "mcpFailedNotice": "Falha ao conectar os servidores MCP: {servers}"
+      },
+      "permissionRules": {
+        "title": "Regras de permissão",
+        "load": "Recarregar",
+        "loading": "Carregando...",
+        "desc": "Lista somente leitura das regras de permissão que a sessão Kiro V3 mais recente carregou, conforme informado pelo kiro-cli. Mostra as regras carregadas quando essa sessão começou, não o conteúdo atual do arquivo. O Kirodian não pode remover uma regra; edite o arquivo indicado em cada regra. Usa um método do kiro-cli que o kiro-cli não publica (verificado só no kiro-cli 3.13.0), então pode deixar de funcionar em outras versões.",
+        "noSession": "Nenhuma sessão conhecida ainda. Inicie um chat com o motor V3 uma vez e clique em Recarregar.",
+        "none": "O kiro-cli não informa regras de permissão para esta sessão.",
+        "failed": "Não foi possível ler as regras: {message}. Este kiro-cli pode não oferecer este método, pois o kiro-cli não o publica.",
+        "unexpected": "O kiro-cli respondeu em um formato que o Kirodian não conhece, então as regras não podem ser exibidas.",
+        "exclude": "Exceto: {targets}",
+        "editFile": "Para removê-la, edite este arquivo manualmente: {source}",
+        "source": "Origem: {source}",
+        "noteBuiltIn": "Embutida no kiro-cli ou vinda do perfil do agente. Estas regras não podem ser removidas aqui.",
+        "noteOrganization": "Definida pela sua organização. Estas regras não podem ser removidas aqui.",
+        "scope": {
+          "kiro": "Embutida",
+          "user": "Todos os espaços de trabalho (usuário)",
+          "agent": "Perfil do agente",
+          "workspace": "Este espaço de trabalho",
+          "administration": "Organização"
+        },
+        "effect": {
+          "allow": "permitir",
+          "deny": "negar",
+          "ask": "perguntar"
+        }
       },
       "environment": {
         "name": "Variáveis de ambiente do Kiro",

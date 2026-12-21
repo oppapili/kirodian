@@ -299,7 +299,7 @@
       "persistDenySession": "In dieser Sitzung immer ablehnen: {resource}",
       "persistDenyWorkspace": "In diesem Arbeitsbereich immer ablehnen: {resource}",
       "persistDenyUser": "In allen Arbeitsbereichen immer ablehnen: {resource}",
-      "persistHint": "Immer-Regeln speichert kiro-cli: „Sitzung“ gilt bis zum Ende der Sitzung, „Arbeitsbereich“ liegt in ~/.kiro/workspace-roots/<hash>/permissions.yaml und „alle Arbeitsbereiche“ in ~/.kiro/settings/permissions.yaml. Zum Widerrufen löschen Sie die Regel aus dieser Datei.",
+      "persistHint": "Immer-Regeln speichert kiro-cli: „Sitzung“ gilt bis zum Ende der Sitzung, „Arbeitsbereich“ liegt in ~/.kiro/workspace-roots/<hash>/permissions.yaml und „alle Arbeitsbereiche“ in ~/.kiro/settings/permissions.yaml. Zum Widerrufen löschen Sie die Regel von Hand aus dieser Datei. Die Einstellungen von Kirodian zeigen die geladenen Regeln schreibgeschützt an.",
       "diffMoreLines": "… {count} weitere Zeilen",
       "diffNewContentOnly": "Es wird nur der neue Inhalt angezeigt, nicht der aktuelle Inhalt der Datei.",
       "runCommand": "Befehl ausführen: {pattern}",
@@ -782,6 +782,33 @@
           "failed": "fehlgeschlagen"
         },
         "mcpFailedNotice": "MCP-Server konnten nicht verbunden werden: {servers}"
+      },
+      "permissionRules": {
+        "title": "Berechtigungsregeln",
+        "load": "Neu laden",
+        "loading": "Wird geladen...",
+        "desc": "Schreibgeschützte Liste der Berechtigungsregeln, die die neueste Kiro-V3-Sitzung geladen hat, wie kiro-cli sie meldet. Sie zeigt die beim Sitzungsstart geladenen Regeln, nicht den aktuellen Dateiinhalt. Kirodian kann keine Regel entfernen; bearbeiten Sie die bei der Regel genannte Datei. Dafür wird eine Methode von kiro-cli genutzt, die kiro-cli nicht veröffentlicht (nur mit kiro-cli 3.13.0 geprüft); sie kann in anderen Versionen entfallen.",
+        "noSession": "Noch keine Sitzung bekannt. Starten Sie einmal einen Chat mit der V3-Engine und klicken Sie dann auf „Neu laden“.",
+        "none": "kiro-cli meldet für diese Sitzung keine Berechtigungsregeln.",
+        "failed": "Die Regeln konnten nicht gelesen werden: {message}. Dieses kiro-cli bietet die Methode möglicherweise nicht an, da kiro-cli sie nicht veröffentlicht.",
+        "unexpected": "kiro-cli hat in einer Form geantwortet, die Kirodian nicht kennt; die Regeln können nicht angezeigt werden.",
+        "exclude": "Ausgenommen: {targets}",
+        "editFile": "Zum Entfernen bearbeiten Sie diese Datei von Hand: {source}",
+        "source": "Quelle: {source}",
+        "noteBuiltIn": "In kiro-cli eingebaut oder aus dem Agentenprofil. Diese Regeln lassen sich hier nicht entfernen.",
+        "noteOrganization": "Von Ihrer Organisation festgelegt. Diese Regeln lassen sich hier nicht entfernen.",
+        "scope": {
+          "kiro": "Eingebaut",
+          "user": "Alle Arbeitsbereiche (Benutzer)",
+          "agent": "Agentenprofil",
+          "workspace": "Dieser Arbeitsbereich",
+          "administration": "Organisation"
+        },
+        "effect": {
+          "allow": "erlauben",
+          "deny": "ablehnen",
+          "ask": "nachfragen"
+        }
       },
       "environment": {
         "name": "Kiro-Umgebungsvariablen",

@@ -299,7 +299,7 @@
       "persistDenySession": "在本会话中始终拒绝：{resource}",
       "persistDenyWorkspace": "在此工作区中始终拒绝：{resource}",
       "persistDenyUser": "在所有工作区中始终拒绝：{resource}",
-      "persistHint": "“始终”规则由 kiro-cli 保存：“会话”持续到会话结束，“工作区”保存在 ~/.kiro/workspace-roots/<hash>/permissions.yaml，“所有工作区”保存在 ~/.kiro/settings/permissions.yaml。要撤销，请从该文件中删除规则。",
+      "persistHint": "“始终”规则由 kiro-cli 保存：“会话”持续到会话结束，“工作区”保存在 ~/.kiro/workspace-roots/<hash>/permissions.yaml，“所有工作区”保存在 ~/.kiro/settings/permissions.yaml。要撤销，请手动从该文件中删除规则。Kirodian 的设置以只读方式列出已加载的规则。",
       "diffMoreLines": "… 还有 {count} 行",
       "diffNewContentOnly": "仅显示新内容，不显示文件的当前内容。",
       "runCommand": "运行命令：{pattern}",
@@ -782,6 +782,33 @@
           "failed": "失败"
         },
         "mcpFailedNotice": "MCP 服务器连接失败：{servers}"
+      },
+      "permissionRules": {
+        "title": "权限规则",
+        "load": "重新加载",
+        "loading": "加载中...",
+        "desc": "只读列出最新的 Kiro V3 会话加载的权限规则，内容来自 kiro-cli 的报告。显示的是该会话启动时加载的规则，而不是文件的当前内容。Kirodian 无法删除规则；请手动编辑每条规则所示的文件。这里使用的是 kiro-cli 未公开的方法（仅在 kiro-cli 3.13.0 上确认），在其他版本中可能失效。",
+        "noSession": "尚无已知会话。请先用 V3 引擎开始一次聊天，然后点击“重新加载”。",
+        "none": "kiro-cli 未报告此会话的权限规则。",
+        "failed": "无法读取规则：{message}。由于 kiro-cli 未公开此方法，当前的 kiro-cli 可能不提供它。",
+        "unexpected": "kiro-cli 的回复格式 Kirodian 无法识别，因此无法显示规则。",
+        "exclude": "例外：{targets}",
+        "editFile": "如需删除，请手动编辑此文件：{source}",
+        "source": "来源：{source}",
+        "noteBuiltIn": "kiro-cli 内置，或来自代理配置。这些规则无法在此删除。",
+        "noteOrganization": "由您的组织设置。这些规则无法在此删除。",
+        "scope": {
+          "kiro": "内置",
+          "user": "所有工作区（用户）",
+          "agent": "代理配置",
+          "workspace": "此工作区",
+          "administration": "组织"
+        },
+        "effect": {
+          "allow": "允许",
+          "deny": "拒绝",
+          "ask": "询问"
+        }
       },
       "environment": {
         "name": "Kiro 环境变量",

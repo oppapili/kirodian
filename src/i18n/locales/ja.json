@@ -299,7 +299,7 @@
       "persistDenySession": "このセッションで常に拒否: {resource}",
       "persistDenyWorkspace": "このワークスペースで常に拒否: {resource}",
       "persistDenyUser": "すべてのワークスペースで常に拒否: {resource}",
-      "persistHint": "「常に」の規則は kiro-cli が保存します。「セッション」はセッション終了まで、「ワークスペース」は ~/.kiro/workspace-roots/<hash>/permissions.yaml、「すべてのワークスペース」は ~/.kiro/settings/permissions.yaml に残ります。取り消すには、そのファイルから規則を削除します。",
+      "persistHint": "「常に」の規則は kiro-cli が保存します。「セッション」はセッション終了まで、「ワークスペース」は ~/.kiro/workspace-roots/<hash>/permissions.yaml、「すべてのワークスペース」は ~/.kiro/settings/permissions.yaml に残ります。取り消すには、そのファイルから規則を手で削除します。Kirodian の設定には、読み込まれた規則を読み取り専用で一覧表示します。",
       "diffMoreLines": "… 残り {count} 行",
       "diffNewContentOnly": "新しい内容のみ表示します。ファイルの現在の内容は表示されません。",
       "runCommand": "コマンドを実行：{pattern}",
@@ -782,6 +782,33 @@
           "failed": "失敗"
         },
         "mcpFailedNotice": "MCP サーバーの接続に失敗しました: {servers}"
+      },
+      "permissionRules": {
+        "title": "権限ルール",
+        "load": "再読み込み",
+        "loading": "読み込み中...",
+        "desc": "最新の Kiro V3 セッションが読み込んだ権限ルールを、kiro-cli の報告どおりに読み取り専用で表示します。表示は、そのセッションの開始時に読み込まれたルールで、現在のファイルの中身ではありません。Kirodian はルールを削除できません。各ルールに示すファイルを手で編集してください。kiro-cli が公開していないメソッドを使うため（確認したのは kiro-cli 3.13.0 のみ）、版によっては使えなくなることがあります。",
+        "noSession": "まだセッションが分かりません。V3 エンジンでチャットを 1 回開始してから、再読み込みを押してください。",
+        "none": "このセッションに権限ルールはありません。",
+        "failed": "ルールを読み取れませんでした: {message}。kiro-cli がこのメソッドを公開していないため、この版では使えない可能性があります。",
+        "unexpected": "kiro-cli の応答が Kirodian の知らない形だったため、ルールを表示できません。",
+        "exclude": "除外: {targets}",
+        "editFile": "削除するには、このファイルを手で編集してください: {source}",
+        "source": "取得元: {source}",
+        "noteBuiltIn": "kiro-cli の組み込み、またはエージェントのプロファイル由来です。ここでは削除できません。",
+        "noteOrganization": "組織が設定したルールです。ここでは削除できません。",
+        "scope": {
+          "kiro": "組み込み",
+          "user": "すべてのワークスペース（ユーザー）",
+          "agent": "エージェントのプロファイル",
+          "workspace": "このワークスペース",
+          "administration": "組織"
+        },
+        "effect": {
+          "allow": "許可",
+          "deny": "拒否",
+          "ask": "確認"
+        }
       },
       "environment": {
         "name": "Kiro の環境変数",
