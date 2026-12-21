@@ -63,6 +63,12 @@ export async function ensureKiroSupervisedApproval(
   }
 }
 
+/** V3 end-of-turn review of the files a turn changed (`_meta.kiro.type`). */
+function isKiroTurnReview(request: ACPRequestPermissionRequest): boolean {
+  const kiro = (request._meta as { kiro?: { type?: unknown } } | null | undefined)?.kiro;
+  return kiro?.type === 'turn_approval';
+}
+
 export type KiroPermissionResolution =
   | { kind: 'respond'; response: ACPRequestPermissionResponse }
   | { kind: 'ask'; request: ACPRequestPermissionRequest; consent?: KiroConsentContext };
@@ -73,6 +79,9 @@ export type KiroPermissionResolution =
  * - `passive` / `read-only` tool policies cancel every request.
  * - Auto-approve (YOLO or `unrestricted`) selects the `allow_once` option by kind. It never
  *   falls back to a persistent or reject option; with no `allow_once` it asks the user.
+ * - `autoApproveTurnReview` (Accept file changes) approves only the V3 end-of-turn "Review changes"
+ *   request the same way. Per-tool requests stay with the user; the file-write ones are removed
+ *   by the `edit-workspace` preset at `session/new`, not here.
  * - Otherwise the request goes to the approval UI. V3 requests (identified by `_meta.kiro`)
  *   get one persistent option per scope kiro-cli offers, or none when the request carries no
  *   usable `_meta.kiro.consent` (the reply must echo it, see `KiroApprovalConsent.ts`). V2
@@ -82,11 +91,12 @@ export function resolveKiroPermission(
   request: ACPRequestPermissionRequest,
   toolPolicyKind: string | undefined,
   autoApprove: boolean,
+  autoApproveTurnReview = false,
 ): KiroPermissionResolution {
   if (toolPolicyKind === 'passive' || toolPolicyKind === 'read-only') {
     return { kind: 'respond', response: CANCELLED_RESPONSE };
   }
-  if (autoApprove) {
+  if (autoApprove || (autoApproveTurnReview && isKiroTurnReview(request))) {
     const allowOnce = request.options.find(option => option.kind === 'allow_once');
     if (allowOnce) {
       return {

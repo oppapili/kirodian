@@ -109,7 +109,7 @@ function createSession(setup: SessionSetup = {}) {
 function request(options: {
   instructions?: string;
   model?: string;
-  permissionMode: 'normal' | 'plan' | 'yolo';
+  permissionMode: 'accept-edits' | 'normal' | 'plan' | 'yolo';
   toolPolicy?: 'passive';
 }) {
   return {
@@ -436,6 +436,75 @@ describe('KiroExecutionSession fork of a V3 conversation', () => {
 });
 
 const V3_INITIALIZE = { agentCapabilities: { _meta: { kiro: {} } }, protocolVersion: 1 };
+
+describe('KiroExecutionSession Accept file changes preset', () => {
+  function presetSetup(engine: 'v2' | 'v3', metas: Array<Record<string, unknown> | null | undefined>): SessionSetup {
+    return {
+      engine,
+      native: () => ({
+        initialize: async () => (engine === 'v3' ? V3_INITIALIZE : undefined),
+        loadSession: async request => {
+          metas.push(request._meta);
+          return {};
+        },
+        newSession: async request => {
+          metas.push(request._meta);
+          return { sessionId: 'provider-session-1' };
+        },
+      }) as Partial<KiroExecutionNativeConnection>,
+    };
+  }
+
+  it('should request the edit-workspace preset for a new V3 session', async () => {
+    const metas: Array<Record<string, unknown> | null | undefined> = [];
+    const { session } = createSession(presetSetup('v3', metas));
+
+    await runTurn(session, request({ permissionMode: 'accept-edits' }));
+
+    expect((metas[0]?.kiro as { policyPreset?: string[] }).policyPreset).toEqual(['edit-workspace']);
+    await session.dispose();
+  });
+
+  it('should not request a preset in Safe mode', async () => {
+    const metas: Array<Record<string, unknown> | null | undefined> = [];
+    const { session } = createSession(presetSetup('v3', metas));
+
+    await runTurn(session, request({ permissionMode: 'normal' }));
+
+    expect(metas[0]?.kiro).toBeUndefined();
+    await session.dispose();
+  });
+
+  it('should not send a preset to a V2 session', async () => {
+    const metas: Array<Record<string, unknown> | null | undefined> = [];
+    const { session } = createSession(presetSetup('v2', metas));
+
+    await runTurn(session, request({ permissionMode: 'accept-edits' }));
+
+    expect(metas[0]?.kiro).toBeUndefined();
+    await session.dispose();
+  });
+
+  it('should restart the native process when the mode changes to Accept file changes', async () => {
+    const metas: Array<Record<string, unknown> | null | undefined> = [];
+    const { natives, session } = createSession(presetSetup('v3', metas));
+    await runTurn(session, request({ permissionMode: 'normal' }));
+    await runTurn(session, request({ permissionMode: 'accept-edits' }));
+
+    expect(natives).toHaveLength(2);
+    await session.dispose();
+  });
+
+  it('should send the preset again when the restarted session is loaded', async () => {
+    const metas: Array<Record<string, unknown> | null | undefined> = [];
+    const { session } = createSession(presetSetup('v3', metas));
+    await runTurn(session, request({ permissionMode: 'normal' }));
+    await runTurn(session, request({ permissionMode: 'accept-edits' }));
+
+    expect((metas[1]?.kiro as { policyPreset?: string[] }).policyPreset).toEqual(['edit-workspace']);
+    await session.dispose();
+  });
+});
 
 describe('KiroExecutionSession initial mode of a new session', () => {
   function modeSetup(setup: SessionSetup, metas: Array<Record<string, unknown> | null | undefined>): SessionSetup {
