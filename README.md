@@ -27,7 +27,7 @@ Open the chat sidebar from the ribbon icon or command palette. Select text and u
 
 **Slash Commands & Skills** — Type `/` or `$` for reusable prompt templates or Skills from user-level and vault-level scopes.
 
-**@mention** — Type `@` to reference vault files, folders, and other chat sessions.
+**@mention** — Type `@` to reference vault files and folders. Chat sessions are not offered, because Kiro cannot read another session's content.
 
 **Side Chat (`/side` or `/btw`)** — Explore a separate, temporary conversation with follow-up questions and tool access without changing the main conversation.
 

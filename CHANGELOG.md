@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Stop offering other chat sessions after `@`: Kiro cannot read a referenced session, so only its title was sent. The README now says so. Session references already in a draft or saved chat still send (#225).
 - Remove Claude wording from the UI text in all 10 languages: two setting descriptions now say "the agent", and 13 unused Claude-only strings are deleted (#207).
 
 ### Added

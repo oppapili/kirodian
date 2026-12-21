@@ -88,7 +88,7 @@ The agent sees the message wrapped in `<session_message from="â€¦" session_id="â
 
 ## Pointing an agent at a session
 
-- **@ mentions:** type `@` in the composer and pick a Claudian session. The agent receives the session's title, id, provider and last update, and reads it with `claudian_read_session` when it needs the content.
+- **@ mentions:** Kirodian does not list chat sessions after `@`, because Kiro cannot read another session's content. A session mention already in a draft or saved chat still sends the session's title, id, provider and last update.
 - **Copy session ID:** in a session's menu in the session list, choose **Copy session ID** and paste it into your prompt. It is offered for non-archived sessions.
 
 ## Availability
