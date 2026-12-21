@@ -3,6 +3,9 @@ import * as path from 'path';
 /** The kiro-cli ACP engine that created a session. A missing value means V2. */
 export type KiroEngine = 'v2' | 'v3';
 
+/** Stored `permissionMode` of Accept file changes: file edits run without asking, everything else asks. */
+export const KIRO_ACCEPT_EDITS_MODE = 'accept-edits';
+
 export interface KiroProviderState {
   engine?: KiroEngine;
   forkSource?: KiroForkSource;

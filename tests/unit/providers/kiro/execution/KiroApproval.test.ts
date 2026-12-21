@@ -86,6 +86,18 @@ describe('resolveKiroPermission', () => {
     expect(resolveKiroPermission(V3_TURN_APPROVAL, undefined, true)).toEqual(selected('accept'));
   });
 
+  it('should approve a V3 turn_approval request in Accept file changes', () => {
+    expect(resolveKiroPermission(V3_TURN_APPROVAL, undefined, false, true)).toEqual(selected('accept'));
+  });
+
+  it('should still ask for a V3 file write in Accept file changes (the preset removes it, not the client)', () => {
+    expect(resolveKiroPermission(V3_WRITE_FILE, undefined, false, true).kind).toBe('ask');
+  });
+
+  it('should still cancel a turn_approval request under a read-only policy in Accept file changes', () => {
+    expect(resolveKiroPermission(V3_TURN_APPROVAL, 'read-only', false, true)).toEqual(cancelled);
+  });
+
   it('should ask the user instead of choosing a persistent option when no allow_once exists', () => {
     const request = { ...V3_WRITE_FILE, options: V3_WRITE_FILE.options.filter(o => o.kind === 'allow_always') };
 
