@@ -253,7 +253,6 @@
       "label": "權限模式",
       "current": "權限模式：{mode}",
       "changeFailed": "切換權限模式失敗",
-      "claude": {},
       "codex": {}
     },
     "thinking": {
@@ -453,8 +452,7 @@
     "tabs": {
       "general": "一般",
       "providers": "提供者",
-      "skills": "技能",
-      "claude": "Claude"
+      "skills": "技能"
     },
     "providerSettings": {
       "unavailable": "無法使用提供者設定。",
@@ -477,7 +475,7 @@
     },
     "mediaFolder": {
       "name": "媒體資料夾",
-      "desc": "存放附件/圖片的資料夾。當筆記使用 ![[image.jpg]] 時，Claude 會在此查找。留空使用儲存庫根目錄。"
+      "desc": "存放附件/圖片的資料夾。當筆記使用 ![[image.jpg]] 時，智慧代理會在此查找。留空使用儲存庫根目錄。"
     },
     "systemPrompt": {
       "name": "自訂系統提示詞",
@@ -507,10 +505,6 @@
       "desc": "啟用後，Enter 會插入換行。macOS 使用 Command+Enter 傳送；Windows 和 Linux 使用 Ctrl+Enter 傳送。"
     },
     "safety": "安全",
-    "loadUserSettings": {
-      "name": "載入使用者 Claude Code 設定",
-      "desc": "從 ~/.claude 載入使用者層級 Claude Code 設定：settings.json、技能、指令、代理程式和外掛。停用時僅能使用儲存庫層級設定。啟用後，使用者的權限規則可能繞過安全模式。"
-    },
     "codexSandbox": {
       "name": "沙盒",
       "desc": "代我審批 和 請求審批 模式下的檔案存取權限。唯讀模式會在每次編輯前請求確認；完整存取 會忽略此設定。"
@@ -521,8 +515,7 @@
       "desc": "與提供者無關、所有提供者共用的執行階段變數。用於 PATH、Proxy、憑證和暫存目錄變數。"
     },
     "customVariables": {
-      "name": "自訂變數",
-      "desc": "僅限 Claude Code 擁有的執行階段變數。用於 ANTHROPIC_* 和 Claude Code 專屬開關。"
+      "name": "自訂變數"
     },
     "envSnippets": {
       "name": "片段",
@@ -560,8 +553,7 @@
       "invalid": "格式無效。使用：256k、1m 或精確數量（1000-10000000）。"
     },
     "enableChrome": {
-      "name": "啟用 Chrome 擴充功能",
-      "desc": "允許 Claude Code 透過 claude-in-chrome 擴充功能與 Chrome 互動。需要安裝該擴充功能。需要重新啟動工作階段。"
+      "name": "啟用 Chrome 擴充功能"
     },
     "enableDualPane": {
       "name": "啟用雙欄模式",
@@ -588,7 +580,7 @@
     },
     "enableAutoScroll": {
       "name": "串流傳輸時自動捲動",
-      "desc": "在 Claude 串流傳輸回應時自動捲動到底部。停用後將停留在頂部，從頭開始閱讀。"
+      "desc": "在智慧代理串流傳輸回應時自動捲動到底部。停用後將停留在頂部，從頭開始閱讀。"
     },
     "showMessageTimestamps": {
       "name": "顯示訊息時間戳",
@@ -629,7 +621,6 @@
       "saveFailed": "無法儲存路徑，請重試。"
     },
     "cliPath": {
-      "name": "Claude Code CLI 路徑",
       "genericName": "CLI 路徑",
       "validation": {
         "notExist": "路徑不存在",
@@ -678,10 +669,6 @@
       "emptyCatalog": "{provider} 未回報任何模型。請檢查設定並點擊「探索」。",
       "loadingCatalog": "正在載入 {provider} 模型…",
       "stale": "{provider} 模型目錄已過時。點擊「探索」以重新整理。"
-    },
-    "claude": {
-      "promptSuggestions": {},
-      "responseStyle": {}
     },
     "codex": {
       "installationMethod": {},
@@ -831,17 +818,11 @@
       "name": "關閉分頁"
     },
     "slashCommands": {
-      "name": "命令與技能",
-      "desc": "管理儲存在 .claude/commands/ 和 .claude/skills/ 中的 Vault 級命令與技能。由 /名稱 觸發。"
+      "name": "命令與技能"
     },
     "hiddenSlashCommands": {
       "name": "隱藏命令與技能",
-      "desc": "從下拉選單中隱藏特定的命令與技能。適用於隱藏與 Kirodian 無關的 Claude Code 項目。每行輸入一個名稱，無需前導斜線。",
       "placeholder": "commit\nbuild\ntest"
-    },
-    "claudeSafeMode": {
-      "name": "安全模式",
-      "desc": "啟用 Safe 開關時使用的權限模式。"
     },
     "executionTarget": {
       "installationMethod": {
