@@ -22,6 +22,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Document in the README the context that is sent with a message (selected text, selected browser text, selected Canvas nodes, the open note) and what the Excluded tags setting does (#185).
 
+### Fixed
+
+- Fix the prompt sent to the agent: it now says Kirodian instead of Claudian, and no longer tells the agent to use `claudian_*` session tools that Kiro is not given (#220).
+
 ## [0.6.0] - 2026-12-20
 
 ### Upgrade notes
