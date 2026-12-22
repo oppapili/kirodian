@@ -303,7 +303,7 @@
       "persistDenySession": "Toujours refuser dans cette session : {resource}",
       "persistDenyWorkspace": "Toujours refuser dans cet espace de travail : {resource}",
       "persistDenyUser": "Toujours refuser dans tous les espaces de travail : {resource}",
-      "persistHint": "Les règles « toujours » sont enregistrées par kiro-cli : « session » dure jusqu'à la fin de la session, « espace de travail » est conservé dans ~/.kiro/workspace-roots/<hash>/permissions.yaml et « tous les espaces de travail » dans ~/.kiro/settings/permissions.yaml. Supprimez la règle de ce fichier pour l'annuler.",
+      "persistHint": "Les règles « toujours » sont enregistrées par kiro-cli : « session » dure jusqu'à la fin de la session, « espace de travail » est conservé dans ~/.kiro/workspace-roots/<hash>/permissions.yaml et « tous les espaces de travail » dans ~/.kiro/settings/permissions.yaml. Pour l'annuler, supprimez la règle de ce fichier à la main. Les paramètres de Kirodian affichent les règles chargées en lecture seule.",
       "diffMoreLines": "… {count} lignes de plus",
       "diffNewContentOnly": "Seul le nouveau contenu est affiché, pas le contenu actuel du fichier.",
       "runCommand": "Exécuter la commande : {pattern}",
@@ -774,6 +774,33 @@
           "failed": "échec"
         },
         "mcpFailedNotice": "Échec de connexion des serveurs MCP : {servers}"
+      },
+      "permissionRules": {
+        "title": "Règles d'autorisation",
+        "load": "Recharger",
+        "loading": "Chargement...",
+        "desc": "Liste en lecture seule des règles d'autorisation chargées par la dernière session Kiro V3, telles que kiro-cli les signale. Elle montre les règles chargées au démarrage de cette session, pas le contenu actuel du fichier. Kirodian ne peut pas supprimer une règle ; modifiez le fichier indiqué avec chaque règle. Elle utilise une méthode de kiro-cli que kiro-cli ne publie pas (vérifiée uniquement sur kiro-cli 3.13.0) et peut cesser de fonctionner avec d'autres versions.",
+        "noSession": "Aucune session connue pour l'instant. Démarrez une fois une conversation avec le moteur V3, puis cliquez sur Recharger.",
+        "none": "kiro-cli ne signale aucune règle d'autorisation pour cette session.",
+        "failed": "Impossible de lire les règles : {message}. Ce kiro-cli ne propose peut-être pas cette méthode, car kiro-cli ne la publie pas.",
+        "unexpected": "kiro-cli a répondu sous une forme que Kirodian ne connaît pas ; les règles ne peuvent pas être affichées.",
+        "exclude": "Sauf : {targets}",
+        "editFile": "Pour la supprimer, modifiez ce fichier à la main : {source}",
+        "source": "Source : {source}",
+        "noteBuiltIn": "Intégrée à kiro-cli ou issue du profil de l'agent. Ces règles ne peuvent pas être supprimées ici.",
+        "noteOrganization": "Définie par votre organisation. Ces règles ne peuvent pas être supprimées ici.",
+        "scope": {
+          "kiro": "Intégrée",
+          "user": "Tous les espaces de travail (utilisateur)",
+          "agent": "Profil de l'agent",
+          "workspace": "Cet espace de travail",
+          "administration": "Organisation"
+        },
+        "effect": {
+          "allow": "autoriser",
+          "deny": "refuser",
+          "ask": "demander"
+        }
       },
       "environment": {
         "name": "Variables d'environnement de Kiro",
