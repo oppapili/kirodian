@@ -18,12 +18,19 @@ import { getChatSettingsSnapshot } from '@/features/chat/ChatSettings';
 import { ComposerContextTray } from '@/features/chat/composer/ComposerContextTray';
 import { ComposerInfoRow } from '@/features/chat/composer/ComposerInfoRow';
 import { ComposerPromptSuggestion } from '@/features/chat/composer/ComposerPromptSuggestion';
+import { ContextInspector } from '@/features/chat/composer/ContextInspector';
+import {
+  createLinkedContentInspectorSource,
+  createMentionInspectorSource,
+} from '@/features/chat/composer/ContextInspectorSources';
+import { ContextInspectorView } from '@/features/chat/composer/ContextInspectorView';
 import { appendDroppedFileMentions, isDroppedFileExcluded } from '@/features/chat/composer/droppedFileMentions';
 import { FileContextManager } from '@/features/chat/composer/FileContextManager';
 import { ImageContextManager } from '@/features/chat/composer/ImageContextManager';
 import { MainChatComposerDropdown } from '@/features/chat/composer/MainChatComposerDropdown';
 import { installTextareaSizing } from '@/features/chat/composer/textareaSizing';
 import { createInputToolbar } from '@/features/chat/composer/toolbar/InputToolbar';
+import type { LinkedContentController } from '@/features/chat/linked-content';
 import { NavigationSidebar } from '@/features/chat/navigation/NavigationSidebar';
 import { ProjectChip } from '@/features/chat/projects/ProjectChip';
 import { getSessionProviderId } from '@/features/chat/sessions/sessionProvider';
@@ -89,6 +96,40 @@ function buildContextManagers(
   );
   options.registerCleanup('tab image context manager', () => imageContextManager.destroy());
   return { fileContextManager, imageContextManager, linkedContentController };
+}
+
+/** Lists what the next send carries: tray chips, the Linked content Note with its Backlinks, and `@` references. */
+function registerContextInspector(
+  inspector: ContextInspector,
+  contextTray: ComposerContextTray,
+  linkedContentController: LinkedContentController,
+  core: TabRuntimeCore,
+  plugin: TabRuntimeConstructionContext['plugin'],
+  infoRow: ComposerInfoRow,
+  options: TabRuntimeConstructionContext,
+): void {
+  const { dom } = core;
+  inspector.register({ id: 'context-tray', collect: () => contextTray.inspectorEntries() });
+  inspector.register(createLinkedContentInspectorSource({
+    app: plugin.app,
+    controller: linkedContentController,
+    getBacklinkSettings: () => ({
+      enabled: plugin.settings.backlinkContext,
+      limit: plugin.settings.backlinkContextLimit,
+    }),
+    getExcludedTags: () => plugin.settings.excludedTags,
+  }));
+  inspector.register(createMentionInspectorSource({
+    app: plugin.app,
+    getText: () => dom.inputEl.value,
+    getExcludedTags: () => plugin.settings.excludedTags,
+  }));
+  options.registerCleanup('tab context inspector link', linkedContentController.subscribe(() => inspector.notifyChanged()));
+  const onInput = (): void => inspector.notifyChanged();
+  dom.inputEl.addEventListener('input', onInput);
+  options.registerCleanup('tab context inspector input', () => dom.inputEl.removeEventListener('input', onInput));
+  const view = new ContextInspectorView(infoRow.inspectorSlotEl, inspector);
+  options.registerCleanup('tab context inspector view', () => view.destroy());
 }
 
 function buildComposerDropdown(
@@ -391,8 +432,11 @@ export function buildTabRuntimeUI(
     'tab textarea sizing',
     installTextareaSizing(dom.inputEl),
   );
+  const contextInspector = new ContextInspector();
+  options.registerCleanup('tab context inspector', () => contextInspector.destroy());
   const contextTray = new ComposerContextTray(dom.contextRowEl, {
     onDidChange: () => {
+      contextInspector.notifyChanged();
       runtimeRef.current()?.renderer.scrollToBottomIfNeeded();
       runtimeRef.current()?.ui.promptSuggestion.refresh();
     },
@@ -417,6 +461,7 @@ export function buildTabRuntimeUI(
     onUserModified,
     runtimeRef,
   );
+  registerContextInspector(contextInspector, contextTray, contextManagers.linkedContentController, core, plugin, infoRow, options);
   const catalogInfo = core.providerCatalogResolver();
   const composerDropdown = buildComposerDropdown(
     core,
