@@ -60,6 +60,13 @@ describe('getInlineEditSystemPrompt', () => {
     }
   });
 
+  it('names Kirodian and never Claudian', () => {
+    const prompt = getInlineEditSystemPrompt('/vault');
+
+    expect(prompt).toContain('You are Kirodian, an editor');
+    expect(prompt).not.toMatch(/claudian/i);
+  });
+
   it('uses provider-neutral read-only tool guidance with one path-resolution rule', () => {
     const prompt = getInlineEditSystemPrompt('/vault');
 
