@@ -303,7 +303,7 @@
       "persistDenySession": "Always deny in this session: {resource}",
       "persistDenyWorkspace": "Always deny in this workspace: {resource}",
       "persistDenyUser": "Always deny in all workspaces: {resource}",
-      "persistHint": "Always rules are saved by kiro-cli: \"session\" lasts until the session ends, \"workspace\" is kept in ~/.kiro/workspace-roots/<hash>/permissions.yaml, and \"all workspaces\" in ~/.kiro/settings/permissions.yaml. Remove the rule from that file to undo it.",
+      "persistHint": "Always rules are saved by kiro-cli: \"session\" lasts until the session ends, \"workspace\" is kept in ~/.kiro/workspace-roots/<hash>/permissions.yaml, and \"all workspaces\" in ~/.kiro/settings/permissions.yaml. To undo it, delete the rule from that file by hand. Kirodian's settings list the loaded rules read-only.",
       "diffMoreLines": "… {count} more lines",
       "diffNewContentOnly": "Only the new content is shown; the current content of the file is not.",
       "runCommand": "Run command: {pattern}",
@@ -782,6 +782,33 @@
           "failed": "failed"
         },
         "mcpFailedNotice": "MCP servers failed to connect: {servers}"
+      },
+      "permissionRules": {
+        "title": "Permission rules",
+        "load": "Reload",
+        "loading": "Loading...",
+        "desc": "Read-only list of the permission rules the latest Kiro V3 session loaded, as reported by kiro-cli. It shows the rules loaded when that session started, not the current file contents. Kirodian cannot remove a rule; edit the file shown with each rule. This uses a kiro-cli method that kiro-cli does not publish (checked only on kiro-cli 3.13.0), so it may stop working in other versions.",
+        "noSession": "No session is known yet. Start a chat on the V3 engine once, then press Reload.",
+        "none": "kiro-cli reports no permission rules for this session.",
+        "failed": "Could not read the rules: {message}. This kiro-cli may not provide this method, because kiro-cli does not publish it.",
+        "unexpected": "kiro-cli answered in a shape Kirodian does not know, so the rules cannot be shown.",
+        "exclude": "Except: {targets}",
+        "editFile": "To remove it, edit this file by hand: {source}",
+        "source": "Source: {source}",
+        "noteBuiltIn": "Built in to kiro-cli or from the agent profile. These rules cannot be removed here.",
+        "noteOrganization": "Set by your organization. These rules cannot be removed here.",
+        "scope": {
+          "kiro": "Built in",
+          "user": "All workspaces (user)",
+          "agent": "Agent profile",
+          "workspace": "This workspace",
+          "administration": "Organization"
+        },
+        "effect": {
+          "allow": "allow",
+          "deny": "deny",
+          "ask": "ask"
+        }
       },
       "environment": {
         "name": "Kiro environment variables",

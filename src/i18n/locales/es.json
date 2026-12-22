@@ -303,7 +303,7 @@
       "persistDenySession": "Denegar siempre en esta sesión: {resource}",
       "persistDenyWorkspace": "Denegar siempre en este espacio de trabajo: {resource}",
       "persistDenyUser": "Denegar siempre en todos los espacios de trabajo: {resource}",
-      "persistHint": "kiro-cli guarda las reglas «siempre»: «sesión» dura hasta que termina la sesión, «espacio de trabajo» se guarda en ~/.kiro/workspace-roots/<hash>/permissions.yaml y «todos los espacios de trabajo» en ~/.kiro/settings/permissions.yaml. Elimine la regla de ese archivo para deshacerla.",
+      "persistHint": "kiro-cli guarda las reglas «siempre»: «sesión» dura hasta que termina la sesión, «espacio de trabajo» se guarda en ~/.kiro/workspace-roots/<hash>/permissions.yaml y «todos los espacios de trabajo» en ~/.kiro/settings/permissions.yaml. Para deshacerla, elimine la regla de ese archivo a mano. Los ajustes de Kirodian muestran las reglas cargadas en solo lectura.",
       "diffMoreLines": "… {count} líneas más",
       "diffNewContentOnly": "Solo se muestra el contenido nuevo, no el contenido actual del archivo.",
       "runCommand": "Ejecutar comando: {pattern}",
@@ -782,6 +782,33 @@
           "failed": "falló"
         },
         "mcpFailedNotice": "Error al conectar los servidores MCP: {servers}"
+      },
+      "permissionRules": {
+        "title": "Reglas de permisos",
+        "load": "Recargar",
+        "loading": "Cargando...",
+        "desc": "Lista de solo lectura de las reglas de permisos que cargó la sesión Kiro V3 más reciente, según informa kiro-cli. Muestra las reglas cargadas al iniciar esa sesión, no el contenido actual del archivo. Kirodian no puede eliminar una regla; edite el archivo indicado en cada regla. Usa un método de kiro-cli que kiro-cli no publica (comprobado solo en kiro-cli 3.13.0), por lo que puede dejar de funcionar en otras versiones.",
+        "noSession": "Aún no se conoce ninguna sesión. Inicie un chat con el motor V3 una vez y pulse Recargar.",
+        "none": "kiro-cli no informa de reglas de permisos para esta sesión.",
+        "failed": "No se pudieron leer las reglas: {message}. Es posible que este kiro-cli no ofrezca este método, porque kiro-cli no lo publica.",
+        "unexpected": "kiro-cli respondió con una forma que Kirodian no conoce, así que no se pueden mostrar las reglas.",
+        "exclude": "Excepto: {targets}",
+        "editFile": "Para eliminarla, edite este archivo a mano: {source}",
+        "source": "Origen: {source}",
+        "noteBuiltIn": "Integrada en kiro-cli o procedente del perfil del agente. Estas reglas no se pueden eliminar aquí.",
+        "noteOrganization": "Definida por su organización. Estas reglas no se pueden eliminar aquí.",
+        "scope": {
+          "kiro": "Integrada",
+          "user": "Todos los espacios de trabajo (usuario)",
+          "agent": "Perfil del agente",
+          "workspace": "Este espacio de trabajo",
+          "administration": "Organización"
+        },
+        "effect": {
+          "allow": "permitir",
+          "deny": "denegar",
+          "ask": "preguntar"
+        }
       },
       "environment": {
         "name": "Variables de entorno de Kiro",
