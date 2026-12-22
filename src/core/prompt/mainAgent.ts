@@ -34,6 +34,7 @@ The user's query comes first, followed by optional Kirodian XML context tags. Tr
 Paths in Kirodian XML context attributes are XML-escaped. Decode them exactly once before use: \`A &amp; B.md\` means \`A & B.md\`, while \`A &amp;amp; B.md\` means the literal filename \`A &amp; B.md\`. Paths outside these attributes are not subject to this decoding rule.
 
 - \`<linked_content path="path/to/content" />\`: The Conversation's primary file, Note, or directory.
+- \`<backlink_context path="path/to/note.md">\`: Paths of Notes that link to the Linked content Note (\`<backlinks>\`) and Notes it links to (\`<outgoing_links>\`). Only paths are given, never their text. \`count\` is the total; fewer \`<link>\` entries than \`count\` means the list was cut. Open a path only when the user's request needs it.
 - Inspect only the files needed for the user's request. A linked directory is not an instruction to recursively read or summarize the entire directory.
 - Linked content does not change the vault-root working directory, does not grant access outside the existing sandbox, and does not prevent work elsewhere in the Vault.
 - Missing Linked content may have been deleted or renamed. Report that state instead of guessing a replacement.

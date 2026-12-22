@@ -473,6 +473,14 @@
       "name": "Excluded tags",
       "desc": "Notes with these tags are not sent as context by Kirodian: the open note, selected text, files you pick, @ mentions, dropped files, inline edit and Canvas nodes (one per line, without #). The agent can still read these files itself; Kirodian cannot stop that."
     },
+    "backlinkContext": {
+      "name": "Backlink context",
+      "desc": "Adds the paths of notes that link to the linked note, and of notes it links to, to your message. Only paths are sent, not note text. Applies only when the linked content is a .md note. The Excluded tags setting applies: a note with an excluded tag is left out of the list. Off by default."
+    },
+    "backlinkContextLimit": {
+      "name": "Backlink context limit",
+      "desc": "Most paths listed for each of backlinks and outgoing links ({min}-{max}). Links beyond the limit are counted but not listed."
+    },
     "mediaFolder": {
       "name": "Media folder",
       "desc": "Folder containing attachments/images. When notes use ![[image.jpg]], the agent will look here. Leave empty for vault root."

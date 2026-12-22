@@ -473,6 +473,14 @@
       "name": "Ausgeschlossene Tags",
       "desc": "Notizen mit diesen Tags sendet Kirodian nicht als Kontext: geöffnete Notiz, markierter Text, gewählte Dateien, @-Erwähnungen, abgelegte Dateien, Inline-Bearbeitung und Canvas-Knoten (eines pro Zeile, ohne #). Der Agent kann diese Dateien weiterhin selbst lesen; Kirodian kann das nicht verhindern."
     },
+    "backlinkContext": {
+      "name": "Backlink-Kontext",
+      "desc": "Fügt der Nachricht die Pfade der Notizen hinzu, die auf die verknüpfte Notiz verweisen, und der Notizen, auf die sie verweist. Es werden nur Pfade gesendet, kein Notiztext. Nur für verknüpfte .md-Notizen. Die Einstellung „Ausgeschlossene Tags“ gilt hier: Notizen mit einem ausgeschlossenen Tag fehlen in der Liste. Standardmäßig aus."
+    },
+    "backlinkContextLimit": {
+      "name": "Limit für Backlink-Kontext",
+      "desc": "Höchstzahl der Pfade je Richtung ({min}–{max}). Weitere Links werden nur gezählt."
+    },
     "mediaFolder": {
       "name": "Medienordner",
       "desc": "Ordner mit Anhängen/Bildern. Wenn Notizen ![[image.jpg]] verwenden, sucht der Agent hier. Leer lassen für Vault-Stammverzeichnis."

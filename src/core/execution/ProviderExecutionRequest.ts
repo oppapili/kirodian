@@ -1,3 +1,4 @@
+import type { BacklinkContext } from '@/core/prompt/BacklinkContext';
 import type { BrowserSelectionContext } from '@/core/prompt/browserContext';
 import type { CanvasSelectionContext } from '@/core/prompt/canvasContext';
 import type { EditorSelectionContext } from '@/core/prompt/editorContext';
@@ -35,6 +36,8 @@ export interface ProviderExecutionContext {
   readonly selections?: readonly ProviderSelectionSnapshot[];
   readonly sessionReferences?: readonly ProviderSessionReference[];
   readonly linkedContent?: ProviderLinkedContentContext;
+  /** Link paths of the Linked content Note, captured at submission when Backlink context is on. */
+  readonly backlinkContext?: BacklinkContext;
 }
 
 /**

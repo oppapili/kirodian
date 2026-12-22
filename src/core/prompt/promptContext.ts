@@ -7,6 +7,7 @@
 import type { ProviderExecutionContext, ProviderSessionReference } from '@/core/execution/ProviderExecutionRequest';
 import { decodeSessionMessage } from '@/core/session-tools/sessionMessageEnvelope';
 
+import { formatBacklinkContext } from './BacklinkContext';
 import { appendBrowserContext } from './browserContext';
 import { appendCanvasContext } from './canvasContext';
 import { appendEditorContext } from './editorContext';
@@ -23,7 +24,7 @@ export const KIRODIAN_INSTRUCTIONS_TAG = 'kirodian_instructions';
  * Matches: linked_note/current_note, editor_selection (with attributes), editor_cursor (with attributes),
  * context_files, canvas_selection, browser_selection, kirodian_instructions
  */
-const XML_CONTEXT_PATTERN = /\n\n<(?:linked_content|linked_note|current_note|editor_selection|editor_cursor|context_files|context_sessions|canvas_selection|browser_selection|kirodian_instructions)[\s>]/;
+const XML_CONTEXT_PATTERN = /\n\n<(?:linked_content|backlink_context|linked_note|current_note|editor_selection|editor_cursor|context_files|context_sessions|canvas_selection|browser_selection|kirodian_instructions)[\s>]/;
 const BRACKET_CONTEXT_PATTERN = /\n\[(?:Current note|Editor selection from|Browser selection from|Canvas selection from)\b/;
 
 export function formatLinkedContent(contentPath: string): string {
@@ -101,6 +102,7 @@ export function extractUserQuery(prompt: string): string {
   return prompt
     .replace(/<(?:linked_content|linked_note|current_note)(?:\s[^>]*)?\s*\/>\s*/g, '')
     .replace(/<(linked_content|linked_note|current_note)(?:\s[^>]*)?>[\s\S]*?<\/\1>\s*/g, '')
+    .replace(/<backlink_context[\s\S]*?<\/backlink_context>\s*/g, '')
     .replace(/<editor_selection[\s\S]*?<\/editor_selection>\s*/g, '')
     .replace(/<editor_cursor[\s\S]*?<\/editor_cursor>\s*/g, '')
     .replace(/<context_sessions>[\s\S]*?<\/context_sessions>\s*/g, '')
@@ -157,11 +159,14 @@ function appendSelectionContexts(prompt: string, context?: ProviderExecutionCont
 
 /**
  * Appends a request's captured context in the order every provider sends it:
- * Linked content, selections, then session references.
+ * Linked content, its link paths, selections, then session references.
  */
 export function appendExecutionContext(prompt: string, context?: ProviderExecutionContext): string {
   if (context?.linkedContent) {
     prompt = `${prompt}\n\n${formatLinkedContent(context.linkedContent.path)}`;
+  }
+  if (context?.backlinkContext) {
+    prompt = `${prompt}\n\n${formatBacklinkContext(context.backlinkContext)}`;
   }
   return appendSessionReferences(appendSelectionContexts(prompt, context), context?.sessionReferences);
 }

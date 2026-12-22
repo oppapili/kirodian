@@ -6,6 +6,7 @@ import { createFixture, deferred, waitForCall } from '@test/helpers/ChatInputHar
 import { conversationRecord } from '@test/helpers/features/chat/ConversationFixture';
 import { createProjectsFake, projectRecord } from '@test/helpers/features/chat/ProjectsFake';
 import { testDate } from '@test/helpers/testClock';
+import { vaultFile } from '@test/helpers/vaultEntries';
 import { Notice } from 'obsidian';
 
 import type { ConversationBranchResult, ProviderExecutionErrorEvent, ProviderExecutionEvent } from '@/core/execution';
@@ -339,6 +340,53 @@ describe('MainTurnExecution', () => {
       context: expect.objectContaining({
         linkedContent: { path: 'note.md' },
       }),
+    });
+  });
+
+  describe('Backlink context', () => {
+    const resolvedLinks = { 'other.md': { 'note.md': 1 }, 'note.md': { 'next.md': 1 } };
+
+    async function submit(settings: Record<string, unknown>, linkedPath: string) {
+      const fixture = await createFixture();
+      Object.assign(fixture.plugin.settings, settings);
+      Object.assign(fixture.plugin.app.metadataCache.resolvedLinks, resolvedLinks);
+      fixture.linkedContentController.lock(linkedPath);
+      await fixture.controller.sendMessage({ content: 'ask' });
+      return fixture.native.requests[0];
+    }
+
+    it('should capture the link paths of the Linked content note when the setting is on', async () => {
+      const request = await submit({ backlinkContext: true, backlinkContextLimit: 20 }, 'note.md');
+      expect(request.context?.backlinkContext).toMatchObject({
+        path: 'note.md', backlinks: ['other.md'], outgoingLinks: ['next.md'],
+      });
+    });
+
+    it('should capture nothing when the setting is off', async () => {
+      const request = await submit({ backlinkContext: false, backlinkContextLimit: 20 }, 'note.md');
+      expect(request.context).not.toHaveProperty('backlinkContext');
+    });
+
+    it('should leave out notes that have an Excluded tags tag', async () => {
+      const fixture = await createFixture();
+      Object.assign(fixture.plugin.settings, {
+        backlinkContext: true, backlinkContextLimit: 20, excludedTags: ['private'],
+      });
+      Object.assign(fixture.plugin.app.metadataCache.resolvedLinks, resolvedLinks);
+      vi.spyOn(fixture.plugin.app.vault, 'getAbstractFileByPath').mockImplementation(path => vaultFile(path));
+      vi.spyOn(fixture.plugin.app.metadataCache, 'getFileCache').mockImplementation(file => (
+        file?.path === 'other.md' ? { tags: [{ tag: '#private', position: {} as never }] } : {}
+      ));
+      fixture.linkedContentController.lock('note.md');
+      await fixture.controller.sendMessage({ content: 'ask' });
+      expect(fixture.native.requests[0].context?.backlinkContext).toMatchObject({
+        backlinks: [], backlinkCount: 0, outgoingLinks: ['next.md'],
+      });
+    });
+
+    it('should capture nothing for a folder', async () => {
+      const request = await submit({ backlinkContext: true, backlinkContextLimit: 20 }, 'Projects');
+      expect(request.context).not.toHaveProperty('backlinkContext');
     });
   });
 

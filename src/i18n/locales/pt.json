@@ -473,6 +473,14 @@
       "name": "Tags excluídas",
       "desc": "As notas com estas etiquetas não são enviadas como contexto pelo Kirodian: nota aberta, texto selecionado, arquivos escolhidos, menções @, arquivos soltos, edição em linha e nós do Canvas (uma por linha, sem #). O agente ainda pode ler esses arquivos por conta própria; o Kirodian não pode impedir isso."
     },
+    "backlinkContext": {
+      "name": "Contexto de backlinks",
+      "desc": "Adiciona à mensagem os caminhos das notas que apontam para a nota vinculada e das notas para as quais ela aponta. Só caminhos são enviados, não o texto. Apenas para nota .md vinculada. A configuração de tags excluídas se aplica aqui: notas com uma tag excluída ficam fora da lista. Desativado por padrão."
+    },
+    "backlinkContextLimit": {
+      "name": "Limite do contexto de backlinks",
+      "desc": "Máximo de caminhos por direção ({min}-{max}). Links além do limite são só contados."
+    },
     "mediaFolder": {
       "name": "Pasta de mídia",
       "desc": "Pasta contendo anexos/imagens. Quando notas usam ![[image.jpg]], o agente procurará aqui. Deixe vazio para a raiz do repositório."
