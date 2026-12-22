@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 ### Added
 
 - Add the permission mode **Accept file changes** (V3 only): file edits in the vault run without asking, shell commands still ask (#187).
+- List the permission rules kiro-cli loaded, read-only, in **Settings -> Kirodian -> Kiro -> Permission rules** (V3 only). It uses a kiro-cli method that kiro-cli does not publish (checked on 3.13.0), and removal stays a manual edit of the file shown (#189).
 
 ### Fixed
 

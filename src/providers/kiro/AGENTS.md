@@ -99,6 +99,10 @@ transport in `src/providers/acp/` and keeps Kiro-specific policy here.
   conversation: `deleteOwned` checks it right before the request. `session/delete` removes
   the V3 session folder only, and returns `{}` for an id it does not know (a V2 id is a
   silent no-op), so never offer it for V2 sessions (3.10.2).
+- V3 permission rules (#189): `_kiro/permissions/list` is not in `extensionMethods` (unpublished,
+  seen on 3.13.0), needs a `sessionId` and answers for that session only. Call it only after
+  `session/list` shows the id, because `session/load` of an unknown id creates an empty session
+  (3.13.0). The settings list is read-only; Kirodian never reads or writes `permissions.yaml`.
 - Recognize subagent spawns by `_meta.kiro` (V2 `toolName: "subagent"`, V3
   `kind: "agent-subtask"`), never by `title`, which varies per call.
 - Kiro streams session updates over standard ACP `session/update` (no `x.ai/*`

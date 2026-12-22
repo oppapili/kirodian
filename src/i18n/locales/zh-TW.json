@@ -303,7 +303,7 @@
       "persistDenySession": "在此工作階段中一律拒絕：{resource}",
       "persistDenyWorkspace": "在此工作區中一律拒絕：{resource}",
       "persistDenyUser": "在所有工作區中一律拒絕：{resource}",
-      "persistHint": "「一律」規則由 kiro-cli 儲存：「工作階段」持續到工作階段結束，「工作區」儲存在 ~/.kiro/workspace-roots/<hash>/permissions.yaml，「所有工作區」儲存在 ~/.kiro/settings/permissions.yaml。若要復原，請從該檔案刪除規則。",
+      "persistHint": "「一律」規則由 kiro-cli 儲存：「工作階段」持續到工作階段結束，「工作區」儲存在 ~/.kiro/workspace-roots/<hash>/permissions.yaml，「所有工作區」儲存在 ~/.kiro/settings/permissions.yaml。若要復原，請手動從該檔案刪除規則。Kirodian 的設定以唯讀方式列出已載入的規則。",
       "diffMoreLines": "… 還有 {count} 行",
       "diffNewContentOnly": "僅顯示新內容，不顯示檔案目前的內容。",
       "runCommand": "執行命令：{pattern}",
@@ -774,6 +774,33 @@
           "failed": "失敗"
         },
         "mcpFailedNotice": "MCP 伺服器連線失敗：{servers}"
+      },
+      "permissionRules": {
+        "title": "權限規則",
+        "load": "重新載入",
+        "loading": "載入中...",
+        "desc": "以唯讀方式列出最新 Kiro V3 工作階段載入的權限規則，內容來自 kiro-cli 的回報。顯示的是該工作階段啟動時載入的規則，而不是檔案目前的內容。Kirodian 無法刪除規則；請手動編輯每條規則所示的檔案。這裡使用的是 kiro-cli 未公開的方法（僅在 kiro-cli 3.13.0 上確認），在其他版本中可能失效。",
+        "noSession": "尚無已知的工作階段。請先以 V3 引擎開始一次聊天，然後按「重新載入」。",
+        "none": "kiro-cli 未回報此工作階段的權限規則。",
+        "failed": "無法讀取規則：{message}。由於 kiro-cli 未公開此方法，目前的 kiro-cli 可能不提供它。",
+        "unexpected": "kiro-cli 的回覆格式 Kirodian 無法辨識，因此無法顯示規則。",
+        "exclude": "例外：{targets}",
+        "editFile": "若要刪除，請手動編輯此檔案：{source}",
+        "source": "來源：{source}",
+        "noteBuiltIn": "kiro-cli 內建，或來自代理設定檔。這些規則無法在此刪除。",
+        "noteOrganization": "由您的組織設定。這些規則無法在此刪除。",
+        "scope": {
+          "kiro": "內建",
+          "user": "所有工作區（使用者）",
+          "agent": "代理設定檔",
+          "workspace": "此工作區",
+          "administration": "組織"
+        },
+        "effect": {
+          "allow": "允許",
+          "deny": "拒絕",
+          "ask": "詢問"
+        }
       },
       "environment": {
         "name": "Kiro 環境變數",

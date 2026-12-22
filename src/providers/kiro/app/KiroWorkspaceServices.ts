@@ -22,6 +22,7 @@ import { kiroSettingsTabRenderer } from '../ui/KiroSettingsTab';
 import { KiroCommandLoader } from './KiroCommandLoader';
 import { KiroCommandMetadataProbe } from './KiroCommandMetadataProbe';
 import { createKiroNativeSessionService, type KiroNativeSessionService } from './KiroNativeSessions';
+import { createKiroPermissionRulesService, type KiroPermissionRulesService } from './KiroPermissionRules';
 import { createKiroReplayLoader } from './KiroReplayLoader';
 
 export interface KiroWorkspaceServices extends ProviderWorkspaceServices {
@@ -41,6 +42,8 @@ export interface KiroWorkspaceServices extends ProviderWorkspaceServices {
   nativeSessions: KiroNativeSessionService;
   /** Latest MCP / steering / skills the V3 sessions reported; read by the settings tab. */
   loadedContextStore: KiroLoadedContextStore;
+  /** Reads the permission rules of the latest V3 session (read-only; see `createKiroPermissionRulesService`). */
+  permissionRules: KiroPermissionRulesService;
   prepareSettings(): Promise<void>;
   dispose(): Promise<void>;
 }
@@ -123,6 +126,7 @@ export async function createKiroWorkspaceServices(
   // + `.catch` keeps every failure off the UI thread and out of the session.
   void agentCatalogCoordinator.refresh().catch(() => {});
 
+  const loadedContextStore = new KiroLoadedContextStore();
   return {
     cliResolver: new KiroCLIResolver(),
     commandCatalog: new KiroCommandCatalog(),
@@ -133,7 +137,11 @@ export async function createKiroWorkspaceServices(
     modelCatalog,
     loadReplayHistory: createKiroReplayLoader(runtimeHost),
     nativeSessions: createKiroNativeSessionService(runtimeHost),
-    loadedContextStore: new KiroLoadedContextStore(),
+    loadedContextStore,
+    permissionRules: createKiroPermissionRulesService(
+      runtimeHost,
+      () => loadedContextStore.latest()?.sessionId,
+    ),
     refreshModelCatalog: context => modelCatalogCoordinator.refreshModelCatalog(context),
     refreshAgentCatalog: context => agentCatalogCoordinator.refresh(context),
     async prepareSettings() {

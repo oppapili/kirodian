@@ -31,6 +31,7 @@ import {
 } from '../settings';
 import { renderKiroLoadedContextSection } from './KiroLoadedContextSection';
 import { renderKiroNativeSessionsSection } from './KiroNativeSessionsSection';
+import { renderKiroPermissionRulesSection } from './KiroPermissionRulesSection';
 
 const KIRO_PROVIDER_ID = 'kiro' as const;
 
@@ -148,6 +149,7 @@ export const kiroSettingsTabRenderer: ProviderSettingsTabRenderer = {
             settings => { updateKiroProviderSettings(settings, { acpEngine: normalizeKiroACPEngine(value) }); },
           );
           nativeSessionsEl.toggleClass('claudian-hidden', normalizeKiroACPEngine(value) !== 'v3');
+          permissionRulesEl.toggleClass('claudian-hidden', normalizeKiroACPEngine(value) !== 'v3');
         }));
 
     // V3 only: `session/list` and `session/delete` exist on no other engine. The section follows
@@ -174,6 +176,11 @@ export const kiroSettingsTabRenderer: ProviderSettingsTabRenderer = {
     context.renderAgentSkillSettings(container, KIRO_PROVIDER_ID);
 
     renderKiroLoadedContextSection(container, workspace.loadedContextStore);
+
+    // V3 only: `_kiro/permissions/list` is answered by no other engine.
+    const permissionRulesEl = container.createDiv();
+    renderKiroPermissionRulesSection(permissionRulesEl, workspace.permissionRules);
+    permissionRulesEl.toggleClass('claudian-hidden', getKiroProviderSettings(settingsBag).acpEngine !== 'v3');
 
     renderEnvironmentSettingsSection({
       container,
