@@ -319,6 +319,25 @@
       "collapse": "{label} - click to collapse"
     },
     "removeItem": "Remove {item}",
+    "contextInspector": {
+      "title": "Context",
+      "button": "Context ({count})",
+      "empty": "Nothing extra is attached to the next message.",
+      "kind": {
+        "note": "Note",
+        "backlinks": "Backlinks",
+        "mention": "@ reference",
+        "editorSelection": "Editor selection",
+        "browserSelection": "Browser selection",
+        "canvasSelection": "Canvas selection",
+        "image": "Image"
+      },
+      "size": {
+        "chars": "{count} chars",
+        "nodes": "{count} nodes",
+        "links": "{count} links"
+      }
+    },
     "agent": "Agent: {agent}",
     "images": {
       "unsupportedProvider": "Image attachments are not supported by this provider.",

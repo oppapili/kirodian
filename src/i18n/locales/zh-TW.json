@@ -319,6 +319,25 @@
       "collapse": "{label} - 點擊收合"
     },
     "removeItem": "移除{item}",
+    "contextInspector": {
+      "title": "上下文",
+      "button": "上下文 ({count})",
+      "empty": "下一則訊息不會附帶額外的上下文。",
+      "kind": {
+        "note": "筆記",
+        "backlinks": "反向連結",
+        "mention": "@ 引用",
+        "editorSelection": "編輯器選取範圍",
+        "browserSelection": "瀏覽器選取範圍",
+        "canvasSelection": "Canvas 選取範圍",
+        "image": "圖片"
+      },
+      "size": {
+        "chars": "{count} 個字元",
+        "nodes": "{count} 個節點",
+        "links": "{count} 個連結"
+      }
+    },
     "agent": "代理：{agent}",
     "images": {
       "unsupportedProvider": "此供應商不支援圖片附件。",

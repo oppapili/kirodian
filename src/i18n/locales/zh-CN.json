@@ -319,6 +319,25 @@
       "collapse": "{label} - 点击折叠"
     },
     "removeItem": "移除{item}",
+    "contextInspector": {
+      "title": "上下文",
+      "button": "上下文 ({count})",
+      "empty": "下一条消息不会附带额外的上下文。",
+      "kind": {
+        "note": "笔记",
+        "backlinks": "反向链接",
+        "mention": "@ 引用",
+        "editorSelection": "编辑器选区",
+        "browserSelection": "浏览器选区",
+        "canvasSelection": "Canvas 选区",
+        "image": "图片"
+      },
+      "size": {
+        "chars": "{count} 个字符",
+        "nodes": "{count} 个节点",
+        "links": "{count} 个链接"
+      }
+    },
     "agent": "代理：{agent}",
     "images": {
       "unsupportedProvider": "此提供商不支持图片附件。",

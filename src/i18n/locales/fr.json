@@ -319,6 +319,25 @@
       "collapse": "{label} - cliquer pour réduire"
     },
     "removeItem": "Retirer {item}",
+    "contextInspector": {
+      "title": "Contexte",
+      "button": "Contexte ({count})",
+      "empty": "Rien d'autre n'est joint au prochain message.",
+      "kind": {
+        "note": "Note",
+        "backlinks": "Rétroliens",
+        "mention": "Référence @",
+        "editorSelection": "Sélection de l'éditeur",
+        "browserSelection": "Sélection du navigateur",
+        "canvasSelection": "Sélection Canvas",
+        "image": "Image"
+      },
+      "size": {
+        "chars": "{count} caractères",
+        "nodes": "{count} nœuds",
+        "links": "{count} liens"
+      }
+    },
     "agent": "Agent : {agent}",
     "images": {
       "unsupportedProvider": "Ce fournisseur ne prend pas en charge les images jointes.",
