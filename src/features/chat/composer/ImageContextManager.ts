@@ -337,6 +337,7 @@ export class ImageContextManager {
       kind: 'image' as const,
       label: images.length === 1 ? t('chat.images.label') : t('chat.images.numbered', { number: index + 1 }),
       ariaLabel: t('chat.images.attachment', { name: image.name, size: this.formatSize(image.size) }),
+      inspect: { path: image.name, size: { unit: 'bytes', value: image.size } },
       onActivate: () => this.showFullImage(image),
       onRemove: () => {
         this.attachedImages.delete(id);

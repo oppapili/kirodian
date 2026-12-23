@@ -249,6 +249,10 @@ export class BrowserSelectionController {
         label,
         icon: 'globe',
         ariaLabel: label,
+        inspect: {
+          ...(this.storedSelection.url ? { path: this.storedSelection.url } : {}),
+          size: { unit: 'chars', value: this.storedSelection.selectedText.length },
+        },
         onRemove: () => {
           this.clear();
           this.onUserSelectionChanged?.();

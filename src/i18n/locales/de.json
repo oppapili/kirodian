@@ -319,6 +319,25 @@
       "collapse": "{label} - zum Einklappen klicken"
     },
     "removeItem": "{item} entfernen",
+    "contextInspector": {
+      "title": "Kontext",
+      "button": "Kontext ({count})",
+      "empty": "An die nächste Nachricht wird nichts Zusätzliches angehängt.",
+      "kind": {
+        "note": "Notiz",
+        "backlinks": "Backlinks",
+        "mention": "@-Verweis",
+        "editorSelection": "Editor-Auswahl",
+        "browserSelection": "Browser-Auswahl",
+        "canvasSelection": "Canvas-Auswahl",
+        "image": "Bild"
+      },
+      "size": {
+        "chars": "{count} Zeichen",
+        "nodes": "{count} Knoten",
+        "links": "{count} Links"
+      }
+    },
     "agent": "Agent: {agent}",
     "images": {
       "unsupportedProvider": "Dieser Anbieter unterstützt keine Bildanhänge.",

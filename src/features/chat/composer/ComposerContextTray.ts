@@ -1,5 +1,6 @@
 import { setIcon } from 'obsidian';
 
+import type { ContextInspectorEntry, ContextInspectorKind, ContextSize } from '@/features/chat/composer/ContextInspector';
 import {
   cancelScheduledAnimationFrame,
   scheduleAnimationFrame,
@@ -22,6 +23,8 @@ export interface ComposerContextItem {
   label: string;
   icon?: string;
   ariaLabel?: string;
+  /** What the Context inspector lists for this chip; a chip without it is not listed. */
+  inspect?: { path?: string; size: ContextSize };
   onActivate?: () => void;
   onRemove?: () => void;
 }
@@ -36,6 +39,13 @@ const SLOT_ORDER: readonly ComposerContextSlot[] = [
   'canvas-selection',
   'images',
 ];
+
+const SLOT_INSPECTOR_KIND: Record<ComposerContextSlot, ContextInspectorKind> = {
+  'editor-selection': 'editor-selection',
+  'browser-selection': 'browser-selection',
+  'canvas-selection': 'canvas-selection',
+  images: 'image',
+};
 
 const MAX_COLLAPSED_ROWS = 1;
 const ROW_OVERLAP_TOLERANCE = 1;
@@ -87,6 +97,20 @@ export class ComposerContextTray {
     if (!this.itemsBySlot.delete(slot)) return;
     this.expanded = false;
     this.render();
+  }
+
+  /** The chips the Context inspector lists, with the same remove action the chip has. */
+  inspectorEntries(): ContextInspectorEntry[] {
+    return SLOT_ORDER.flatMap(slot =>
+      (this.itemsBySlot.get(slot) ?? []).flatMap(item => item.inspect
+        ? [{
+          id: `${slot}:${item.id}`,
+          kind: SLOT_INSPECTOR_KIND[slot],
+          ...item.inspect,
+          ...(item.onRemove ? { onRemove: item.onRemove } : {}),
+        }]
+        : [])
+    );
   }
 
   refreshLayout(): void {

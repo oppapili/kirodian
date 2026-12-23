@@ -36,7 +36,7 @@ const shownDraft = (manager: TabManager) => manager.getActiveTab()!.controllers.
 async function linkedContentPlugin(paths: string[], overrides: ChatFeatureHostOverrides = {}) {
   const files = new Set(paths);
   const app = new App();
-  app.vault.getAbstractFileByPath = path => files.has(path) ? Object.assign(new TFile(), { path }) : null;
+  app.vault.getAbstractFileByPath = path => files.has(path) ? Object.assign(new TFile(), { path, stat: { ctime: 0, mtime: 0, size: 0 } }) : null;
   return { files, plugin: await conversationPlugin({ app, ...overrides }) };
 }
 

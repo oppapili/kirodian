@@ -319,6 +319,25 @@
       "collapse": "{label} - нажмите, чтобы свернуть"
     },
     "removeItem": "Удалить {item}",
+    "contextInspector": {
+      "title": "Контекст",
+      "button": "Контекст ({count})",
+      "empty": "К следующему сообщению ничего дополнительно не прикрепляется.",
+      "kind": {
+        "note": "Заметка",
+        "backlinks": "Обратные ссылки",
+        "mention": "Ссылка @",
+        "editorSelection": "Выделение в редакторе",
+        "browserSelection": "Выделение в браузере",
+        "canvasSelection": "Выделение на Canvas",
+        "image": "Изображение"
+      },
+      "size": {
+        "chars": "{count} симв.",
+        "nodes": "{count} узл.",
+        "links": "{count} ссыл."
+      }
+    },
     "agent": "Агент: {agent}",
     "images": {
       "unsupportedProvider": "Этот провайдер не поддерживает вложения изображений.",

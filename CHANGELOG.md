@@ -14,6 +14,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Add the **Context (N)** list under the input box. It shows what the next message carries (the open note, Backlink context, `@path` references, selected text, a browser selection, Canvas nodes and images) with each path, an approximate size and a remove button where one exists. Context left out by Excluded tags is not listed, and the text that is sent is not shown (#188).
 - Add the permission mode **Accept file changes** (V3 only): file edits in the vault run without asking, shell commands still ask (#187).
 - Add the opt-in **Backlink context** setting, which sends the paths of the open note's backlinks and outgoing links with your message. Notes with an Excluded tags tag are left out of the lists (#186).
 - List the permission rules kiro-cli loaded, read-only, in **Settings -> Kirodian -> Kiro -> Permission rules** (V3 only). It uses a kiro-cli method that kiro-cli does not publish (checked on 3.13.0), and removal stays a manual edit of the file shown (#189).
@@ -80,6 +81,7 @@ Read these before updating from 0.5.0.
 
 ### Security
 
+- Update `es-toolkit` (1.53.0 to 1.54.0, a dev dependency used only by tests) to resolve GHSA-mc5p-3gj7-h877, a code injection in `compat` `template`. It is not in the production bundle (#231).
 - Pin the `parse5` override to 8.1.1 (a transitive dev dependency of `jsdom`, with `entities` 6.0.1 to 9.0.0) to resolve GHSA-wp8c-jm64-5g84, a denial of service in surrogate-pair handling. It affects tests only and is not in the production bundle (#224).
 - Update `vite` (8.3.6 to 8.4.4, a transitive dependency of `vitest`) to resolve GHSA-p4f5-76q4-ffq7, a remote code execution in the Vite development server (#174).
 - Update `semver` (7.8.5 to 7.8.6, and 6.3.1 to 6.3.2 under `eslint-plugin-import`, `eslint-plugin-react` and `node-exports-info`) to resolve GHSA-rfgr-cjwv-66j6, a ReDoS in range parsing (#174).
