@@ -79,6 +79,7 @@ Read these before updating from 0.5.0.
 
 ### Security
 
+- Update `es-toolkit` (1.53.0 to 1.54.0, a dev dependency used only by tests) to resolve GHSA-mc5p-3gj7-h877, a code injection in `compat` `template`. It is not in the production bundle (#231).
 - Pin the `parse5` override to 8.1.1 (a transitive dev dependency of `jsdom`, with `entities` 6.0.1 to 9.0.0) to resolve GHSA-wp8c-jm64-5g84, a denial of service in surrogate-pair handling. It affects tests only and is not in the production bundle (#224).
 - Update `vite` (8.3.6 to 8.4.4, a transitive dependency of `vitest`) to resolve GHSA-p4f5-76q4-ffq7, a remote code execution in the Vite development server (#174).
 - Update `semver` (7.8.5 to 7.8.6, and 6.3.1 to 6.3.2 under `eslint-plugin-import`, `eslint-plugin-react` and `node-exports-info`) to resolve GHSA-rfgr-cjwv-66j6, a ReDoS in range parsing (#174).
