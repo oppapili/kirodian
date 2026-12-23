@@ -64,6 +64,12 @@ describe('locale files', () => {
     }
   });
 
+  it('does not tell the user to switch to V2 for rewind, which no engine supports', () => {
+    const offenders = Object.entries({ en, ...locales }).filter(([, tree]) =>
+      /rewind/i.test(flattenTranslations(tree as unknown as TranslationTree)['settings.kiro.acpEngine.desc']));
+    expect(offenders.map(([name]) => name)).toEqual([]);
+  });
+
   describe('Claude-derived wording', () => {
     const allLocales = Object.fromEntries(
       Object.entries({ en, ...locales }).map(([name, tree]) => [name, (tree as { default?: unknown }).default ?? tree])

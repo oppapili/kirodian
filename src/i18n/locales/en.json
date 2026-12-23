@@ -765,7 +765,7 @@
       "autonomousModeWarning": "Can run tools without asking for approval.",
       "acpEngine": {
         "name": "ACP engine",
-        "desc": "The kiro-cli engine Kirodian launches. V3 is the default. Conversations created with V3 cannot be opened with V2, and some features are not supported on V3 yet (see the README). Switch to V2 to use rewind. Safe mode follows your Kiro permission settings.",
+        "desc": "The kiro-cli engine Kirodian launches. V3 is the default. Conversations created with V3 cannot be opened with V2, and some features are not supported on V3 yet (see the README). Safe mode follows your Kiro permission settings.",
         "v2": "V2",
         "v3": "V3 (default)",
         "mismatch": "Kirodian selected the {selected} engine, but kiro-cli started the {actual} engine. Check the ACP engine setting. V3 needs kiro-cli 2.36 or later. To use V2, choose Settings -> Kirodian -> Kiro -> ACP engine -> V2.",
