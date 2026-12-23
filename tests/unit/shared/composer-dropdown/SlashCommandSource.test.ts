@@ -161,6 +161,16 @@ describe('SlashCommandSource', () => {
     source.destroy();
   });
 
+  it('hides a built-in command the provider has disabled, and no other', async () => {
+    const source = new SlashCommandSource({ providerId: 'kiro' });
+    source.setHiddenBuiltIns(new Set(['compact']));
+    const items = await source.load(match('/'), new AbortController().signal);
+    expect(items.map(item => item.id)).toEqual(expect.arrayContaining(['builtin:new']));
+    expect(items.map(item => item.id)).not.toContain('builtin:compact');
+    expect(source.resolveCommandKind('/compact', true)).toBeNull();
+    source.destroy();
+  });
+
   it('filters hidden provider commands and retries discovery only after explicit selection', async () => {
     const providerDiscovery = discovery({
       message: 'Could not load provider commands',

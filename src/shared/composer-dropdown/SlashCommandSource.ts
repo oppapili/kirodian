@@ -72,6 +72,7 @@ export class SlashCommandSource implements ComposerDropdownSource {
   private watchController: AbortController | null = null;
   private discoveryUnsubscribe: (() => void) | null = null;
   private hiddenCommands: ReadonlySet<string>;
+  private hiddenBuiltIns: ReadonlySet<string> = new Set();
   private includeBuiltIns: boolean;
   private readonly listeners = new Set<() => void>();
   private providerConfig: ProviderCommandDropdownConfig | null;
@@ -215,7 +216,7 @@ export class SlashCommandSource implements ComposerDropdownSource {
     const key = token.toLocaleLowerCase();
     if (this.includeBuiltIns && atInputStart && key.startsWith('/')) {
       const name = key.slice(1);
-      if (getBuiltInCommandsForDropdown(this.providerId ?? undefined).some(command =>
+      if (this.#builtInCommands().some(command =>
         [command.name, ...(command.aliases ?? [])].some(alias => alias.toLocaleLowerCase() === name))) {
         return 'command';
       }
@@ -231,6 +232,12 @@ export class SlashCommandSource implements ComposerDropdownSource {
   setBuiltInsEnabled(enabled: boolean): void {
     if (this.includeBuiltIns === enabled) return;
     this.includeBuiltIns = enabled;
+    this.notify();
+  }
+
+  /** Built-in command names (lowercase) the active provider does not support. */
+  setHiddenBuiltIns(names: ReadonlySet<string>): void {
+    this.hiddenBuiltIns = names;
     this.notify();
   }
 
@@ -261,6 +268,11 @@ export class SlashCommandSource implements ComposerDropdownSource {
     return () => this.listeners.delete(listener);
   }
 
+  #builtInCommands(): ReturnType<typeof getBuiltInCommandsForDropdown> {
+    return getBuiltInCommandsForDropdown(this.providerId ?? undefined)
+      .filter(command => !this.hiddenBuiltIns.has(command.name.toLocaleLowerCase()));
+  }
+
   #bindDiscovery(): void {
     if (this.watchController) this.#watchDiscovery();
     this.discoveryUnsubscribe = this.discovery?.subscribe(() => this.notify()) ?? null;
@@ -280,7 +292,7 @@ export class SlashCommandSource implements ComposerDropdownSource {
     const seen = new Set<string>();
 
     if (includeBuiltIns) {
-      for (const command of getBuiltInCommandsForDropdown(this.providerId ?? undefined)) {
+      for (const command of this.#builtInCommands()) {
         const key = command.name.toLocaleLowerCase();
         if (seen.has(key)) continue;
         for (const name of [command.name, ...(command.aliases ?? [])]) seen.add(name.toLocaleLowerCase());

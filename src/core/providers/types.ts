@@ -347,6 +347,7 @@ export interface ProviderChatUIConfig extends Omit<ProviderModelPolicy, 'permiss
   /**
    * Replaces the context-gauge tooltip's default advice to run `/compact` when usage nears the
    * limit. Return null to keep the default. Optional so providers whose `/compact` exists are unaffected.
+   * A non-null return also means the provider has no `/compact`, so the dropdown hides the built-in one.
    */
   getCompactAdvice?(settings: Record<string, unknown>): string | null;
 }
