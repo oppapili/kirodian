@@ -4,10 +4,10 @@ import { createTabSession } from '@test/helpers/ConversationPorts';
 
 import type { ClaudianSettings, UsageInfo } from '@/core/types';
 import type { ChatFeatureHost } from '@/features/chat/ChatFeatureHost';
-import { refreshTabContextUsage } from '@/features/chat/tabs/tabProviderUI';
+import { refreshTabContextUsage, syncComposerDropdownForProvider } from '@/features/chat/tabs/tabProviderUI';
 import type { AssembledTabRuntime } from '@/features/chat/tabs/types';
 
-function createTab(model: string, customContextLimits: Record<string, number>, usageOverrides: Partial<UsageInfo> = {}) {
+function createTab(model: string, customContextLimits: Record<string, number>, usageOverrides: Partial<UsageInfo> = {}, acpEngine?: 'v2' | 'v3') {
   const usage: UsageInfo = {
     model,
     inputTokens: 50_000,
@@ -32,7 +32,7 @@ function createTab(model: string, customContextLimits: Record<string, number>, u
     settings: {
       model,
       customContextLimits,
-      providerConfigs: { kiro: { enabled: true, discoveredModels: [], visibleModels: [] } },
+      providerConfigs: { kiro: { enabled: true, discoveredModels: [], visibleModels: [], ...(acpEngine ? { acpEngine } : {}) } },
     } as unknown as ClaudianSettings,
   } as ChatFeatureHost;
   return { tab, plugin, update };
@@ -72,5 +72,30 @@ describe('tab context usage projection', () => {
     refreshTabContextUsage(tab, plugin);
 
     expect(update).toHaveBeenLastCalledWith(expect.objectContaining({ model: reportedModel, contextWindow: 200_000, percentage: 25 }));
+  });
+});
+
+describe('built-in /compact in the composer dropdown', () => {
+  function sync(acpEngine: 'v2' | 'v3') {
+    const { tab, plugin } = createTab('kiro-model-a', {}, {}, acpEngine);
+    const setHiddenBuiltIns = vi.fn();
+    Object.assign(tab.ui, {
+      composerDropdown: {
+        setProviderId: vi.fn(),
+        clearProviderCatalog: vi.fn(),
+        setHiddenCommands: vi.fn(),
+        setHiddenBuiltIns,
+      },
+    });
+    syncComposerDropdownForProvider(tab, plugin);
+    return setHiddenBuiltIns;
+  }
+
+  it('hides /compact on V3, which has no such command', () => {
+    expect(sync('v3')).toHaveBeenLastCalledWith(new Set(['compact']));
+  });
+
+  it('keeps /compact on V2', () => {
+    expect(sync('v2')).toHaveBeenLastCalledWith(new Set());
   });
 });
