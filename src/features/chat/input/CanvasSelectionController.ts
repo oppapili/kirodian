@@ -193,6 +193,9 @@ export class CanvasSelectionController {
         label,
         icon: 'network',
         ariaLabel: label,
+        ...(this.storedSelection && nodeIds.length > 0
+          ? { inspect: { path: this.storedSelection.canvasPath, size: { unit: 'nodes' as const, value: nodeIds.length } } }
+          : {}),
         onRemove: () => {
           this.clear();
           this.onUserSelectionChanged?.();

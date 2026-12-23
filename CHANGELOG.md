@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Add the **Context (N)** list under the input box. It shows what the next message carries (the open note, Backlink context, `@path` references, selected text, a browser selection, Canvas nodes and images) with each path, an approximate size and a remove button where one exists. Context left out by Excluded tags is not listed, and the text that is sent is not shown (#188).
 - Add the permission mode **Accept file changes** (V3 only): file edits in the vault run without asking, shell commands still ask (#187).
 - Add the opt-in **Backlink context** setting, which sends the paths of the open note's backlinks and outgoing links with your message. Notes with an Excluded tags tag are left out of the lists (#186).
 - List the permission rules kiro-cli loaded, read-only, in **Settings -> Kirodian -> Kiro -> Permission rules** (V3 only). It uses a kiro-cli method that kiro-cli does not publish (checked on 3.13.0), and removal stays a manual edit of the file shown (#189).

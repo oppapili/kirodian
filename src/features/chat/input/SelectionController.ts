@@ -470,6 +470,10 @@ export class SelectionController {
         label,
         icon: 'text-select',
         ariaLabel: label,
+        inspect: {
+          path: this.storedSelection.notePath,
+          size: { unit: 'chars', value: this.storedSelection.selectedText.length },
+        },
         onRemove: () => {
           this.clear();
           this.onUserSelectionChanged?.();

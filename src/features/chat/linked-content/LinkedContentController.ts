@@ -91,6 +91,7 @@ export class LinkedContentController {
   private selector: LinkedContentSelector | null = null;
   private chip: LinkedContentChip | null = null;
   private destroyed = false;
+  private readonly changeListeners = new Set<() => void>();
 
   constructor(options: LinkedContentControllerOptions) {
     this.options = options;
@@ -99,6 +100,12 @@ export class LinkedContentController {
       getCachedVaultFiles: options.getCachedVaultFiles,
       getCachedVaultFolders: options.getCachedVaultFolders,
     });
+  }
+
+  /** Calls `listener` after the path or mode changes; returns an unsubscribe function. */
+  subscribe(listener: () => void): () => void {
+    this.changeListeners.add(listener);
+    return () => { this.changeListeners.delete(listener); };
   }
 
   getSnapshot(): LinkedContentSnapshot {
@@ -294,6 +301,7 @@ export class LinkedContentController {
   destroy(): void {
     if (this.destroyed) return;
     this.destroyed = true;
+    this.changeListeners.clear();
     this.activeSubmission = null;
     this.unmountWelcome();
     this.unmountInfoRow();
@@ -349,6 +357,7 @@ export class LinkedContentController {
     const presentation = this.#derivePresentation(snapshot.path);
     this.#renderSelector(snapshot, presentation);
     this.#renderChip(presentation);
+    for (const listener of [...this.changeListeners]) listener();
   }
 
   #renderSelector(

@@ -25,6 +25,8 @@ export interface ComposerInfoItem {
 export class ComposerInfoRow {
   private readonly linkedSlotEl: HTMLElement;
   private readonly projectSlotEl: HTMLElement;
+  /** Host of the Context inspector's button and list; its owner renders into it. */
+  readonly inspectorSlotEl: HTMLElement;
 
   constructor(private readonly containerEl: HTMLElement) {
     this.containerEl.addClass('claudian-input-info-row');
@@ -32,6 +34,7 @@ export class ComposerInfoRow {
       cls: 'claudian-input-info-linked claudian-input-info-project',
     });
     this.linkedSlotEl = this.containerEl.createDiv({ cls: 'claudian-input-info-linked' });
+    this.inspectorSlotEl = this.containerEl.createDiv({ cls: 'claudian-context-inspector' });
   }
 
   setLinkedContent(item: ComposerInfoItem | null): void {
@@ -45,6 +48,7 @@ export class ComposerInfoRow {
   destroy(): void {
     this.linkedSlotEl.empty();
     this.projectSlotEl.empty();
+    this.inspectorSlotEl.empty();
   }
 
   #renderSlot(slotEl: HTMLElement, item: ComposerInfoItem | null): void {

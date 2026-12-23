@@ -319,6 +319,25 @@
       "collapse": "{label} - クリックして折りたたむ"
     },
     "removeItem": "{item} を削除",
+    "contextInspector": {
+      "title": "コンテキスト",
+      "button": "コンテキスト ({count})",
+      "empty": "次のメッセージに付く追加の文脈はありません。",
+      "kind": {
+        "note": "ノート",
+        "backlinks": "バックリンク",
+        "mention": "@ 参照",
+        "editorSelection": "エディタの選択範囲",
+        "browserSelection": "ブラウザの選択範囲",
+        "canvasSelection": "Canvas の選択",
+        "image": "画像"
+      },
+      "size": {
+        "chars": "{count} 文字",
+        "nodes": "{count} ノード",
+        "links": "{count} リンク"
+      }
+    },
     "agent": "エージェント：{agent}",
     "images": {
       "unsupportedProvider": "このプロバイダーは画像添付に対応していません。",
