@@ -86,6 +86,10 @@ export class MainChatComposerDropdown {
     this.slashSource.setBuiltInsEnabled(enabled);
   }
 
+  setHiddenBuiltIns(names: ReadonlySet<string>): void {
+    this.slashSource.setHiddenBuiltIns(names);
+  }
+
   setHiddenCommands(commands: ReadonlySet<string>): void {
     this.slashSource.setHiddenCommands(commands);
   }

@@ -34,6 +34,10 @@ export function syncComposerDropdownForProvider(
   }
 
   dropdown.setHiddenCommands(getHiddenCommandSet(plugin.settings));
+  // A provider that replaces the /compact advice has no /compact command to offer.
+  const hasCompact = !providerId
+    || ProviderRegistry.getChatUIConfig(providerId).getCompactAdvice?.(getSessionSettingsSnapshot(tab.session.runtime, plugin)) == null;
+  dropdown.setHiddenBuiltIns(new Set(hasCompact ? [] : ['compact']));
 }
 
 export function invalidateTabProviderCommands(
