@@ -746,7 +746,7 @@
       "autonomousModeWarning": "Peut exécuter des outils sans demander d'approbation.",
       "acpEngine": {
         "name": "Moteur ACP",
-        "desc": "Le moteur kiro-cli que Kirodian lance. V3 est le moteur par défaut. Les conversations créées avec V3 ne s'ouvrent pas avec V2, et certaines fonctions ne sont pas encore prises en charge par V3 (voir le README). Passez à V2 pour utiliser rewind. Le mode Safe suit vos réglages d'autorisation Kiro.",
+        "desc": "Le moteur kiro-cli que Kirodian lance. V3 est le moteur par défaut. Les conversations créées avec V3 ne s'ouvrent pas avec V2, et certaines fonctions ne sont pas encore prises en charge par V3 (voir le README). Le mode Safe suit vos réglages d'autorisation Kiro.",
         "v2": "V2",
         "v3": "V3 (par défaut)",
         "mismatch": "Kirodian a choisi le moteur {selected}, mais kiro-cli a démarré le moteur {actual}. Vérifiez le réglage du moteur ACP. V3 nécessite kiro-cli 2.36 ou plus récent. Pour utiliser V2, choisissez Réglages -> Kirodian -> Kiro -> Moteur ACP -> V2.",
