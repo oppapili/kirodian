@@ -310,7 +310,9 @@ export class MessageActions {
     anchor: HTMLButtonElement,
   ): void {
     const menu = new Menu();
-    this.#addRewindMenuItem(menu, messageId, 'conversation');
+    if (this.getCapabilities().supportsConversationOnlyRewind !== false) {
+      this.#addRewindMenuItem(menu, messageId, 'conversation');
+    }
     this.#addRewindMenuItem(menu, messageId, 'code-and-conversation');
     if (event.detail > 0) {
       menu.showAtMouseEvent(event);

@@ -1,3 +1,8 @@
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+
 import { getInstallationKey } from '@/core/device/InstallationKey';
 import { JSONRPCErrorResponse } from '@/core/rpc/JSONRPCTransport';
 import type {
@@ -652,5 +657,188 @@ describe('KiroExecutionSession model selection by engine', () => {
     const { calls } = await sentMethods(modelSetup('v2', { models: { availableModels: [], currentModelId: 'auto' } }));
 
     expect(calls).toEqual(['setModel']);
+  });
+});
+
+describe('KiroExecutionSession rewind of a V3 conversation', () => {
+  const USER = 'user-1';
+  let directory: string;
+  let note: string;
+
+  beforeEach(async () => {
+    directory = await mkdtemp(join(tmpdir(), 'kiro-rewind-'));
+    note = join(directory, 'vault-note.md');
+    await mkdir(join(directory, 'snapshots', 'after'), { recursive: true });
+    await writeFile(join(directory, 'snapshots', 'after', 'vault-note.md'), 'written by Kiro');
+    await writeFile(note, 'written by Kiro');
+  });
+
+  afterEach(async () => {
+    await rm(directory, { recursive: true, force: true });
+  });
+
+  /** A V3 session whose first turn made Kiro write `note`, as kiro-cli 3.13.0 reports it. */
+  async function sessionAfterOneEditingTurn(
+    overrides: Partial<KiroExecutionNativeConnection> = {},
+    update: Record<string, unknown> | null = null,
+  ) {
+    let listener: Parameters<KiroExecutionNativeConnection['onNotification']>[0] = () => {};
+    const callExtension = vi.fn(async (_method: string, _params: unknown): Promise<unknown> => ({
+      affectedFiles: [note],
+      success: true,
+      totalFiles: 1,
+    }));
+    const { session } = createSession({
+      engine: 'v3',
+      native: () => ({
+        callExtension,
+        initialize: async () => V3_FORK_INITIALIZE,
+        onNotification: next => {
+          listener = next;
+          return () => {};
+        },
+        prompt: async request => {
+          listener({
+            sessionId: request.sessionId,
+            update: update ?? {
+              _meta: {
+                kiro: {
+                  checkpoint: {
+                    local: pathToFileURL(note).href,
+                    modified: `kiro-snapshot-v2://${request.sessionId}:after/?${encodeURIComponent('originalPath=vault-note.md')}`,
+                  },
+                },
+              },
+              sessionUpdate: 'tool_call_update',
+              status: 'completed',
+              toolCallId: 'tool-1',
+            },
+          } as never, 'standard');
+          return { stopReason: 'end_turn', userMessageId: USER };
+        },
+        ...overrides,
+      }) as Partial<KiroExecutionNativeConnection>,
+      resumeSeed: { providerState: { engine: 'v3', sessionDirectory: directory } },
+    });
+    await runTurn(session, request({ permissionMode: 'normal' }));
+    return { callExtension, session };
+  }
+
+  const rewind = (session: KiroExecutionSession) => session.rewind(USER, undefined, 'code-and-conversation');
+
+  it('should restore through the native checkpoint method when the file is as Kiro left it', async () => {
+    const { callExtension, session } = await sessionAfterOneEditingTurn();
+
+    const result = await rewind(session);
+
+    expect({ call: callExtension.mock.calls[0], result: [result.canRewind, result.filesChanged] }).toEqual({
+      call: ['_kiro/checkpoint/revertMultiple', { messageId: USER, sessionId: 'provider-session-1' }],
+      result: [true, [note]],
+    });
+    await session.dispose();
+  });
+
+  it('should preview the files without restoring anything', async () => {
+    const { callExtension, session } = await sessionAfterOneEditingTurn();
+
+    const preview = await session.previewRewind(USER, undefined, 'code-and-conversation');
+
+    expect({ preview, called: callExtension.mock.calls.length })
+      .toEqual({ called: 0, preview: { canRewind: true, filesChanged: [note] } });
+    await session.dispose();
+  });
+
+  it('should stop and name the file when the user edited it, without calling Kiro', async () => {
+    const { callExtension, session } = await sessionAfterOneEditingTurn();
+    await writeFile(note, 'my own edit');
+
+    const result = await rewind(session);
+
+    expect({ ok: result.canRewind, names: result.error?.includes(note), called: callExtension.mock.calls.length })
+      .toEqual({ called: 0, names: true, ok: false });
+    await session.dispose();
+  });
+
+  it('should stop when the user edits the file after the preview, before Kiro is called', async () => {
+    const { callExtension, session } = await sessionAfterOneEditingTurn();
+    await session.previewRewind(USER, undefined, 'code-and-conversation');
+    await writeFile(note, 'edited while the dialog was open');
+
+    const result = await rewind(session);
+
+    expect({ ok: result.canRewind, called: callExtension.mock.calls.length }).toEqual({ called: 0, ok: false });
+    await session.dispose();
+  });
+
+  it('should stop for a prompt it has no record of', async () => {
+    const { callExtension, session } = await sessionAfterOneEditingTurn();
+
+    const result = await session.rewind('unknown-prompt', undefined, 'code-and-conversation');
+
+    expect({ ok: result.canRewind, called: callExtension.mock.calls.length }).toEqual({ called: 0, ok: false });
+    await session.dispose();
+  });
+
+  it('should stop when the turn changed files in a way it cannot verify', async () => {
+    const { callExtension, session } = await sessionAfterOneEditingTurn({}, {
+      _meta: { kiro: { checkpoint: { fileChanges: [{ file: 'x.md' }] } } },
+      sessionUpdate: 'tool_call_update',
+      status: 'completed',
+      toolCallId: 'tool-1',
+    });
+
+    const result = await rewind(session);
+
+    expect({ ok: result.canRewind, called: callExtension.mock.calls.length }).toEqual({ called: 0, ok: false });
+    await session.dispose();
+  });
+
+  it('should report that the restore failed and keep the records when Kiro rejects the method', async () => {
+    const { callExtension, session } = await sessionAfterOneEditingTurn();
+    callExtension.mockRejectedValueOnce(new Error('Method not found'));
+
+    const failed = await rewind(session);
+    const retried = await rewind(session);
+
+    expect({ failed: [failed.canRewind, failed.error], retried: retried.canRewind })
+      .toEqual({ failed: [false, expect.stringContaining('Method not found')], retried: true });
+    await session.dispose();
+  });
+
+  it('should not rewind when Kiro answers without confirming success', async () => {
+    const { callExtension, session } = await sessionAfterOneEditingTurn();
+    callExtension.mockResolvedValueOnce({ success: false });
+
+    expect((await rewind(session)).canRewind).toBe(false);
+    await session.dispose();
+  });
+
+  it('should forget the rewound prompt so it cannot be rewound twice', async () => {
+    const { callExtension, session } = await sessionAfterOneEditingTurn();
+    await rewind(session);
+
+    const again = await rewind(session);
+
+    expect({ ok: again.canRewind, called: callExtension.mock.calls.length }).toEqual({ called: 1, ok: false });
+    await session.dispose();
+  });
+
+  it('should refuse a conversation-only rewind', async () => {
+    const { callExtension, session } = await sessionAfterOneEditingTurn();
+
+    const result = await session.rewind(USER, undefined, 'conversation');
+
+    expect({ ok: result.canRewind, called: callExtension.mock.calls.length }).toEqual({ called: 0, ok: false });
+    await session.dispose();
+  });
+
+  it('should persist the records with the session snapshot', async () => {
+    const { session } = await sessionAfterOneEditingTurn();
+
+    expect(session.getSnapshot().providerState?.checkpoints).toMatchObject({
+      sessionId: 'provider-session-1',
+      turns: [{ userMessageId: USER }],
+    });
+    await session.dispose();
   });
 });

@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Rewind files and conversation on V3: the rewind button on a prompt restores the files Kiro wrote from that prompt on and cuts the conversation there. It uses kiro-cli's unpublished `_kiro/checkpoint/revertMultiple` (checked on 3.13.0 only). Kirodian stops before changing anything when a file differs from what Kiro last wrote, so your edits are not overwritten; shell and MCP changes are not restored. See the README section "Rewind files and conversation (V3)" (#190).
+
 ### Fixed
 
 - Stop offering other chat sessions after `@`: Kiro cannot read a referenced session, so only its title was sent. The README now says so. Session references already in a draft or saved chat still send (#225).

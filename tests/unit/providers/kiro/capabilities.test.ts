@@ -28,8 +28,13 @@ describe('getKiroConversationCapabilities', () => {
     expect(getKiroConversationCapabilities({ engine: 'v3' }).supportsFork).toBe(true);
   });
 
-  it('should keep rewind off for a V3 conversation', () => {
-    expect(getKiroConversationCapabilities({ engine: 'v3' }).supportsRewind).toBe(false);
+  it('should offer rewind of files and conversation for a V3 conversation', () => {
+    expect(getKiroConversationCapabilities({ engine: 'v3' }))
+      .toMatchObject({ supportsRewind: true, supportsConversationOnlyRewind: false });
+  });
+
+  it('should keep rewind off for a V2 conversation', () => {
+    expect(getKiroConversationCapabilities({ engine: 'v2' }).supportsRewind).toBe(false);
   });
 
   it('should not offer fork for a V2 conversation', () => {

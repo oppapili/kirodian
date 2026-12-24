@@ -51,7 +51,12 @@
       "failed": "Rewind failed: {error}",
       "cannot": "Cannot rewind: {error}",
       "unavailableStreaming": "Cannot rewind while streaming",
-      "unavailableNoUuid": "Cannot rewind: missing message identifiers"
+      "unavailableNoUuid": "Cannot rewind: missing message identifiers",
+      "kiroConversationOnly": "Kiro restores files and the conversation together, so rewinding only the conversation is not available.",
+      "kiroNoRecord": "Kirodian has no record of the files Kiro changed for this prompt (for example, it was sent before this feature existed or in another session), so it cannot check your files. Nothing was changed.",
+      "kiroUnverifiable": "A turn from this prompt on was cancelled, failed, or changed files that Kirodian cannot verify. Nothing was changed.",
+      "kiroConflicts": "{count} file(s) no longer match what Kiro last wrote, so the rewind was stopped to keep your edits. Nothing was changed:\n{files}",
+      "kiroRestoreFailed": "Kiro could not complete the restore: {error}. The conversation was not rewound. Check your files before trying again."
     },
     "fork": {
       "ariaLabel": "Fork conversation",

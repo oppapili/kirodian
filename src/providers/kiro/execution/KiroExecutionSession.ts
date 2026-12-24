@@ -82,6 +82,14 @@ import { KIRO_ACCEPT_EDITS_MODE, type KiroEngine, parseKiroProviderState } from 
 import { ensureKiroSupervisedApproval, resolveKiroPermission } from './KiroApproval';
 import { applyKiroConsent } from './KiroApprovalConsent';
 import { KiroToolCallMemory, presentKiroPermission } from './KiroApprovalDiff';
+import {
+  appendKiroCheckpointTurn,
+  inspectKiroCheckpoints,
+  KIRO_CHECKPOINT_REVERT_METHOD,
+  KiroCheckpointRecorder,
+  type KiroCheckpointVerdict,
+  truncateKiroCheckpointRecords,
+} from './KiroCheckpoints';
 import type {
   KiroExecutionNativeConnection,
   KiroExecutionNativeFactory,
@@ -251,6 +259,8 @@ SessionActionsExecutionSession {
   private readonly listeners = new Set<(event: ProviderSessionEvent) => void>();
   private readonly mirrorDeduplicator = new KiroSessionNotificationMirrorDeduplicator();
   private readonly toolCallMemory = new KiroToolCallMemory();
+  /** File writes of the running V3 turn; becomes one entry of `providerState.checkpoints` when the turn ends. */
+  private checkpointRecorder: KiroCheckpointRecorder | null = null;
   private nativeConversationContextEstablished: boolean;
   private readonly providerStateDeletes = new Set<string>();
   private providerSessionId: string | undefined;
@@ -452,19 +462,23 @@ SessionActionsExecutionSession {
   }
 
   async previewRewind(
-    _userMessageId: string,
+    userMessageId: string,
     assistantMessageId: string | undefined,
     mode: ChatRewindMode = 'conversation',
   ): Promise<ChatRewindPreview> {
-    return this.performRewind(assistantMessageId, mode, false);
+    return this.isV3Conversation()
+      ? this.performV3Rewind(userMessageId, mode, false)
+      : this.performRewind(assistantMessageId, mode, false);
   }
 
   async rewind(
-    _userMessageId: string,
+    userMessageId: string,
     assistantMessageId: string | undefined,
     mode: ChatRewindMode = 'conversation',
   ): Promise<ChatRewindResult> {
-    const result = await this.performRewind(assistantMessageId, mode, true);
+    const result = this.isV3Conversation()
+      ? await this.performV3Rewind(userMessageId, mode, true)
+      : await this.performRewind(assistantMessageId, mode, true);
     return {
       ...result,
       sessionStrategy: 'preserve-provider-session',
@@ -503,6 +517,7 @@ SessionActionsExecutionSession {
       if (this.isCancellationRequested(active)) return;
       active.normalizer.reset();
       active.acceptingLiveOutput = true;
+      this.checkpointRecorder = new KiroCheckpointRecorder();
       const response = await native.prompt({
         prompt: buildPromptBlocks(
           active.request,
@@ -516,6 +531,7 @@ SessionActionsExecutionSession {
       this.finishCompleted(active, response);
     } catch (error) {
       if (this.isCancellationRequested(active)) return;
+      this.commitCheckpointTurn(undefined, true);
       const category = classifyError(error);
       const loginRequired = isLoginRequiredError(error);
       const errorDetails = loginRequired && error instanceof Error
@@ -980,6 +996,7 @@ SessionActionsExecutionSession {
       || !this.mirrorDeduplicator.shouldProcess(notification, source)
     ) return;
     this.toolCallMemory.observe(notification.update);
+    this.checkpointRecorder?.observe(notification.update);
     if (isTurnCompleted(notification.update)) return;
     const contextUsage = parseKiroContextUsage(notification.update) ?? parseKiroTurnCost(notification.update);
     if (contextUsage) {
@@ -1037,6 +1054,7 @@ SessionActionsExecutionSession {
   }
 
   private finishCompleted(active: ActiveExecution, response: ACPPromptResponse): void {
+    this.commitCheckpointTurn(response.userMessageId ?? undefined, false);
     this.updateSnapshot('idle');
     this.emitCurrentSnapshot();
     active.run.finish({
@@ -1074,6 +1092,7 @@ SessionActionsExecutionSession {
       } catch {
         // Teardown failure cannot replace the already-requested cancellation terminal.
       } finally {
+        this.commitCheckpointTurn(undefined, true);
         if (!this.disposed) {
           this.updateSnapshot('invalidated', {
             message: 'The cancelled Kiro process was quarantined and will be replaced.',
@@ -1255,6 +1274,101 @@ SessionActionsExecutionSession {
       throw new Error('Kiro native connection ownership changed.');
     }
     return owner;
+  }
+
+  private isV3Conversation(): boolean {
+    return parseKiroProviderState(this.providerState).engine === 'v3';
+  }
+
+  /** Stores the finished turn of a V3 conversation; a failed or cancelled turn (`gap`) blocks later rewinds past it. */
+  private commitCheckpointTurn(userMessageId: string | undefined, gap: boolean): void {
+    const recorder = this.checkpointRecorder;
+    this.checkpointRecorder = null;
+    const sessionId = this.providerSessionId;
+    if (!recorder || !sessionId || this.nativeOwner?.engine !== 'v3') return;
+    const turn = recorder.finish(userMessageId, gap);
+    if (!turn) return;
+    this.providerState = {
+      ...this.providerState,
+      checkpoints: appendKiroCheckpointTurn(
+        parseKiroProviderState(this.providerState).checkpoints,
+        sessionId,
+        turn,
+      ),
+    };
+  }
+
+  /**
+   * V3 restores the files Kiro wrote and cuts the conversation in one native call. Kirodian first
+   * checks every such file against what Kiro last wrote, because the native call overwrites
+   * unconditionally; any doubt stops the rewind before anything changes.
+   */
+  private async performV3Rewind(
+    userMessageId: string,
+    mode: ChatRewindMode,
+    force: boolean,
+  ): Promise<ChatRewindPreview> {
+    if (mode !== 'code-and-conversation') {
+      return { canRewind: false, error: t('chat.rewind.kiroConversationOnly') };
+    }
+    const state = parseKiroProviderState(this.providerState);
+    const sessionId = this.providerSessionId;
+    if (!sessionId || !state.sessionDirectory) {
+      return { canRewind: false, error: t('chat.rewind.kiroNoRecord') };
+    }
+    const inspect = () => inspectKiroCheckpoints({
+      records: parseKiroProviderState(this.providerState).checkpoints,
+      sessionDirectory: state.sessionDirectory!,
+      sessionId,
+      userMessageId,
+    });
+    if (!force) {
+      const verdict = await inspect();
+      return verdict.ok
+        ? { canRewind: true, filesChanged: verdict.files }
+        : { canRewind: false, error: describeCheckpointVerdict(verdict) };
+    }
+
+    const native = await this.ensureNative();
+    await this.ensureSession(native, undefined);
+    if (!native.callExtension) {
+      return { canRewind: false, error: t('chat.rewind.kiroRestoreFailed', { error: 'unsupported' }) };
+    }
+    // Check last, right before the call: the user may have edited a file while the dialog was open.
+    const verdict = await inspect();
+    if (!verdict.ok) return { canRewind: false, error: describeCheckpointVerdict(verdict) };
+    let result: unknown;
+    try {
+      result = await native.callExtension(KIRO_CHECKPOINT_REVERT_METHOD, {
+        messageId: userMessageId,
+        sessionId,
+      });
+    } catch (error) {
+      return {
+        canRewind: false,
+        error: t('chat.rewind.kiroRestoreFailed', {
+          error: error instanceof Error ? error.message : String(error),
+        }),
+      };
+    }
+    const reply = typeof result === 'object' && result !== null ? result as Record<string, unknown> : {};
+    if (reply.success !== true) {
+      return { canRewind: false, error: t('chat.rewind.kiroRestoreFailed', { error: typeof reply.error === 'string' ? reply.error : 'no confirmation' }) };
+    }
+    this.providerState = {
+      ...this.providerState,
+      checkpoints: truncateKiroCheckpointRecords(
+        parseKiroProviderState(this.providerState).checkpoints!,
+        userMessageId,
+      ),
+    };
+    this.updateSnapshot('idle');
+    return {
+      canRewind: true,
+      filesChanged: Array.isArray(reply.affectedFiles)
+        ? reply.affectedFiles.filter((file): file is string => typeof file === 'string')
+        : [],
+    };
   }
 
   private async performRewind(
@@ -1729,4 +1843,14 @@ function classifyError(
 
 function toError(error: unknown): Error {
   return error instanceof Error ? error : new Error(String(error));
+}
+
+const MAX_REWIND_CONFLICT_PATHS = 5;
+
+function describeCheckpointVerdict(verdict: Exclude<KiroCheckpointVerdict, { ok: true }>): string {
+  if (verdict.reason === 'no-record') return t('chat.rewind.kiroNoRecord');
+  if (verdict.reason === 'unverifiable') return t('chat.rewind.kiroUnverifiable');
+  const shown = verdict.paths.slice(0, MAX_REWIND_CONFLICT_PATHS).map(path => `- ${path}`);
+  if (verdict.paths.length > shown.length) shown.push(`- +${verdict.paths.length - shown.length} more`);
+  return t('chat.rewind.kiroConflicts', { count: verdict.paths.length, files: shown.join('\n') });
 }

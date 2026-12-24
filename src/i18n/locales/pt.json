@@ -51,7 +51,12 @@
       "failed": "Falha ao retroceder: {error}",
       "cannot": "Não é possível retroceder: {error}",
       "unavailableStreaming": "Não é possível retroceder durante a transmissão",
-      "unavailableNoUuid": "Não é possível retroceder: identificadores de mensagem ausentes"
+      "unavailableNoUuid": "Não é possível retroceder: identificadores de mensagem ausentes",
+      "kiroConversationOnly": "O Kiro restaura os arquivos e a conversa juntos, então não é possível retroceder apenas a conversa.",
+      "kiroNoRecord": "O Kirodian não tem registro dos arquivos que o Kiro alterou para este prompt (por exemplo, ele foi enviado antes deste recurso ou em outra sessão) e não pode verificar seus arquivos. Nada foi alterado.",
+      "kiroUnverifiable": "Um turno a partir deste prompt foi cancelado, falhou ou alterou arquivos que o Kirodian não pode verificar. Nada foi alterado.",
+      "kiroConflicts": "{count} arquivo(s) não correspondem mais ao último que o Kiro gravou, então o retrocesso foi interrompido para preservar suas edições. Nada foi alterado:\n{files}",
+      "kiroRestoreFailed": "O Kiro não conseguiu concluir a restauração: {error}. A conversa não foi retrocedida. Verifique seus arquivos antes de tentar novamente."
     },
     "fork": {
       "ariaLabel": "Bifurcar conversa",

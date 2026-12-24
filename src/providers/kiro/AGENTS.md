@@ -92,6 +92,17 @@ transport in `src/providers/acp/` and keeps Kiro-specific policy here.
   then the child is opened with `session/load`. A V3 parent under a V2 launch
   fails through `assertKiroSessionOpenable`; an empty parent
   ("No effective messages to fork from") is reported with a translated message.
+- V3 rewind (#190): `_kiro/checkpoint/revertMultiple { sessionId, messageId }` (unpublished, not in
+  `extensionMethods`, checked on 3.13.0) restores the files Kiro's built-in file tools wrote from that user
+  message on, deletes files it created, and tombstones the conversation, unconditionally: a file you edited
+  is overwritten. So `performV3Rewind` first runs `inspectKiroCheckpoints` and stops on any doubt (file
+  differs from the `modified` snapshot of Kiro's last write, unreadable file or snapshot, no record,
+  unverifiable turn); there is no override. The record is `providerState.checkpoints` (one entry per
+  finished turn, keyed by the native user message id from the prompt response, taken from completed
+  `tool_call_update` `_meta.kiro.checkpoint`), rebuilt only from live turns, never from session files; the
+  snapshot files under `<sessionDirectory>/snapshots/` are read, never written. A cancelled or failed turn
+  records an unverifiable gap. Shell and MCP changes are not tracked. V2 and the static capabilities stay off;
+  `supportsConversationOnlyRewind: false` hides the conversation-only action.
 - V3 session list/delete (#122): send `session/list` and `session/delete` only when
   `initialize` advertised both `sessionCapabilities.list` and `.delete`
   (`advertisesKiroSessionListAndDelete`), over a short-lived V3 process

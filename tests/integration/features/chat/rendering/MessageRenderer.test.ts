@@ -449,6 +449,35 @@ describe('MessageRenderer', () => {
     expect(messagesEl.querySelector('.claudian-message-rewind-btn')).toBeNull();
   });
 
+  it('offers only the code and conversation rewind when the provider cannot rewind the conversation alone', () => {
+    const messagesEl = createMockEl();
+    const renderer = new MessageRenderer(
+      partialMock<ChatFeatureHost>({ app: {}, settings: { mediaFolder: '' } }),
+      createMockComponent(),
+      messagesEl,
+      vi.fn().mockResolvedValue(undefined),
+      undefined,
+      () => ({ ...mockCapabilities()(), supportsConversationOnlyRewind: false }),
+    );
+    vi.spyOn(renderer, 'renderContent').mockResolvedValue(undefined);
+    const userMsg: ChatMessage = { id: 'u1', role: 'user', content: 'hello', timestamp: 2, userMessageId: 'user-u' };
+    renderer.addMessage(userMsg);
+    const allMessages: ChatMessage[] = [
+      { id: 'a1', role: 'assistant', content: '', timestamp: 1, assistantMessageId: 'prev-a' },
+      userMsg,
+      { id: 'a2', role: 'assistant', content: '', timestamp: 3, assistantMessageId: 'resp-a' },
+    ];
+    renderer.refreshActionButtons(userMsg, allMessages, 1);
+
+    messagesEl.querySelector('.claudian-message-rewind-btn')!.dispatchEvent({
+      detail: 1,
+      stopPropagation: vi.fn(),
+      type: 'click',
+    });
+
+    expect(menuInstances()[0].items.map(item => item.title)).toEqual(['Rewind code + conversation']);
+  });
+
   it('positions the rewind menu for pointer and keyboard activation', async () => {
     const messagesEl = createMockEl();
     const rewindCallback = vi.fn().mockResolvedValue(undefined);

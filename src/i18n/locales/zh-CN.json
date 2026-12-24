@@ -51,7 +51,12 @@
       "failed": "回退失败：{error}",
       "cannot": "无法回退：{error}",
       "unavailableStreaming": "流式响应中无法回退",
-      "unavailableNoUuid": "无法回退：缺少消息标识符"
+      "unavailableNoUuid": "无法回退：缺少消息标识符",
+      "kiroConversationOnly": "Kiro 会同时恢复文件和对话，因此无法只回退对话。",
+      "kiroNoRecord": "Kirodian 没有 Kiro 为此提示更改文件的记录（例如该提示发送于此功能之前或在其他会话中），无法检查你的文件。未做任何更改。",
+      "kiroUnverifiable": "从此提示起的某个轮次被取消、失败，或更改了 Kirodian 无法验证的文件。未做任何更改。",
+      "kiroConflicts": "{count} 个文件与 Kiro 最后写入的内容不一致，为保护你的编辑，回退已停止。未做任何更改：\n{files}",
+      "kiroRestoreFailed": "Kiro 未能完成恢复：{error}。对话未回退。重试前请检查你的文件。"
     },
     "fork": {
       "ariaLabel": "分叉对话",

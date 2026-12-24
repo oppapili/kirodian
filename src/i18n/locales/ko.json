@@ -51,7 +51,12 @@
       "failed": "되감기 실패: {error}",
       "cannot": "되감기 불가: {error}",
       "unavailableStreaming": "스트리밍 중에는 되감기할 수 없습니다",
-      "unavailableNoUuid": "되감기 불가: 메시지 식별자 누락"
+      "unavailableNoUuid": "되감기 불가: 메시지 식별자 누락",
+      "kiroConversationOnly": "Kiro는 파일과 대화를 함께 복원하므로 대화만 되감을 수 없습니다.",
+      "kiroNoRecord": "이 프롬프트에서 Kiro가 변경한 파일의 기록이 Kirodian에 없어(예: 이 기능 이전이나 다른 세션에서 보낸 경우) 파일을 확인할 수 없습니다. 아무것도 변경하지 않았습니다.",
+      "kiroUnverifiable": "이 프롬프트 이후의 턴이 취소·실패했거나 Kirodian이 확인할 수 없는 파일을 변경했습니다. 아무것도 변경하지 않았습니다.",
+      "kiroConflicts": "{count}개 파일이 Kiro의 마지막 기록과 달라 편집 내용을 보호하려고 되감기를 중단했습니다. 아무것도 변경하지 않았습니다:\n{files}",
+      "kiroRestoreFailed": "Kiro가 복원을 완료하지 못했습니다: {error}. 대화는 되감기지 않았습니다. 다시 시도하기 전에 파일을 확인하세요."
     },
     "fork": {
       "ariaLabel": "대화 분기",

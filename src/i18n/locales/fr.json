@@ -51,7 +51,12 @@
       "failed": "Échec du rembobinage : {error}",
       "cannot": "Impossible de rembobiner : {error}",
       "unavailableStreaming": "Impossible de rembobiner pendant le streaming",
-      "unavailableNoUuid": "Impossible de rembobiner : identifiants de message manquants"
+      "unavailableNoUuid": "Impossible de rembobiner : identifiants de message manquants",
+      "kiroConversationOnly": "Kiro restaure les fichiers et la conversation ensemble ; rembobiner uniquement la conversation n'est pas possible.",
+      "kiroNoRecord": "Kirodian n'a aucune trace des fichiers modifiés par Kiro pour ce message (par exemple, il a été envoyé avant cette fonction ou dans une autre session) et ne peut pas vérifier vos fichiers. Rien n'a été modifié.",
+      "kiroUnverifiable": "Un tour à partir de ce message a été annulé, a échoué ou a modifié des fichiers que Kirodian ne peut pas vérifier. Rien n'a été modifié.",
+      "kiroConflicts": "{count} fichier(s) ne correspondent plus à la dernière écriture de Kiro ; le rembobinage a été arrêté pour conserver vos modifications. Rien n'a été modifié :\n{files}",
+      "kiroRestoreFailed": "Kiro n'a pas pu terminer la restauration : {error}. La conversation n'a pas été rembobinée. Vérifiez vos fichiers avant de réessayer."
     },
     "fork": {
       "ariaLabel": "Bifurquer la conversation",

@@ -30,6 +30,8 @@ export interface ProviderCapabilities {
   /** Can execute without saving native conversation history, including clarification turns. */
   supportsEphemeralSessions: boolean;
   supportsRewind: boolean;
+  /** Omitted means true. False when a rewind always restores files too, so no conversation-only action is offered. */
+  supportsConversationOnlyRewind?: boolean;
   supportsFork: boolean;
   supportsConversationBranches?: boolean;
   /** Whether forked children can be non-persistent; defaults to supportsEphemeralSessions. */

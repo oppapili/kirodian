@@ -21,11 +21,16 @@ export const KIRO_PROVIDER_CAPABILITIES: Readonly<ProviderCapabilities> = Object
 });
 
 // A conversation created by the V3 engine can fork at a message (`session/fork`, advertised by
-// `initialize`). Rewind (file restore) is not part of it. The engine-independent capabilities
-// above stay without fork, so V2 conversations show no fork action.
+// `initialize`) and rewind files and conversation together (`_kiro/checkpoint/revertMultiple`,
+// unpublished). The engine-independent capabilities above stay without both, so V2 conversations
+// show neither action.
 export const KIRO_V3_PROVIDER_CAPABILITIES: Readonly<ProviderCapabilities> = Object.freeze({
   ...KIRO_PROVIDER_CAPABILITIES,
   supportsFork: true,
+  supportsRewind: true,
+  // `_kiro/checkpoint/revertMultiple` always restores the files too; a conversation-only
+  // branch is what the fork action is for.
+  supportsConversationOnlyRewind: false,
 });
 
 /** Capabilities of one Kiro conversation, chosen by the engine recorded in its provider state. */

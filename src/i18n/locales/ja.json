@@ -51,7 +51,12 @@
       "failed": "巻き戻しに失敗：{error}",
       "cannot": "巻き戻しできません：{error}",
       "unavailableStreaming": "ストリーミング中は巻き戻しできません",
-      "unavailableNoUuid": "巻き戻しできません：メッセージ識別子がありません"
+      "unavailableNoUuid": "巻き戻しできません：メッセージ識別子がありません",
+      "kiroConversationOnly": "Kiro はファイルと会話を一緒に戻すため、会話だけの巻き戻しはできません。",
+      "kiroNoRecord": "このプロンプトで Kiro が変更したファイルの記録が Kirodian にありません（この機能の追加前や別のセッションで送ったなど）。ファイルを確認できないため、何も変更していません。",
+      "kiroUnverifiable": "このプロンプト以降に、中断・失敗したターン、または Kirodian が確認できない変更があります。何も変更していません。",
+      "kiroConflicts": "{count} 個のファイルが Kiro の最後の書き込みと一致しません。編集内容を守るため巻き戻しを止めました。何も変更していません：\n{files}",
+      "kiroRestoreFailed": "Kiro が復元を完了できませんでした：{error}。会話は巻き戻していません。やり直す前にファイルを確認してください。"
     },
     "fork": {
       "ariaLabel": "会話を分岐",

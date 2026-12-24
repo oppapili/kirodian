@@ -51,7 +51,12 @@
       "failed": "Zurückspulen fehlgeschlagen: {error}",
       "cannot": "Zurückspulen nicht möglich: {error}",
       "unavailableStreaming": "Zurückspulen während des Streamings nicht möglich",
-      "unavailableNoUuid": "Zurückspulen nicht möglich: Nachrichtenkennungen fehlen"
+      "unavailableNoUuid": "Zurückspulen nicht möglich: Nachrichtenkennungen fehlen",
+      "kiroConversationOnly": "Kiro stellt Dateien und Unterhaltung gemeinsam wieder her; nur die Unterhaltung zurückzuspulen ist nicht möglich.",
+      "kiroNoRecord": "Kirodian hat keine Aufzeichnung der Dateien, die Kiro für diese Eingabe geändert hat (z. B. weil sie vor dieser Funktion oder in einer anderen Sitzung gesendet wurde) und kann Ihre Dateien nicht prüfen. Es wurde nichts geändert.",
+      "kiroUnverifiable": "Ein Durchlauf ab dieser Eingabe wurde abgebrochen, ist fehlgeschlagen oder hat Dateien geändert, die Kirodian nicht prüfen kann. Es wurde nichts geändert.",
+      "kiroConflicts": "{count} Datei(en) stimmen nicht mehr mit Kiros letzter Schreibaktion überein; das Zurückspulen wurde gestoppt, um Ihre Änderungen zu schützen. Es wurde nichts geändert:\n{files}",
+      "kiroRestoreFailed": "Kiro konnte die Wiederherstellung nicht abschließen: {error}. Die Unterhaltung wurde nicht zurückgespult. Prüfen Sie Ihre Dateien, bevor Sie es erneut versuchen."
     },
     "fork": {
       "ariaLabel": "Konversation verzweigen",

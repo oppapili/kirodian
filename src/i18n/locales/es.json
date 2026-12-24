@@ -51,7 +51,12 @@
       "failed": "Error al rebobinar: {error}",
       "cannot": "No se puede rebobinar: {error}",
       "unavailableStreaming": "No se puede rebobinar durante la transmisión",
-      "unavailableNoUuid": "No se puede rebobinar: faltan identificadores de mensaje"
+      "unavailableNoUuid": "No se puede rebobinar: faltan identificadores de mensaje",
+      "kiroConversationOnly": "Kiro restaura los archivos y la conversación juntos, así que no se puede rebobinar solo la conversación.",
+      "kiroNoRecord": "Kirodian no tiene registro de los archivos que Kiro cambió para este mensaje (por ejemplo, se envió antes de esta función o en otra sesión), así que no puede comprobar tus archivos. No se cambió nada.",
+      "kiroUnverifiable": "Un turno desde este mensaje se canceló, falló o cambió archivos que Kirodian no puede verificar. No se cambió nada.",
+      "kiroConflicts": "{count} archivo(s) ya no coinciden con lo último que escribió Kiro, así que se detuvo el rebobinado para conservar tus ediciones. No se cambió nada:\n{files}",
+      "kiroRestoreFailed": "Kiro no pudo completar la restauración: {error}. La conversación no se rebobinó. Revisa tus archivos antes de reintentar."
     },
     "fork": {
       "ariaLabel": "Bifurcar conversación",
