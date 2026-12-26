@@ -14,6 +14,7 @@ import {
 } from '@/features/chat/session-manager/SessionActions';
 import { SessionDrag } from '@/features/chat/session-manager/SessionDrag';
 import { SessionInlineRename } from '@/features/chat/session-manager/SessionInlineRename';
+import { findLineageParent } from '@/features/chat/session-manager/SessionLineage';
 import {
   deriveSessionListModel,
   type ProjectListSection,
@@ -814,6 +815,19 @@ export class SessionBrowser {
           options.sort === 'created' ? conversation.createdAt : conversation.lastActivityAt,
           options.showOpenStateLabels ?? true,
         ),
+      });
+    }
+
+    const lineageParent = findLineageParent(conversation, this.deps.plugin.getConversationList());
+    if (lineageParent) {
+      const lineageText = t(
+        lineageParent.kind === 'fork' ? 'chat.sessions.lineage.fork' : 'chat.sessions.lineage.sessionTool',
+        { title: lineageParent.title },
+      );
+      content.createDiv({
+        cls: 'claudian-history-item-lineage',
+        text: lineageText,
+        attr: { title: lineageText },
       });
     }
 

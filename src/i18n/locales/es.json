@@ -138,7 +138,14 @@
       "resume": "Reanudar conversación",
       "loading": "Cargando conversación…",
       "current": "Sesión actual",
-      "loadFailed": "No se pudo cargar la conversación"
+      "loadFailed": "No se pudo cargar la conversación",
+      "search": "Buscar sesiones",
+      "searchArchived": "Buscar sesiones archivadas",
+      "clearSearch": "Borrar búsqueda",
+      "lineage": {
+        "fork": "Bifurcada desde {title}",
+        "sessionTool": "Iniciada por {title}"
+      }
     },
     "excludedTags": {
       "notAdded": "{paths}: no se envió como contexto porque la nota tiene una etiqueta excluida (o sus etiquetas aún no se han cargado)",

@@ -48,6 +48,8 @@ For other Obsidian plugins that want to send prompts to sessions, see the [Plugi
 
 Without a `sessionId`, the message starts a new session. Omitted choices follow your new-tab defaults. An agent can pick a `provider` (which then needs a `model`), a `model`, and a `reasoning` level. Invalid choices are rejected with the valid options listed. A session started from a project member joins that project.
 
+The new session records the session that started it as `origin` (`{ "kind": "session-tool" | "fork", "conversationId": "…" }`) in its `.meta.json`, written once at creation. The history shows it as `Started by <title>` while that session exists.
+
 #### Switching an existing session's model
 
 With an existing session, the message runs on that session's own provider, model and reasoning settings. An agent can pass `model` or `reasoning` to switch them before the message is delivered. The model must belong to the session's provider. The switch stays for the session's later turns and shows in its model controls. A switch cannot be combined with `steer`, and a rejected send changes nothing.

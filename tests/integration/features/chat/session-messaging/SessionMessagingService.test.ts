@@ -337,7 +337,9 @@ it('applies an explicit model and reasoning to the new session before its first 
   const h = setup();
   expect(await h.binding.port.send({ text: 'New task', provider: 'kiro', model: 'kiro/sonnet', reasoning: 'low' }, signal()))
     .toEqual({ sessionId: 'created', title: 'created', provider: 'kiro', status: 'started' });
-  expect(h.host.createConversation).toHaveBeenCalledWith({ providerId: 'kiro', selectedModel: 'kiro/sonnet' });
+  expect(h.host.createConversation).toHaveBeenCalledWith({
+    providerId: 'kiro', selectedModel: 'kiro/sonnet', origin: { kind: 'session-tool', conversationId: 'sender' },
+  });
   await waitFor(() => expect(h.backend.sessions[0]?.requests).toHaveLength(1));
   expect(modelChoice(h.backend.latest.requests[0])).toEqual({ model: 'kiro/sonnet', reasoning: 'low' });
   // The session-owned choice does not rewrite the user's saved effort.
@@ -407,7 +409,9 @@ it('creates a headless session using the selected default without mutating the f
   const h = setup();
   const seed = structuredClone(h.host.settings.lastSelectedChatModel);
   expect(await h.binding.port.send({ text: 'New task' }, signal())).toEqual({ sessionId: 'created', title: 'created', provider: 'kiro', status: 'started' });
-  expect(h.host.createConversation).toHaveBeenCalledWith({ providerId: 'kiro', selectedModel: 'kiro/sonnet' });
+  expect(h.host.createConversation).toHaveBeenCalledWith({
+    providerId: 'kiro', selectedModel: 'kiro/sonnet', origin: { kind: 'session-tool', conversationId: 'sender' },
+  });
   expect(h.host.settings.lastSelectedChatModel).toEqual(seed);
   expect(h.pool.getAttachment('created')).toBeNull();
   await waitFor(() => expect(h.backend.sessions[0]?.requests).toHaveLength(1));

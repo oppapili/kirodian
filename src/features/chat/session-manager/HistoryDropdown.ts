@@ -5,9 +5,12 @@ import { SessionGroupCollapse } from '@/features/chat/session-manager/SessionGro
 import {
   archiveScopeOptions,
   beginInlineRenameNextFrame,
+  bindSessionSearchInput,
+  createSessionHeaderAction,
   type SessionSurfaceNavigation,
   type SessionSurfaceShared,
 } from '@/features/chat/session-manager/SessionSurfaceShared';
+import { t } from '@/i18n/i18n';
 
 const VIEW_HEIGHT_SHARE = 0.6;
 
@@ -18,19 +21,33 @@ export interface HistoryDropdownDeps {
 }
 
 /**
- * The compact layout's history button and drop-up session menu: tab-aware open
+ * The compact layout's history button and drop-up session menu: a search field over the list, tab-aware open
  * states, open-in-new-tab, close-on-select, in-list archive navigation, and the
  * same projects section as the sidebar.
  */
 export class HistoryDropdown {
   private containerEl: HTMLElement | null = null;
+  private buttonEl: HTMLElement | null = null;
   private menuEl: HTMLElement | null = null;
+  /** The list renders here, so re-rendering keeps the search field and its focus. */
+  private listHostEl: HTMLElement | null = null;
+  private searchInputEl: HTMLInputElement | null = null;
+  private clearButtonEl: HTMLElement | null = null;
+  /** The query typed since the menu opened; each opening starts a fresh search. */
+  private query = '';
+  /** Composition belongs to the persistent field, so it outlives the query an opening discards. */
+  private readonly input = { composing: false };
   private renderAbortController: AbortController | null = null;
   private dirty = true;
   private readonly collapse: SessionGroupCollapse;
 
   constructor(private readonly deps: HistoryDropdownDeps) {
     this.collapse = new SessionGroupCollapse({ host: deps.plugin });
+  }
+
+  /** True while the search composes IME input; Escape belongs to the composition. */
+  get isComposing(): boolean {
+    return this.input.composing;
   }
 
   /** Builds the history button and its drop-up menu inside `parentEl`. */
@@ -45,10 +62,13 @@ export class HistoryDropdown {
     });
     setIcon(historyBtn, 'history');
     historyBtn.setAttribute('aria-label', 'Chat history');
+    this.buttonEl = historyBtn;
 
     this.menuEl = historyContainer.createDiv({
       cls: 'claudian-history-menu claudian-nav-dropup-menu',
     });
+    this.buildSearchBar(this.menuEl);
+    this.listHostEl = this.menuEl.createDiv({ cls: 'claudian-history-menu-list' });
 
     historyBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -71,10 +91,33 @@ export class HistoryDropdown {
     if (this.menuEl.hasClass('visible')) {
       this.close();
     } else {
+      this.discardSearch();
       this.fitToView(this.menuEl);
       this.menuEl.addClass('visible');
       this.render();
+      this.searchInputEl?.focus();
     }
+  }
+
+  /** Clears a query, else closes the open menu; returns whether Escape was consumed. */
+  handleEscape(): boolean {
+    if (!this.menuEl?.hasClass('visible')) return false;
+    if (this.query) {
+      this.setQuery('');
+      this.searchInputEl?.focus();
+      return true;
+    }
+    this.close();
+    this.buttonEl?.focus();
+    return true;
+  }
+
+  /** Ends the search without rendering, for an opening or a switch to another list. */
+  discardSearch(): void {
+    if (this.query) this.dirty = true;
+    this.query = '';
+    if (this.searchInputEl) this.searchInputEl.value = '';
+    this.syncSearchBar();
   }
 
   /** Caps the drop-up at 60% of the chat view's height, measured as it opens. */
@@ -106,8 +149,53 @@ export class HistoryDropdown {
     this.cancelRendering();
   }
 
+  private buildSearchBar(menuEl: HTMLElement): void {
+    const bar = menuEl.createDiv({ cls: 'claudian-history-search-bar' });
+    const field = bar.createDiv({ cls: 'claudian-session-search-field' });
+    const input = field.createEl('input', {
+      cls: 'claudian-history-search-input',
+      attr: { type: 'search', autocomplete: 'off' },
+    });
+    bindSessionSearchInput(input, this.input, query => this.setQuery(query));
+    input.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' || event.isComposing || this.input.composing) return;
+      // The row's own handler opens it, so the browser keeps owning selection.
+      const first = this.listHostEl?.querySelector<HTMLElement>('.claudian-history-item-content[role="button"]');
+      if (!first) return;
+      event.preventDefault();
+      first.click();
+    });
+    this.searchInputEl = input;
+    this.clearButtonEl = createSessionHeaderAction(bar, 'x', t('chat.sessions.clearSearch'), () => {
+      this.setQuery('');
+      input.focus();
+    });
+    this.clearButtonEl.hidden = true;
+    this.syncSearchBar();
+  }
+
+  /** Labels the field for the current list and shows Clear only while there is a query. */
+  private syncSearchBar(): void {
+    const input = this.searchInputEl;
+    if (!input) return;
+    const label = t(this.deps.shared.isArchiveView() ? 'chat.sessions.searchArchived' : 'chat.sessions.search');
+    input.setAttribute('placeholder', label);
+    input.setAttribute('aria-label', label);
+    if (this.clearButtonEl) this.clearButtonEl.hidden = !this.query;
+  }
+
+  private setQuery(query: string): void {
+    if (this.searchInputEl && this.searchInputEl.value !== query) this.searchInputEl.value = query;
+    if (query === this.query) return;
+    this.query = query;
+    this.dirty = true;
+    this.render();
+    const list = this.listHostEl?.querySelector<HTMLElement>('.claudian-history-list');
+    if (list) list.scrollTop = 0;
+  }
+
   private render(): void {
-    const menuEl = this.menuEl;
+    const menuEl = this.listHostEl;
     if (!menuEl || !this.dirty) return;
 
     this.cancelRendering();
@@ -116,6 +204,7 @@ export class HistoryDropdown {
 
     this.deps.shared.profileListRender(() => {
       this.renderList(menuEl, abortController.signal);
+      this.syncSearchBar();
       this.dirty = false;
     });
   }
@@ -139,11 +228,12 @@ export class HistoryDropdown {
       preserveListState: true,
       showInlinePinAction: false,
       onRequestInlineRename: (request) => beginInlineRenameNextFrame(container, request, {
-        isCurrent: () => !signal.aborted && this.menuEl === container,
+        isCurrent: () => !signal.aborted && this.listHostEl === container,
         // Rename can start from a context menu after an outside click hid the menu.
-        reveal: () => container.addClass('visible'),
+        reveal: () => this.menuEl?.addClass('visible'),
       }),
       ...archiveScopeOptions(isArchiveView),
+      searchQuery: this.query,
       onAssignConversationToDevice: async (id: string) => {
         await plugin.assignConversationToCurrentDevice(id);
       },

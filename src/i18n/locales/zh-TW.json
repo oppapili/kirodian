@@ -138,7 +138,14 @@
       "resume": "繼續對話",
       "loading": "正在載入對話…",
       "current": "目前的工作階段",
-      "loadFailed": "載入對話失敗"
+      "loadFailed": "載入對話失敗",
+      "search": "搜尋工作階段",
+      "searchArchived": "搜尋已封存的工作階段",
+      "clearSearch": "清除搜尋",
+      "lineage": {
+        "fork": "分岔自 {title}",
+        "sessionTool": "由 {title} 啟動"
+      }
     },
     "excludedTags": {
       "notAdded": "{paths}：此筆記帶有排除標籤（或標籤尚未載入），未作為上下文傳送",

@@ -138,7 +138,14 @@
       "resume": "Unterhaltung fortsetzen",
       "loading": "Unterhaltung wird geladen…",
       "current": "Aktuelle Sitzung",
-      "loadFailed": "Unterhaltung konnte nicht geladen werden"
+      "loadFailed": "Unterhaltung konnte nicht geladen werden",
+      "search": "Sitzungen durchsuchen",
+      "searchArchived": "Archivierte Sitzungen durchsuchen",
+      "clearSearch": "Suche löschen",
+      "lineage": {
+        "fork": "Abgezweigt von {title}",
+        "sessionTool": "Gestartet von {title}"
+      }
     },
     "excludedTags": {
       "notAdded": "{paths}: nicht als Kontext gesendet, weil die Notiz ein ausgeschlossenes Tag hat (oder ihre Tags noch nicht geladen sind)",
