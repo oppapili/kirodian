@@ -12,6 +12,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Show a localized "Not yet started" label (all 10 languages) instead of the raw `Uninitialized` string for MCP servers in the **Settings → Kiro → Loaded context** list. The comparison is case-insensitive (#183).
+
+### Fixed
+
 - Fix `@path` drop inserting a file path and then showing "No matches" in the mention popup. The popup no longer opens after a programmatic drop insertion (#181).
 - Show "Empty file" (localized) instead of "0 B" for a 0-byte image attachment chip (#182).
 - Document in the README that V3 (the default engine) makes kiro-cli rewrite V2-format `.kiro/agents/*.json` in the vault and leave `.bak` files; V2 does not. Kirodian cannot prevent it (#217).

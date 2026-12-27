@@ -806,7 +806,8 @@
         "status": {
           "connecting": "連線中",
           "connected": "已連線",
-          "failed": "失敗"
+          "failed": "失敗",
+          "uninitialized": "尚未啟動"
         },
         "mcpFailedNotice": "MCP 伺服器連線失敗：{servers}"
       },

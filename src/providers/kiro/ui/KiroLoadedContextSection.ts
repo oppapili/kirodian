@@ -103,10 +103,11 @@ function renderServer(list: HTMLElement, server: KiroLoadedMcpServer): void {
 }
 
 function statusLabel(status: string): string {
-  switch (status) {
+  switch (status.toLowerCase()) {
     case 'connecting': return t('settings.kiro.loadedContext.status.connecting');
     case 'connected': return t('settings.kiro.loadedContext.status.connected');
     case 'failed': return t('settings.kiro.loadedContext.status.failed');
+    case 'uninitialized': return t('settings.kiro.loadedContext.status.uninitialized');
     default: return status;
   }
 }

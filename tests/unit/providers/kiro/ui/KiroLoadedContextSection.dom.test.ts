@@ -55,6 +55,16 @@ describe('renderKiroLoadedContextSection', () => {
     expect(within(container).getAllByText(/^demo:/).map(element => element.textContent)).toEqual(['demo: connected']);
   });
 
+  it.each([['Uninitialized'], ['uninitialized'], ['UNINITIALIZED']])(
+    'should show a localized label instead of raw "%s" for the uninitialized status', (rawStatus) => {
+      const store = new KiroLoadedContextStore();
+      store.apply(parseKiroMcpStatus({ servers: [{ name: 'demo', status: rawStatus }], sessionId: 's1' })!);
+      const container = mount(store);
+
+      expect(within(container).getAllByText(/^demo:/).map(el => el.textContent)).toEqual(['demo: Not yet started']);
+    },
+  );
+
   it('should stop updating once its container is removed from the page', () => {
     const store = new KiroLoadedContextStore();
     const container = mount(store);

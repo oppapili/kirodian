@@ -806,7 +806,8 @@
         "status": {
           "connecting": "接続中",
           "connected": "接続済み",
-          "failed": "失敗"
+          "failed": "失敗",
+          "uninitialized": "まだ開始していません"
         },
         "mcpFailedNotice": "MCP サーバーの接続に失敗しました: {servers}"
       },
