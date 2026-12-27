@@ -357,7 +357,8 @@
       "fileNotFound": "{message} (Datei nicht gefunden)",
       "permissionDenied": "{message} (Zugriff verweigert)",
       "preview": "Bildvorschau: {name}",
-      "closePreview": "Bildvorschau schließen"
+      "closePreview": "Bildvorschau schließen",
+      "emptyFile": "Leere Datei"
     },
     "pi": {},
     "sessionMessage": {

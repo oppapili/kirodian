@@ -77,6 +77,16 @@ describe('appendDroppedFileMentions', () => {
     appendDroppedFileMentions(el, ['/v/a.txt', '/o/b.txt'], '/v');
     expect(el.value).toBe('see @a.txt @/o/b.txt ');
   });
+
+  it('should dispatch an InputEvent with inputType insertFromDrop', () => {
+    const el = textarea('');
+    const events: Event[] = [];
+    el.addEventListener('input', (e) => events.push(e));
+    appendDroppedFileMentions(el, ['/v/a.txt'], '/v');
+    expect(events).toHaveLength(1);
+    expect(events[0]).toBeInstanceOf(InputEvent);
+    expect((events[0] as InputEvent).inputType).toBe('insertFromDrop');
+  });
 });
 
 describe('isDroppedFileExcluded', () => {
