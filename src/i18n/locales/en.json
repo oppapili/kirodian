@@ -806,7 +806,8 @@
         "status": {
           "connecting": "connecting",
           "connected": "connected",
-          "failed": "failed"
+          "failed": "failed",
+          "uninitialized": "Not yet started"
         },
         "mcpFailedNotice": "MCP servers failed to connect: {servers}"
       },

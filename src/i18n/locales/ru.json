@@ -806,7 +806,8 @@
         "status": {
           "connecting": "подключение",
           "connected": "подключён",
-          "failed": "ошибка"
+          "failed": "ошибка",
+          "uninitialized": "Ещё не запущен"
         },
         "mcpFailedNotice": "Не удалось подключить MCP-серверы: {servers}"
       },
