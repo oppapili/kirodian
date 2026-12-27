@@ -138,7 +138,14 @@
       "resume": "Reprendre la conversation",
       "loading": "Chargement de la conversation…",
       "current": "Session actuelle",
-      "loadFailed": "Impossible de charger la conversation"
+      "loadFailed": "Impossible de charger la conversation",
+      "search": "Rechercher des sessions",
+      "searchArchived": "Rechercher des sessions archivées",
+      "clearSearch": "Effacer la recherche",
+      "lineage": {
+        "fork": "Dérivée de {title}",
+        "sessionTool": "Démarrée par {title}"
+      }
     },
     "excludedTags": {
       "notAdded": "{paths} : non envoyé comme contexte, car la note a une étiquette exclue (ou ses étiquettes ne sont pas encore chargées)",

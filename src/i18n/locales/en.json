@@ -138,7 +138,14 @@
       "resume": "Resume conversation",
       "loading": "Loading conversation…",
       "current": "Current session",
-      "loadFailed": "Failed to load conversation"
+      "loadFailed": "Failed to load conversation",
+      "search": "Search sessions",
+      "searchArchived": "Search archived sessions",
+      "clearSearch": "Clear search",
+      "lineage": {
+        "fork": "Forked from {title}",
+        "sessionTool": "Started by {title}"
+      }
     },
     "excludedTags": {
       "notAdded": "{paths}: not sent as context because the note has an Excluded tag (or its tags have not loaded yet)",

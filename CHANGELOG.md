@@ -16,6 +16,8 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Add a search field to the history drop-up (compact layout). It lists only the sessions whose title (or Linked content path, or project name) matches, opens the first match on Enter, and starts empty each time the menu opens. Message text is not searched (#195).
+- Show where a session came from under its title in the history: `Forked from <title>` for a fork, `Started by <title>` for a session started by another session. The link is stored as `origin` in the session metadata when the session is created, so sessions created earlier show nothing (#195).
 - Add the **Context (N)** list under the input box. It shows what the next message carries (the open note, Backlink context, `@path` references, selected text, a browser selection, Canvas nodes and images) with each path, an approximate size and a remove button where one exists. Context left out by Excluded tags is not listed, and the text that is sent is not shown (#188).
 - Add the permission mode **Accept file changes** (V3 only): file edits in the vault run without asking, shell commands still ask (#187).
 - Add the opt-in **Backlink context** setting, which sends the paths of the open note's backlinks and outgoing links with your message. Notes with an Excluded tags tag are left out of the lists (#186).

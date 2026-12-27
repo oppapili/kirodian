@@ -766,12 +766,13 @@ describe('SessionManagerSurface history dropdown', () => {
       conversations: [conversation('active'), conversation('archived', { isArchived: true })],
       wide: false,
     });
+    const list = h.historyMenu.querySelector<HTMLElement>('.claudian-history-menu-list')!;
     const render = vi.spyOn(SessionBrowser.prototype, 'renderHistoryDropdown');
 
     h.historyButton.click();
 
     expect(render).toHaveBeenLastCalledWith(
-      h.historyMenu,
+      list,
       expect.objectContaining({
         preserveListState: true,
         sessionScope: 'active',
@@ -785,7 +786,7 @@ describe('SessionManagerSurface history dropdown', () => {
     h.historyMenu.querySelector<HTMLElement>('.claudian-history-archive-control')!.click();
 
     expect(render).toHaveBeenLastCalledWith(
-      h.historyMenu,
+      list,
       expect.objectContaining({
         preserveListState: true,
         sessionScope: 'archived',

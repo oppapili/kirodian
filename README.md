@@ -102,6 +102,14 @@ On a conversation created with the V3 engine, the fork button on a reply starts 
 - **Needs a finished reply:** a conversation with no completed reply, or a reply that was cancelled, cannot be forked.
 - **Files are not touched:** rewinding file changes (checkpoints) is not supported yet.
 
+### Search and lineage in the session history
+
+The history button (the compact layout's drop-up) has a search field at the top. It opens focused. Typing shows only the sessions whose title contains every word of the query (case is ignored). Linked content path and project name also match, as in the sidebar search. Press Enter to open the first match, **Esc** to clear the query (a second **Esc** closes the menu), or the **x** button to clear it. Each opening of the menu starts with an empty query. The same field works in the archive view, over archived sessions.
+
+- **Titles only:** the text of the messages is not searched.
+- **Lineage:** a session made by the fork button shows `Forked from <title>` under its title, in the drop-up and in the sidebar. A session started by another session through the session tool shows `Started by <title>`. The link is written once, when the session is created, as `origin` in the session's metadata. Sessions created before this version have no link, and nothing is shown for a session whose source was deleted.
+- **Not covered:** starting a session in another project from the history is not part of this.
+
 ### kiro-cli sessions (V3)
 
 **Settings -> Kirodian -> Kiro -> kiro-cli sessions (V3)** lists the sessions in kiro-cli's V3 store and deletes the ones Kirodian created. Kirodian sends `session/list` and `session/delete` only when `kiro-cli` advertises them in `initialize`.
