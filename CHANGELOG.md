@@ -18,6 +18,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 - Fix `@path` drop inserting a file path and then showing "No matches" in the mention popup. The popup no longer opens after a programmatic drop insertion (#181).
 - Show "Empty file" (localized) instead of "0 B" for a 0-byte image attachment chip (#182).
+- Document in the README that hooks in `.kiro/hooks/*.json` did not fire in a V3 chat Kirodian started (checked on kiro-cli 3.14.0). Not checked: V2 (#198).
 - Document in the README that V3 (the default engine) makes kiro-cli rewrite V2-format `.kiro/agents/*.json` in the vault and leave `.bak` files; V2 does not. Kirodian cannot prevent it (#217).
 - Stop offering other chat sessions after `@`: Kiro cannot read a referenced session, so only its title was sent. The README now says so. Session references already in a draft or saved chat still send (#225).
 - Fix the README: it listed rewind as "Not supported on V3 yet", which read as if V2 had it. Rewind is not supported on V2 or V3 (#216).
