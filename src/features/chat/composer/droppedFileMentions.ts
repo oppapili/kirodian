@@ -96,7 +96,11 @@ export function appendDroppedFileMentions(
   inputEl.selectionStart = cursorPosition;
   inputEl.selectionEnd = cursorPosition;
 
-  const EventConstructor = inputEl.ownerDocument.defaultView?.Event ?? Event;
-  inputEl.dispatchEvent(new EventConstructor('input', { bubbles: true }));
+  // Use InputEvent with inputType 'insertFromDrop' so that listeners can distinguish
+  // a programmatic drop insertion from user-typed input, e.g. to suppress the mention
+  // completion popup that would otherwise show "No matches" for the inserted path.
+  const win = inputEl.ownerDocument.defaultView ?? window;
+  const InputEventConstructor = (win as unknown as { InputEvent?: typeof InputEvent }).InputEvent ?? InputEvent;
+  inputEl.dispatchEvent(new InputEventConstructor('input', { bubbles: true, inputType: 'insertFromDrop' }));
   inputEl.focus();
 }

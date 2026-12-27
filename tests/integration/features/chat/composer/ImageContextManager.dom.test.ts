@@ -300,7 +300,7 @@ it('opens the selected image from its named control and closes the preview on de
   expect(within(document.body).queryByRole('dialog', { name: 'Image preview: photo.png' })).toBeNull();
 });
 
-it.each([[500, '500 B'], [2048, '2.0 KB'], [5 * 1024 * 1024, '5.0 MB'], [1536, '1.5 KB'], [0, '0 B']])(
+it.each([[500, '500 B'], [2048, '2.0 KB'], [5 * 1024 * 1024, '5.0 MB'], [1536, '1.5 KB'], [0, 'Empty file']])(
   'renders a named removable image control with compact size %s', (size, expectedSize) => {
     manager.setImages([attachment({ size: Number(size) })]);
     expect(within(host).getByRole('button', { name: `Image attachment: photo.png · ${expectedSize}` }).textContent).toBe('Image');

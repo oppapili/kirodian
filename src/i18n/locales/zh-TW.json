@@ -357,7 +357,8 @@
       "fileNotFound": "{message}（檔案不存在）",
       "permissionDenied": "{message}（無存取權限）",
       "preview": "圖片預覽：{name}",
-      "closePreview": "關閉圖片預覽"
+      "closePreview": "關閉圖片預覽",
+      "emptyFile": "空檔案"
     },
     "pi": {},
     "sessionMessage": {

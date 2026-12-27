@@ -49,11 +49,15 @@ export function buildTabRuntimeInputBindings(
     () => dom.inputEl.removeEventListener('keydown', keydownHandler, true),
   );
 
-  const inputHandler = () => {
+  const inputHandler = (event: Event) => {
     const tab = runtimeRef.requirePublished();
     tab.session.claimUserOwnership();
     controllers.sideChatController.handleComposerInput();
-    ui.composerDropdown.handleInputChange();
+    // 'insertFromDrop' events are programmatic path insertions from droppedFileMentions.
+    // Triggering mention completion on them shows "No matches" for the inserted path (#181).
+    if ((event as InputEvent).inputType !== 'insertFromDrop') {
+      ui.composerDropdown.handleInputChange();
+    }
   };
   dom.inputEl.addEventListener('input', inputHandler);
   options.registerCleanup(

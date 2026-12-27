@@ -357,7 +357,8 @@
       "fileNotFound": "{message} (Файл не найден)",
       "permissionDenied": "{message} (Доступ запрещён)",
       "preview": "Предпросмотр изображения: {name}",
-      "closePreview": "Закрыть предпросмотр изображения"
+      "closePreview": "Закрыть предпросмотр изображения",
+      "emptyFile": "Пустой файл"
     },
     "pi": {},
     "sessionMessage": {
