@@ -900,5 +900,14 @@
       },
       "wslWindowsPath": "WSL mode expects a Linux command or Linux absolute path, not a Windows executable path."
     }
+  },
+  "markdownReview": {
+    "commentTitle": "Review comment",
+    "commentLabel": "Comment",
+    "listTitle": "Review comments ({count})",
+    "empty": "No review comments. Select text in a note in reading mode and run \"Add review comment\".",
+    "send": "Add to chat input",
+    "noChatInput": "Open the chat input first. The comments were kept.",
+    "noLocation": "Could not find where the selection is in the note. Select text inside the rendered note."
   }
 }

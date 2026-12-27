@@ -900,5 +900,14 @@
       },
       "wslWindowsPath": "El modo WSL espera un comando Linux o una ruta absoluta de Linux, no una ruta de ejecutable de Windows."
     }
+  },
+  "markdownReview": {
+    "commentTitle": "Comentario de revisión",
+    "commentLabel": "Comentario",
+    "listTitle": "Comentarios de revisión ({count})",
+    "empty": "No hay comentarios de revisión. Selecciona texto en una nota en modo lectura y ejecuta «Add review comment».",
+    "send": "Añadir a la entrada del chat",
+    "noChatInput": "Abre primero la entrada del chat. Los comentarios se conservaron.",
+    "noLocation": "No se pudo ubicar la selección en la nota. Selecciona texto dentro de la nota renderizada."
   }
 }

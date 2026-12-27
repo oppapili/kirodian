@@ -900,5 +900,14 @@
       },
       "wslWindowsPath": "WSL 模式需要 Linux 命令或 Linux 絕對路徑，而不是 Windows 可執行檔路徑。"
     }
+  },
+  "markdownReview": {
+    "commentTitle": "審閱評論",
+    "commentLabel": "評論",
+    "listTitle": "審閱評論 ({count})",
+    "empty": "沒有審閱評論。在閱讀模式下選取文字，然後執行「Add review comment」。",
+    "send": "加入聊天輸入框",
+    "noChatInput": "請先開啟聊天輸入框。評論已保留。",
+    "noLocation": "無法確定所選內容在筆記中的位置。請選取已渲染筆記內的文字。"
   }
 }
