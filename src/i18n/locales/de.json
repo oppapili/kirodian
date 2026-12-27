@@ -899,5 +899,14 @@
       },
       "wslWindowsPath": "Der WSL-Modus erwartet einen Linux-Befehl oder absoluten Linux-Pfad, keinen Windows-Programmpfad."
     }
+  },
+  "markdownReview": {
+    "commentTitle": "Review-Kommentar",
+    "commentLabel": "Kommentar",
+    "listTitle": "Review-Kommentare ({count})",
+    "empty": "Keine Review-Kommentare. Wähle im Lesemodus Text in einer Notiz aus und führe „Add review comment“ aus.",
+    "send": "Zur Chat-Eingabe hinzufügen",
+    "noChatInput": "Öffne zuerst die Chat-Eingabe. Die Kommentare bleiben erhalten.",
+    "noLocation": "Die Position der Auswahl in der Notiz wurde nicht gefunden. Wähle Text innerhalb der gerenderten Notiz aus."
   }
 }

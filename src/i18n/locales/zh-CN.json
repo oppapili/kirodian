@@ -899,5 +899,14 @@
       },
       "wslWindowsPath": "WSL 模式需要 Linux 命令或 Linux 绝对路径，而不是 Windows 可执行文件路径。"
     }
+  },
+  "markdownReview": {
+    "commentTitle": "审阅评论",
+    "commentLabel": "评论",
+    "listTitle": "审阅评论 ({count})",
+    "empty": "没有审阅评论。在阅读模式下选择文本，然后运行“Add review comment”。",
+    "send": "添加到聊天输入框",
+    "noChatInput": "请先打开聊天输入框。评论已保留。",
+    "noLocation": "无法确定所选内容在笔记中的位置。请选择已渲染笔记内的文本。"
   }
 }

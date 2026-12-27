@@ -899,5 +899,14 @@
       },
       "wslWindowsPath": "WSL モードでは Windows 実行ファイルパスではなく、Linux コマンドまたは Linux 絶対パスが必要です。"
     }
+  },
+  "markdownReview": {
+    "commentTitle": "レビューコメント",
+    "commentLabel": "コメント",
+    "listTitle": "レビューコメント ({count})",
+    "empty": "レビューコメントはありません。読み取りモードでテキストを選び、「Add review comment」を実行してください。",
+    "send": "チャット入力に追加",
+    "noChatInput": "先にチャット入力を開いてください。コメントは残してあります。",
+    "noLocation": "選択範囲がノートのどこにあるか特定できませんでした。表示されたノート内のテキストを選んでください。"
   }
 }

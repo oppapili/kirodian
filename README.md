@@ -23,6 +23,8 @@ Open the chat sidebar from the ribbon icon or command palette. Select text and u
 
 **Inline Edit** — Select text or place the cursor where you want to make a change, then use the keyboard shortcut to edit directly in your notes with a word-level diff preview.
 
+**Markdown Review** — In a note shown in reading mode, select text and run the command **Add review comment**, then type a comment. Repeat for other places, and run **Open review comments** to see the list, edit or delete comments, and press **Add to chat input**. The comments are put into the chat input as one message (note path, line range, selected text and comment for each); you press send yourself. Limits: the line range covers the whole rendered block (paragraph, list, table, code block) that holds the selection, so it is approximate; a selection that starts or ends outside a rendered section of one note is refused; edit mode is not supported; the list is kept in memory only, so it is lost when Obsidian restarts; comments on a note with an Excluded tag are not added and are not sent; selected text is shortened to 500 characters.
+
 **Zen Mode** — When you collapse the sidebar containing Kirodian, the chat moves to a [compact composer](assets/zen-mode-collapsed.png) at the bottom of your note. A one-line activity preview keeps you informed, and [the full conversation is always one click away](assets/zen-mode-expanded.png).
 
 **Slash Commands & Skills** — Type `/` or `$` for reusable prompt templates or Skills from user-level and vault-level scopes.
@@ -278,6 +280,7 @@ src/
 ├── features/
 │   ├── chat/                    # Sidebar chat: tabs, workspace lifecycle, controllers, renderers
 │   ├── inline-edit/             # Inline edit modal and provider-backed edit services
+│   ├── markdown-review/         # Reading-mode review comments queued and sent as one message
 │   └── settings/                # Settings shell, provider tabs, Vault skill management
 ├── shared/                      # Reusable UI components, settings controls, mention/dropdown
 ├── i18n/                        # Internationalization (10 locales)

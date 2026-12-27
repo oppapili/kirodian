@@ -899,5 +899,14 @@
       },
       "wslWindowsPath": "Le mode WSL attend une commande Linux ou un chemin absolu Linux, pas un chemin d’exécutable Windows."
     }
+  },
+  "markdownReview": {
+    "commentTitle": "Commentaire de revue",
+    "commentLabel": "Commentaire",
+    "listTitle": "Commentaires de revue ({count})",
+    "empty": "Aucun commentaire de revue. Sélectionnez du texte dans une note en mode lecture et lancez « Add review comment ».",
+    "send": "Ajouter à la saisie du chat",
+    "noChatInput": "Ouvrez d'abord la saisie du chat. Les commentaires sont conservés.",
+    "noLocation": "Impossible de trouver l'emplacement de la sélection dans la note. Sélectionnez du texte dans la note affichée."
   }
 }

@@ -52,6 +52,7 @@ import { VaultContentEvents } from './features/chat/workspace/VaultContentEvents
 import { ZenModeController } from './features/chat/zen/ZenModeController';
 import { createInlineEditCommand } from './features/inline-edit/inlineEditCommand';
 import { InlineEditSessionOwner } from './features/inline-edit/InlineEditSessionOwner';
+import { createMarkdownReview } from './features/markdown-review/markdownReviewCommands';
 import { ClaudianSettingTab } from './features/settings/ClaudianSettings';
 import { BRAND_NAME } from './i18n/constants';
 import { getBuiltInProviderDefaultConfigs } from './providers/defaultProviderConfigs';
@@ -142,6 +143,13 @@ export default class ClaudianPlugin extends Plugin {
         component: this,
         sessions: this.inlineEditSessions,
       }));
+
+      const markdownReview = createMarkdownReview({
+        host: this.featureHost,
+        appendToChatInput: text => this.views.getView()?.appendToActiveInput(text) ?? false,
+      });
+      this.registerMarkdownPostProcessor(markdownReview.postProcessor);
+      for (const command of markdownReview.commands) this.addCommand(command);
 
       for (const command of createChatTabCommands({ workspace: this.app.workspace, views: this.views })) {
         this.addCommand(command);
