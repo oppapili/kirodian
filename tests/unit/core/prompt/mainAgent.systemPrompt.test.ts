@@ -2,6 +2,36 @@ import { buildSystemPrompt } from '@/core/prompt/mainAgent';
 
 describe('systemPrompt', () => {
   describe('buildSystemPrompt', () => {
+    describe('Bases section', () => {
+      it('should include Bases syntax guidance for creating and editing .base files', () => {
+        const prompt = buildSystemPrompt();
+        expect(prompt).toContain('## Bases');
+        expect(prompt).toContain('`.base`');
+        expect(prompt).toContain('file.hasTag');
+        expect(prompt).toContain('formulas');
+        expect(prompt).toContain('note.');
+        expect(prompt).toContain('formula.');
+      });
+
+      it('should describe the four top-level sections of a .base file', () => {
+        const prompt = buildSystemPrompt();
+        expect(prompt).toContain('`filters`');
+        expect(prompt).toContain('`formulas`');
+        expect(prompt).toContain('`properties`');
+        expect(prompt).toContain('`views`');
+      });
+
+      it('should place Bases section after File Operations and before Reference Conventions', () => {
+        const prompt = buildSystemPrompt();
+        const fileOpsIdx = prompt.indexOf('## File Operations');
+        const basesIdx = prompt.indexOf('## Bases');
+        const refIdx = prompt.indexOf('## Reference Conventions');
+        expect(fileOpsIdx).toBeGreaterThan(-1);
+        expect(basesIdx).toBeGreaterThan(fileOpsIdx);
+        expect(refIdx).toBeGreaterThan(basesIdx);
+      });
+    });
+
     it('should retain the complete Kirodian context with custom instructions', () => {
       const prompt = buildSystemPrompt(
         {

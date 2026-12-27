@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Add Bases syntax reference to Kirodian's first-turn instructions. When you ask Kiro to create or edit a `.base` file, it receives a description of the YAML structure (`filters`, `formulas`, `properties`, `views`) and property id conventions (`note.*`, `file.*`, `formula.*`). The reference is sent on the first turn only; a mid-conversation request will not carry it (#192).
+
 ### Fixed
 
 - Document in the README that V3 (the default engine) makes kiro-cli rewrite V2-format `.kiro/agents/*.json` in the vault and leave `.bak` files; V2 does not. Kirodian cannot prevent it (#217).
