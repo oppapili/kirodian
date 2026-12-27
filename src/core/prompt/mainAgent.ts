@@ -72,6 +72,26 @@ function getFileOperations(): string {
 - Do not explain Obsidian CLI choices or compare them with filesystem operations unless asked or relevant to a problem. For successful moves and renames, confirm the result without reporting routine link checks or updates; mention link details only when asked or when there is a problem or unexpected consequence.`;
 }
 
+/**
+ * Bases syntax hint for creating and editing `.base` files.
+ * shortcut: sent on the first turn only (inside kirodian_instructions), so a mid-conversation
+ * request to create a Base file will not carry this hint.
+ */
+function getBasesContext(): string {
+  return `## Bases
+
+Obsidian Bases query and display vault files. They are stored as YAML \`.base\` files and can be created or edited directly.
+
+A \`.base\` file has up to four top-level sections:
+
+- \`filters\`: scope the dataset using \`and\`, \`or\`, \`not\` and functions such as \`file.hasTag("tag")\`, \`file.inFolder("path")\`, \`file.hasLink("file")\`. Without filters, every vault file is included.
+- \`formulas\`: named computed properties. Reference frontmatter as \`note.<name>\` (or just \`<name>\`), file attributes as \`file.name\`, \`file.mtime\`, \`file.ext\`, \`file.size\`, and other formulas as \`formula.<name>\`.
+- \`properties\`: per-property config, currently only \`displayName\` is used. Key format: \`note.<name>\`, \`file.<name>\`, or \`formula.<name>\`.
+- \`views\`: list of view configs. Each view has a \`type\` (\`table\` or \`kanban\`), optional \`name\`, \`limit\`, \`order\` (list of property ids), \`groupBy\` (with \`property\` and \`direction\`), view-level \`filters\`, and \`summaries\` (map of property id to a summary name such as \`Average\` or \`Sum\`).
+
+Property ids use the pattern \`<source>.<name>\` where source is \`note\`, \`file\`, or \`formula\`.`;
+}
+
 function getReferenceConventions(): string {
   return `## Reference Conventions
 
@@ -100,6 +120,7 @@ export function buildSystemPrompt(settings: SystemPromptSettings = {}): string {
     getUserMessageContext(),
     getPathConventions(),
     getFileOperations(),
+    getBasesContext(),
     getReferenceConventions(),
     getVaultMediaContext(settings.mediaFolder || ''),
     getCustomInstructions(settings.customPrompt),

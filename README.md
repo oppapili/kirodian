@@ -127,10 +127,10 @@ The history button (the compact layout's drop-up) has a search field at the top.
 
 ### Obsidian instructions
 
-kiro-cli ignores `_meta.systemPromptOverride` on both engines, so Kirodian sends its instructions inside the prompt: the Obsidian conventions, your Custom Instructions, the project paragraph, and the "do not use tools" rule for one-shot requests such as title generation. They go at the end of the **first** prompt of a conversation, in a `<kirodian_instructions>` tag, and are hidden when the chat is shown again.
+kiro-cli ignores `_meta.systemPromptOverride` on both engines, so Kirodian sends its instructions inside the prompt: the Obsidian conventions, Bases syntax reference, your Custom Instructions, the project paragraph, and the "do not use tools" rule for one-shot requests such as title generation. They go at the end of the **first** prompt of a conversation, in a `<kirodian_instructions>` tag, and are hidden when the chat is shown again.
 
-- **First turn only:** a conversation reopened with `session/load` is not sent the instructions again. If you change Custom Instructions in the middle of a conversation, the change reaches the next conversation, not the following turns.
-- **Cost:** the first turn is about 5.4 KB (about 1.4k tokens) larger. Later turns are not.
+- **First turn only:** a conversation reopened with `session/load` is not sent the instructions again. If you change Custom Instructions in the middle of a conversation, the change reaches the next conversation, not the following turns. Asking Kiro to create a `.base` file in the middle of a long conversation may not carry the Bases syntax reference.
+- **Cost:** the first turn is about 6.9 KB (about 1.7k tokens) larger. Later turns are not.
 
 ### ACP engine (V2 / V3)
 
