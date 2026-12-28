@@ -13,6 +13,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Fixed
 
+- Fix `[[note|alias]]` links in a table of a chat reply or an inline-edit preview: Obsidian split the table cell at the alias `|`, so the link broke. The alias separator is now escaped when the message has a table (#204).
 - Show a localized "Not yet started" label (all 10 languages) instead of the raw `Uninitialized` string for MCP servers in the **Settings → Kiro → Loaded context** list. The comparison is case-insensitive (#183).
 
 ### Fixed
