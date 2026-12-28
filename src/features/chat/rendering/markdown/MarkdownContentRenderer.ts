@@ -11,7 +11,7 @@ import { renderMermaidDiagrams } from '@/features/chat/rendering/markdown/Mermai
 import { t } from '@/i18n/i18n';
 import { enhanceRenderedCodeFence } from '@/shared/components/CopyableCodeFence';
 import { MarkdownRenderScope } from '@/shared/components/MarkdownRenderScope';
-import { processFileLinks } from '@/utils/fileLink';
+import { escapeWikilinkPipesForTables, processFileLinks } from '@/utils/fileLink';
 import { replaceImageEmbedsWithHTML } from '@/utils/imageEmbed';
 import {
   escapeMathDelimitersForStreaming,
@@ -85,11 +85,11 @@ export class MarkdownContentRenderer {
         visibleMarkdown,
         options?.deferDiagrams ? undefined : getPluginFenceLanguageSet(this.getPluginFenceLanguages()),
       );
-      const processedMarkdown = replaceImageEmbedsWithHTML(
+      const processedMarkdown = escapeWikilinkPipesForTables(replaceImageEmbedsWithHTML(
         displayOnlyCodeFences.markdown,
         this.app,
         { mediaFolder: this.getMediaFolder() }
-      );
+      ));
       await MarkdownRenderer.render(
         this.app,
         processedMarkdown,
