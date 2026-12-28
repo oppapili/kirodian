@@ -207,6 +207,18 @@ it('escapes authored HTML before injecting trusted images and then activates rem
   expect(within(host).getByRole('link', { name: 'Note' }).getAttribute('data-href')).toBe('note.md');
 });
 
+it('escapes the wikilink alias pipe in a table cell before Obsidian renders it', async () => {
+  await renderer.renderContent(host, '| Note |\n| --- |\n| [[note.md|Note]] |');
+
+  expect(MarkdownRenderer.render).toHaveBeenLastCalledWith(
+    app,
+    '| Note |\n| --- |\n| [[note.md\\|Note]] |',
+    host,
+    '',
+    expect.any(Component),
+  );
+});
+
 it('skips the file-link DOM pass for content without wikilinks', async () => {
   const processLinks = vi.spyOn(fileLinks, 'processFileLinks');
   await renderer.renderContent(host, 'Plain text without links');
