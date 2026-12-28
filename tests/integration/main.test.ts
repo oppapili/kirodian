@@ -253,6 +253,7 @@ describe('ClaudianPlugin', () => {
   }
 
   beforeEach(() => {
+    vi.stubGlobal('activeDocument', new EventTarget());
     pluginInstances = [];
     // Reset mocks
     vi.restoreAllMocks();
@@ -390,6 +391,7 @@ describe('ClaudianPlugin', () => {
   });
 
   afterEach(async () => {
+    vi.unstubAllGlobals();
     for (const instance of pluginInstances) {
       instance.onunload();
     }

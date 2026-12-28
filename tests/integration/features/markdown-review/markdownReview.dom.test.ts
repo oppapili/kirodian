@@ -25,6 +25,7 @@ function setup(options: { excludedTags?: string[]; tags?: string[]; appended?: b
   const review = createMarkdownReview({
     host: { app, settings: { excludedTags: options.excludedTags ?? [] } } as unknown as FeatureHost,
     appendToChatInput: text => { appended.push(text); return options.appended ?? true; },
+    registerSelectionChange: listener => document.addEventListener('selectionchange', listener),
   });
   const ctx = {
     sourcePath: 'notes/a.md',
@@ -46,8 +47,15 @@ function setup(options: { excludedTags?: string[]; tags?: string[]; appended?: b
     selection.removeAllRanges();
     selection.addRange(range);
   };
+  // Mirrors opening the command palette: Obsidian reports the selection, then the browser drops it.
+  const selectThenOpenPalette = (from: HTMLElement, to: HTMLElement) => {
+    select(from, to);
+    fireEvent(document, new Event('selectionchange'));
+    document.getSelection()!.removeAllRanges();
+    fireEvent(document, new Event('selectionchange'));
+  };
   const command = (id: string): Command => review.commands.find(c => c.id === id)!;
-  return { view, review, sections, select, command, appended };
+  return { app, view, review, sections, select, selectThenOpenPalette, command, appended };
 }
 
 async function addComment(command: Command, text: string) {
@@ -123,5 +131,72 @@ describe('markdown review', () => {
     command('markdown-review-add').checkCallback!(false);
 
     expect(Notice).toHaveBeenCalledWith(expect.stringContaining('notes/a.md'));
+  });
+
+  describe('selection dropped by the command palette', () => {
+    it('should offer the add command and comment on the remembered selection', async () => {
+      const { sections, selectThenOpenPalette, command, appended } = setup();
+      selectThenOpenPalette(sections.intro, sections.body);
+
+      expect(command('markdown-review-add').checkCallback!(true)).toBe(true);
+      await addComment(command('markdown-review-add'), 'tighten this');
+      command('markdown-review-open').callback!();
+      const dialog = await within(document.body).findByRole('dialog', { name: 'Review comments (1)' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Add to chat input' }));
+
+      expect(appended).toEqual([expect.stringContaining('1. notes/a.md L1-6')]);
+    });
+
+    it('should not offer the add command when nothing was ever selected', () => {
+      const { command } = setup();
+      fireEvent(document, new Event('selectionchange'));
+
+      expect(command('markdown-review-add').checkCallback!(true)).toBe(false);
+    });
+
+    it('should forget the selection when another note becomes active', () => {
+      const { app, sections, selectThenOpenPalette, command } = setup();
+      selectThenOpenPalette(sections.intro, sections.intro);
+      const other = Object.assign(new MarkdownView(new WorkspaceLeaf()), { getMode: () => 'preview' as const });
+      Object.assign(app.workspace, { getActiveViewOfType: () => other });
+      fireEvent(document, new Event('selectionchange'));
+
+      expect(command('markdown-review-add').checkCallback!(true)).toBe(false);
+    });
+
+    it('should forget the selection when the view leaves reading mode', () => {
+      const { view, sections, selectThenOpenPalette, command } = setup();
+      selectThenOpenPalette(sections.intro, sections.intro);
+      Object.assign(view, { getMode: () => 'source' as const });
+      fireEvent(document, new Event('selectionchange'));
+      Object.assign(view, { getMode: () => 'preview' as const });
+
+      expect(command('markdown-review-add').checkCallback!(true)).toBe(false);
+    });
+
+    it('should forget the selection when its text is removed from the document', () => {
+      const { sections, selectThenOpenPalette, command } = setup();
+      selectThenOpenPalette(sections.intro, sections.intro);
+      sections.intro.remove();
+
+      expect(command('markdown-review-add').checkCallback!(true)).toBe(false);
+    });
+
+    it('should forget the selection after a comment was added', async () => {
+      const { sections, selectThenOpenPalette, command } = setup();
+      selectThenOpenPalette(sections.intro, sections.intro);
+      await addComment(command('markdown-review-add'), 'x');
+
+      await vi.waitFor(() => expect(command('markdown-review-add').checkCallback!(true)).toBe(false));
+    });
+
+    it('should refuse a remembered selection in a note with an Excluded tag', () => {
+      const { sections, selectThenOpenPalette, command } = setup({ excludedTags: ['private'], tags: ['#private'] });
+      selectThenOpenPalette(sections.intro, sections.intro);
+
+      command('markdown-review-add').checkCallback!(false);
+
+      expect(Notice).toHaveBeenCalledWith(expect.stringContaining('notes/a.md'));
+    });
   });
 });
