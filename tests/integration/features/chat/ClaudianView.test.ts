@@ -532,6 +532,21 @@ describe('ClaudianView composer and scoped keys', () => {
     expect(cancel).toHaveBeenCalledTimes(1);
   });
 
+  it('consumes an Escape that cancels a composer IME composition without cancelling the turn', async () => {
+    const { view, manager } = await openView();
+    const tab = manager.getActiveTab()!;
+    const release = holdResponse(tab.session.runtime.turns);
+    tab.dom.inputEl.focus();
+    const composer = within(tab.dom.inputEl).getByRole('textbox');
+    fireEvent.compositionStart(composer);
+
+    // Some IMEs deliver the cancelling Escape without `isComposing`; the composer still owns it.
+    expect(scoped(view, 'Escape')).toBe(false);
+    expect(tab.session.turns.cancelRequested).toBe(false);
+    fireEvent.compositionEnd(composer);
+    await release();
+  });
+
   it('lets session search and IME consume Escape before cancelling the active turn', async () => {
     const { view, manager, contentEl } = await openView({ width: 640 });
     const tab = manager.getActiveTab()!;
@@ -539,7 +554,8 @@ describe('ClaudianView composer and scoped keys', () => {
     fireEvent.click(contentEl.querySelector<HTMLElement>('.claudian-session-search-control')!);
     const search = contentEl.querySelector<HTMLInputElement>('.claudian-session-search-input')!;
     fireEvent.compositionStart(search);
-    expect(scoped(view, 'Escape')).toBeUndefined();
+    // Returning false consumes the key; undefined would let Obsidian treat the IME's Escape as its own.
+    expect(scoped(view, 'Escape')).toBe(false);
     expect(tab.state.isStreaming).toBe(true);
     expect(tab.session.turns.cancelRequested).toBe(false);
     fireEvent.compositionEnd(search);
