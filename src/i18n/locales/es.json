@@ -358,7 +358,9 @@
       "permissionDenied": "{message} (Permiso denegado)",
       "preview": "Vista previa de imagen: {name}",
       "closePreview": "Cerrar vista previa de imagen",
-      "emptyFile": "Archivo vacío"
+      "emptyFile": "Archivo vacío",
+      "previewImage": "Vista previa de {name}",
+      "zoomLevel": "{percent} %"
     },
     "pi": {},
     "sessionMessage": {

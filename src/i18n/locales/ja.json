@@ -358,7 +358,9 @@
       "permissionDenied": "{message}（アクセスが拒否されました）",
       "preview": "画像プレビュー：{name}",
       "closePreview": "画像プレビューを閉じる",
-      "emptyFile": "空のファイル"
+      "emptyFile": "空のファイル",
+      "previewImage": "{name} をプレビュー",
+      "zoomLevel": "{percent}%"
     },
     "pi": {},
     "sessionMessage": {
