@@ -12,6 +12,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Add a per-project icon and theme color, set in the project editor and shown in the session manager. Projects saved earlier have neither and look as before; the session manager also sizes its Projects and Sessions sections by content (#205, from upstream Claudian).
 - Add Markdown Review: in reading mode, select text, run **Add review comment**, and collect several comments; **Open review comments** lists them (edit or delete) and puts them into the chat input as one message with each note path, line range and selected text. The line range is the rendered block, so it is approximate. Edit mode is not supported, and the list is not saved (#200).
 - Add Bases syntax reference to Kirodian's first-turn instructions. When you ask Kiro to create or edit a `.base` file, it receives a description of the YAML structure (`filters`, `formulas`, `properties`, `views`) and property id conventions (`note.*`, `file.*`, `formula.*`). The reference is sent on the first turn only; a mid-conversation request will not carry it (#192).
+- Highlight the changed words (or the changed characters, for Chinese, Japanese and Korean text) inside changed lines in the inline-edit preview and in the file-edit diffs of chat tool cards. Until now only whole lines were marked. Ported from upstream Claudian; not checked on a real Obsidian vault (#203).
 
 ### Fixed
 
