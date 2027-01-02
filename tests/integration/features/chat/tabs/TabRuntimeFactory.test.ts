@@ -1112,7 +1112,7 @@ describe('Tab provider execution ownership', () => {
     }
   });
 
-  it('releases the renderer file-link and session-link listeners during tab teardown', async () => {
+  it('releases the renderer file-link, session-link and embedded-image listeners during tab teardown', async () => {
     const tab = await createTestTab({
       plugin: createPlugin(),
       containerEl: createMockEl(),
@@ -1127,7 +1127,7 @@ describe('Tab provider execution ownership', () => {
     });
     const messagesEl = tab.dom.messagesEl as MockEl;
 
-    expect(messagesEl.getEventListenerCount('click')).toBe(2);
+    expect(messagesEl.getEventListenerCount('click')).toBe(3);
     await destroyTab(tab);
     expect(messagesEl.getEventListenerCount('click')).toBe(0);
   });

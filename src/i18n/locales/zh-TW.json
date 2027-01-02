@@ -358,7 +358,9 @@
       "permissionDenied": "{message}（無存取權限）",
       "preview": "圖片預覽：{name}",
       "closePreview": "關閉圖片預覽",
-      "emptyFile": "空檔案"
+      "emptyFile": "空檔案",
+      "previewImage": "預覽 {name}",
+      "zoomLevel": "{percent}%"
     },
     "pi": {},
     "sessionMessage": {

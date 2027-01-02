@@ -358,7 +358,9 @@
       "permissionDenied": "{message}（无访问权限）",
       "preview": "图片预览：{name}",
       "closePreview": "关闭图片预览",
-      "emptyFile": "空文件"
+      "emptyFile": "空文件",
+      "previewImage": "预览 {name}",
+      "zoomLevel": "{percent}%"
     },
     "pi": {},
     "sessionMessage": {

@@ -358,7 +358,9 @@
       "permissionDenied": "{message} (Accès refusé)",
       "preview": "Aperçu de l’image : {name}",
       "closePreview": "Fermer l’aperçu de l’image",
-      "emptyFile": "Fichier vide"
+      "emptyFile": "Fichier vide",
+      "previewImage": "Aperçu de {name}",
+      "zoomLevel": "{percent} %"
     },
     "pi": {},
     "sessionMessage": {
