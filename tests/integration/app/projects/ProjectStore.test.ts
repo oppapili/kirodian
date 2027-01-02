@@ -52,13 +52,13 @@ it('loads valid projects beside dangling record links, dropping an unknown color
 describe('project icon and color persistence', () => {
   function memoryStore() {
     const files = new Map<string, string>();
-    const adapter: ProjectFileAdapter = {
+    const adapter = {
       ensureManagedFolder: async () => {},
       verifyManagedPath: async () => true,
       listManagedFolderEntries: async () => [...files.keys()].map(p => ({ path: p, type: 'file' as const })),
-      readManagedFile: async p => files.get(p) ?? '',
-      writeManagedFile: async (p, content) => { files.set(p, content); },
-      removeManagedFile: async p => { files.delete(p); },
+      readManagedFile: async (p: string) => files.get(p) ?? '',
+      writeManagedFile: async (p: string, content: string) => { files.set(p, content); },
+      removeManagedFile: async (p: string) => { files.delete(p); },
     } as unknown as ProjectFileAdapter;
     return { files, store: new ProjectStore(adapter) };
   }
