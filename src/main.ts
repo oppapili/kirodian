@@ -147,6 +147,7 @@ export default class ClaudianPlugin extends Plugin {
       const markdownReview = createMarkdownReview({
         host: this.featureHost,
         appendToChatInput: text => this.views.getView()?.appendToActiveInput(text) ?? false,
+        registerSelectionChange: listener => this.registerDomEvent(activeDocument, 'selectionchange', listener),
       });
       this.registerMarkdownPostProcessor(markdownReview.postProcessor);
       for (const command of markdownReview.commands) this.addCommand(command);

@@ -101,6 +101,7 @@ export class Plugin {
   registerView = vi.fn();
   registerMarkdownPostProcessor = vi.fn();
   registerEvent = vi.fn();
+  registerDomEvent = vi.fn();
   loadData = vi.fn().mockResolvedValue({});
   saveData = vi.fn().mockResolvedValue(undefined);
 }
