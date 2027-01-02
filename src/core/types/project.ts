@@ -1,4 +1,15 @@
 /**
+ * Obsidian's theme colors (`--color-<name>`) plus a neutral gray drawn from the theme's muted text, so a project's
+ * tint follows the active theme. Listed in picker order: gray beside No color, then the hues around the wheel.
+ */
+export const PROJECT_COLORS = ['gray', 'pink', 'red', 'orange', 'yellow', 'green', 'cyan', 'blue', 'purple'] as const;
+export type ProjectColor = typeof PROJECT_COLORS[number];
+
+export function isProjectColor(value: unknown): value is ProjectColor {
+  return typeof value === 'string' && (PROJECT_COLORS as readonly string[]).includes(value);
+}
+
+/**
  * A group of sessions working toward one goal; membership lives on each conversation's `projectId` and is written
  * through the conversation owner. Deleting a record leaves member ids in place; they resolve to no project.
  */
@@ -9,6 +20,10 @@ export interface ProjectRecord {
   readonly instructions: string;
   /** Vault-relative path of the project memory file (`.md`); editing the project can move or rename it. */
   readonly memoryPath: string;
+  /** Obsidian icon id (as listed by `getIconIds`) shown for the project; absent shows the default folder. */
+  readonly icon?: string;
+  /** Theme color that tints the project in the session manager; absent leaves it untinted. */
+  readonly color?: ProjectColor;
   readonly isPinned: boolean;
   /** Hidden from the active session list with its archived members; an archived project is never pinned. */
   readonly isArchived: boolean;
@@ -24,6 +39,10 @@ export interface ProjectCreateInput {
    * another project records the path.
    */
   readonly memoryPath: string;
+  /** Obsidian icon id; omitted or empty keeps the default folder. */
+  readonly icon?: string;
+  /** Omitted leaves the project untinted; a new project is never colored automatically. */
+  readonly color?: ProjectColor;
 }
 
 export interface ProjectUpdatePatch {
@@ -35,6 +54,10 @@ export interface ProjectUpdatePatch {
    * already there or another project records the path.
    */
   readonly memoryPath?: string;
+  /** Replaces the icon id; null or empty restores the default folder. */
+  readonly icon?: string | null;
+  /** Replaces the color; null removes it. */
+  readonly color?: ProjectColor | null;
 }
 /**
  * Live project records. A conversation's `projectId` is meaningful only when `get` resolves it; null means no
