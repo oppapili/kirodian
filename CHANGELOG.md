@@ -101,6 +101,7 @@ Read these before updating from 0.5.0.
 
 ### Security
 
+- Update `ws` (8.23.2 to 8.23.4) and the `minimatch` override (11.0.12 to 11.0.33) to resolve GHSA-8862-65x6-997w, GHSA-25qv-j4h4-x525 and GHSA-p9q2-3w37-w9wr and others. `ws` is imported only by a development script and `minimatch` only by ESLint, so neither is in the production bundle (#249).
 - Update `es-toolkit` (1.53.0 to 1.54.0, a dev dependency used only by tests) to resolve GHSA-mc5p-3gj7-h877, a code injection in `compat` `template`. It is not in the production bundle (#231).
 - Pin the `parse5` override to 8.1.1 (a transitive dev dependency of `jsdom`, with `entities` 6.0.1 to 9.0.0) to resolve GHSA-wp8c-jm64-5g84, a denial of service in surrogate-pair handling. It affects tests only and is not in the production bundle (#224).
 - Update `vite` (8.3.6 to 8.4.4, a transitive dependency of `vitest`) to resolve GHSA-p4f5-76q4-ffq7, a remote code execution in the Vite development server (#174).
