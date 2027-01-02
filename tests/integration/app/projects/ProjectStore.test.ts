@@ -5,7 +5,7 @@ import * as path from 'node:path';
 import { testDate } from '@test/helpers/testClock';
 import type { App } from 'obsidian';
 
-import { ProjectStore } from '@/app/projects/ProjectStore';
+import { type ProjectFileAdapter, ProjectStore } from '@/app/projects/ProjectStore';
 import { PROJECTS_PATH } from '@/core/bootstrap/storagePaths';
 import { VaultFileAdapter } from '@/core/storage/VaultFileAdapter';
 
@@ -47,4 +47,43 @@ it('loads valid projects beside dangling record links, dropping an unknown color
   } finally {
     await fs.rm(root, { recursive: true, force: true });
   }
+});
+
+describe('project icon and color persistence', () => {
+  function memoryStore() {
+    const files = new Map<string, string>();
+    const adapter: ProjectFileAdapter = {
+      ensureManagedFolder: async () => {},
+      verifyManagedPath: async () => true,
+      listManagedFolderEntries: async () => [...files.keys()].map(p => ({ path: p, type: 'file' as const })),
+      readManagedFile: async p => files.get(p) ?? '',
+      writeManagedFile: async (p, content) => { files.set(p, content); },
+      removeManagedFile: async p => { files.delete(p); },
+    } as unknown as ProjectFileAdapter;
+    return { files, store: new ProjectStore(adapter) };
+  }
+  const legacyJson = {
+    id: 'old-project', name: 'Old', instructions: 'x', memoryPath: 'Old/MEMORY.md',
+    isPinned: true, isArchived: false, createdAt: testDate().getTime(),
+  };
+
+  it('loads a record saved before icons and colors existed, with neither field, and saves it back without them', async () => {
+    const { files, store } = memoryStore();
+    files.set(`${PROJECTS_PATH}/old-project.json`, JSON.stringify(legacyJson));
+
+    const { records, invalidCount } = await store.load();
+    expect(invalidCount).toBe(0);
+    expect(records).toEqual([legacyJson]);
+    expect('icon' in records[0]).toBe(false);
+    expect('color' in records[0]).toBe(false);
+
+    await store.save(records[0]);
+    expect(JSON.parse(files.get(`${PROJECTS_PATH}/old-project.json`)!)).toEqual(legacyJson);
+  });
+
+  it('round-trips an icon and a theme color', async () => {
+    const { store } = memoryStore();
+    await store.save({ ...legacyJson, icon: 'rocket', color: 'blue' });
+    expect((await store.load()).records).toEqual([{ ...legacyJson, icon: 'rocket', color: 'blue' }]);
+  });
 });
