@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Zoom and pan images in the chat image preview (wheel, pinch, double-click, `+`/`-`/`0`, drag, arrow keys). Images in replies now open the same preview. Taken from upstream Claudian. Not checked in a real Obsidian or on Windows (#202).
 - Add Markdown Review: in reading mode, select text, run **Add review comment**, and collect several comments; **Open review comments** lists them (edit or delete) and puts them into the chat input as one message with each note path, line range and selected text. The line range is the rendered block, so it is approximate. Edit mode is not supported, and the list is not saved (#200).
 - Add Bases syntax reference to Kirodian's first-turn instructions. When you ask Kiro to create or edit a `.base` file, it receives a description of the YAML structure (`filters`, `formulas`, `properties`, `views`) and property id conventions (`note.*`, `file.*`, `formula.*`). The reference is sent on the first turn only; a mid-conversation request will not carry it (#192).
 
